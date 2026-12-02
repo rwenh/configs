@@ -3,14 +3,14 @@
 #
 #   sh scripts/check.sh
 #
-# Tools: stylua (pinned in .stylua-version), luacheck, nvim 0.11+. Exits non-zero on the first failing check.
+# Tools: stylua (a version listed in .stylua-version), luacheck, nvim 0.11+. Exits non-zero on the first failing check.
 # StyLua is taken from $STYLUA, then from Mason's bin directory, then from PATH.
 set -eu
 
 cd "$(dirname "$0")/.."
 
 # ── stylua: the pinned version ─────────────────────────────────────────────────
-PINNED=$(cat .stylua-version)
+ALLOWED=$(grep -v '^#' .stylua-version | sed '/^[[:space:]]*$/d')
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/nvim"
 if [ -n "${STYLUA:-}" ]; then
   :
@@ -23,8 +23,9 @@ else
   exit 1
 fi
 GOT=$("$STYLUA" --version | awk '{print $2}')
-if [ "$GOT" != "$PINNED" ]; then
-  echo "stylua $GOT is in use, but .stylua-version pins $PINNED. Install $PINNED or update the pin." >&2
+if ! printf '%s\n' "$ALLOWED" | grep -qx "$GOT"; then
+  echo "stylua $GOT is in use, but .stylua-version accepts only: $(printf '%s ' $ALLOWED)" >&2
+  echo "Install one of those versions, or add $GOT to .stylua-version once the tree is clean under it." >&2
   exit 1
 fi
 

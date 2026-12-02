@@ -1,1 +1,4 @@
+# StyLua versions the tree is verified clean under, one per line.
+# scripts/check.sh accepts any of them. Add a version only after `stylua --check .` passes with it.
+2.4.1
 2.6.0

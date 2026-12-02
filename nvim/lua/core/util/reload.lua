@@ -10,7 +10,34 @@ local M = {}
 local RESTART_ONLY = {
   ["core.bootstrap"] = "leader keys / lazy.nvim bootstrap must precede plugin loading",
   ["core.options"] = "some options only take effect before plugins load",
+  ["core.lazy"] = "lazy.nvim setup runs once at startup",
+  ["core.theme"] = "a reload resets the active theme and its day/night timer",
+  ["core.util.cache"] = "cache instances register with this module's DirChanged handler; a reload orphans them",
 }
+
+local ROOT = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h:h")
+
+--- Files that keep a module-level reference to `mod`, read from the repository. Such a file holds the table
+--- from load time, so reloading `mod` alone would leave it running the old code.
+---@param mod string
+---@return string[] files  repository-relative paths
+function M.users_of(mod)
+  local pattern = "^local%s+[%w_]+%s*=%s*require%s*%(%s*[\"']" .. mod:gsub("%.", "%%.") .. "[\"']%s*%)"
+  local hits = {}
+  for _, path in ipairs(vim.fn.globpath(ROOT .. "/lua", "**/*.lua", false, true)) do
+    local ok, lines = pcall(vim.fn.readfile, path)
+    if ok then
+      for _, line in ipairs(lines) do
+        if line:match(pattern) then
+          hits[#hits + 1] = path:sub(#ROOT + 2)
+          break
+        end
+      end
+    end
+  end
+  table.sort(hits)
+  return hits
+end
 
 -- Post-reload hooks for modules whose effect is a side-effect of calling them.
 local AFTER = {
@@ -39,10 +66,6 @@ function M.reload(name, force)
   local base = wildcard and name:sub(1, -3) or name
 
   if not force then
-    if RESTART_ONLY[base] then
-      notify(base .. " needs a full restart: " .. RESTART_ONLY[base] .. " (:Reload! to force)", vim.log.levels.WARN)
-      return false
-    end
     if base == "plugins" or vim.startswith(base, "plugins.") then
       notify(
         "plugin specs hold lazy.nvim state — use :Lazy reload <plugin> (or :Reload! to force)",
@@ -66,6 +89,29 @@ function M.reload(name, force)
   if #targets == 0 then
     notify("no loaded modules match '" .. name .. "'", vim.log.levels.WARN)
     return false
+  end
+
+  -- Refuse the whole request if any target would leave stale code in use. Hot-swap is safe only for
+  -- modules that nothing holds from load time and that keep no state a reload would reset.
+  if not force then
+    local blocked = {}
+    for _, t in ipairs(targets) do
+      if RESTART_ONLY[t] then
+        blocked[#blocked + 1] = t .. ": " .. RESTART_ONLY[t]
+      else
+        local users = M.users_of(t)
+        if #users > 0 then
+          blocked[#blocked + 1] = t .. ": still required at load time by " .. table.concat(users, ", ")
+        end
+      end
+    end
+    if #blocked > 0 then
+      notify(
+        "not reloaded (restart to apply, or :Reload! to force):\n  " .. table.concat(blocked, "\n  "),
+        vim.log.levels.WARN
+      )
+      return false
+    end
   end
 
   local old = {}

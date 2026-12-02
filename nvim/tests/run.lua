@@ -272,6 +272,14 @@ case("flags: defaults come back when unset; the registry is complete", function(
   eq(flags.type_issues(), {}, "type issues")
 end)
 
+-- ── core.util.reload (hot-swap safety) ───────────────────────────────────────
+
+local reload = require("core.util.reload")
+case("reload: a module other modules keep from load time is found by users_of", function()
+  truthy(#reload.users_of("core.util.cache") > 0, "cache has load-time users")
+  eq(reload.users_of("core.util.runner"), {}, "runner has no load-time users")
+end)
+
 -- ── report ────────────────────────────────────────────────────────────────────
 
 print(("tests: %d passed, %d failed"):format(results.passed, #results.failed))
