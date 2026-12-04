@@ -2,11 +2,13 @@
 --
 --   nvim --headless -u NONE -l scripts/check_graph.lua
 --
--- 1. Every require of a local module (core.*, plugins.*) resolves to a file.
--- 2. Every spec file under lua/plugins/specs is imported by the plugin registry, and every registry import
---    exists. An unregistered language file is never loaded, so nothing else would notice.
--- 3. Every vim.g.<name> read is registered in lua/core/flags.lua, or is a plugin or internal name.
--- 4. Every registered flag is read somewhere. A flag with no reader is documentation without a feature.
+-- 1. Every require of a local module (core.*, plugins.*, lang.*) resolves to a file.
+-- 2. Every spec file under lua/plugins/specs is imported by the plugin registry, and every registry import exists.
+--    An unregistered language file is never loaded, so nothing else would notice.
+-- 3. Escape hatches go through core/flags.lua. Code under lua/ never reads or writes vim.g.<flag> directly, never
+--    aliases vim.g, and flags.get takes a name only. Comments and strings are not code, so they may name a flag.
+-- 4. Every vim.g name used in code is registered (or is a plugin or Neovim name), and every registered flag is read.
+-- 5. Dependency direction: core <- lang <- plugins. core/lazy.lua loads the registry and is exempt.
 -- Exits 1 when any check fails.
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
@@ -34,6 +36,67 @@ local function exists(p)
   return vim.uv.fs_stat(p) ~= nil
 end
 
+--- The text with comments removed and string contents blanked (the quotes stay), so only code remains.
+local function code_only(text)
+  local out, i, n = {}, 1, #text
+  while i <= n do
+    local c = text:sub(i, i)
+    if text:sub(i, i + 1) == "--" then
+      i = text:find("\n", i, true) or (n + 1)
+    elseif c == '"' or c == "'" then
+      out[#out + 1] = c
+      i = i + 1
+      while i <= n do
+        local d = text:sub(i, i)
+        if d == "\\" then
+          i = i + 2
+        elseif d == c or d == "\n" then
+          break
+        else
+          i = i + 1
+        end
+      end
+      out[#out + 1] = c
+      if text:sub(i, i) == c then
+        i = i + 1
+      end
+    else
+      out[#out + 1] = c
+      i = i + 1
+    end
+  end
+  return table.concat(out)
+end
+
+--- The text with comments removed and strings kept, so the names passed to flags.* stay visible.
+local function no_comments(text)
+  local out, i, n = {}, 1, #text
+  while i <= n do
+    local c = text:sub(i, i)
+    if text:sub(i, i + 1) == "--" then
+      i = text:find("\n", i, true) or (n + 1)
+    elseif c == '"' or c == "'" then
+      local j = i + 1
+      while j <= n do
+        local d = text:sub(j, j)
+        if d == "\\" then
+          j = j + 2
+        elseif d == c or d == "\n" then
+          break
+        else
+          j = j + 1
+        end
+      end
+      out[#out + 1] = text:sub(i, j)
+      i = j + 1
+    else
+      out[#out + 1] = c
+      i = i + 1
+    end
+  end
+  return table.concat(out)
+end
+
 -- Every Lua file the repository ships, with its text.
 local files = {}
 for _, p in ipairs(vim.fn.globpath(root, "**/*.lua", false, true)) do
@@ -42,7 +105,7 @@ for _, p in ipairs(vim.fn.globpath(root, "**/*.lua", false, true)) do
   end
 end
 
-local LOCAL = { core = true, plugins = true }
+local LOCAL = { core = true, plugins = true, lang = true }
 
 local function module_file(mod)
   local stem = root .. "/lua/" .. mod:gsub("%.", "/")
@@ -85,7 +148,7 @@ for _, p in ipairs(vim.fn.globpath(root .. "/lua/plugins/specs", "**/*.lua", fal
   end
 end
 
--- ── 3 and 4. vim.g reads are registered, and registered flags are read ───────
+-- ── 3 and 4. escape hatches go through core/flags.lua ─────────────────────────
 
 local flags_text = read(root .. "/lua/core/flags.lua") or ""
 local registered = {}
@@ -124,16 +187,36 @@ end
 
 local read_anywhere = {}
 for _, f in ipairs(files) do
-  local is_flags = f.path:sub(-#"core/flags.lua") == "core/flags.lua"
-  for name in f.text:gmatch("vim%.g%.([%a_][%w_]*)") do
-    if not is_flags and not external(name) and not registered[name] then
-      fail(("vim.g.%s is read in %s but not registered in core/flags.lua"):format(name, rel(f.path)))
+  local r = rel(f.path)
+  local is_flags = r == "lua/core/flags.lua"
+  if r:sub(1, 4) == "lua/" and not is_flags then
+    local code = code_only(f.text)
+    for line in code:gmatch("[^\n]+") do
+      if line:find("=%s*vim%.g%s*$") then
+        fail(("%s aliases vim.g; read escape hatches through core/flags.lua"):format(r))
+      end
     end
-    read_anywhere[name] = true
+    for name in code:gmatch("vim%.g%.([%a_][%w_]*)") do
+      if registered[name] then
+        fail(("%s touches vim.g.%s directly; read it with flags.get and write it with flags.set"):format(r, name))
+      elseif not external(name) then
+        fail(("vim.g.%s is used in %s but not registered in core/flags.lua"):format(name, r))
+      end
+    end
+    if code:find('flags%.get%(""%s*,') then
+      fail(("%s passes a default to flags.get; defaults live in the registry"):format(r))
+    end
+  end
+  if not r:find("^tests/") then
+    for name in no_comments(f.text):gmatch('flags%.%a+%(%s*"([%w_]+)"') do
+      if not registered[name] then
+        fail(("%s names an unregistered flag: %s"):format(r, name))
+      end
+    end
   end
   if not is_flags then
     for name in pairs(registered) do
-      if f.text:find('"' .. name .. '"', 1, true) or f.text:find("vim.g." .. name, 1, true) then
+      if no_comments(f.text):find('"' .. name .. '"', 1, true) then
         read_anywhere[name] = true
       end
     end
@@ -143,6 +226,28 @@ end
 for name in pairs(registered) do
   if not read_anywhere[name] then
     fail(("flag %s is registered in core/flags.lua but nothing reads it"):format(name))
+  end
+end
+
+-- ── 5. dependency direction ───────────────────────────────────────────────────
+-- core/ owns shared behaviour and must not know a language or a plugin spec. lang/ holds per-language helpers
+-- and may use core/ only. core/lazy.lua is the one core file that loads the registry: the composition point.
+local DIRECTION = {
+  { from = "lua/core/", forbid = { "^lang%.", "^plugins%." }, except = { ["lua/core/lazy.lua"] = true } },
+  { from = "lua/lang/", forbid = { "^plugins%." } },
+}
+for _, f in ipairs(files) do
+  local p = rel(f.path)
+  for _, rule in ipairs(DIRECTION) do
+    if p:sub(1, #rule.from) == rule.from and not (rule.except and rule.except[p]) then
+      for mod in f.text:gmatch("require%s*[%(,]?%s*[\"']([%w_%.%-]+)[\"']") do
+        for _, pat in ipairs(rule.forbid) do
+          if mod:match(pat) then
+            fail(("%s requires %s, which breaks the dependency direction core <- lang <- plugins"):format(p, mod))
+          end
+        end
+      end
+    end
   end
 end
 
@@ -156,4 +261,6 @@ if #failures > 0 then
   end
   os.exit(1)
 end
-print("check_graph: requires resolve, every spec is registered, every vim.g read is registered")
+print(
+  "check_graph: requires resolve, registry is complete, escape hatches go through core/flags.lua, dependency direction holds"
+)

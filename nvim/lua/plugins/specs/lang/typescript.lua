@@ -1,6 +1,7 @@
 -- lua/plugins/specs/lang/typescript.lua — TypeScript development (typescript-tools.nvim)
 --
 
+local flags = require("core.flags")
 local shared = require("plugins.specs.lang.shared")
 local jsonc = require("core.util.jsonc")
 
@@ -167,7 +168,7 @@ return {
     opts = {
       settings = {
         tsserver_file_preferences = {
-          importModuleSpecifierPreference = vim.g.ts_import_preference or "non-relative",
+          importModuleSpecifierPreference = flags.get("ts_import_preference"),
           includeInlayParameterNameHints = "literals",
           includeInlayVariableTypeHints = false,
           includeInlayFunctionLikeReturnTypeHints = true,

@@ -10,6 +10,7 @@
 -- stub under its own name, java_deferred, which runs nvim-jdtls's setup on first use. The name does not
 -- collide with nvim-jdtls's own check for an existing adapter.
 
+local flags = require("core.flags")
 local cache = require("core.util.cache")
 local path = require("core.util.path")
 local projconf = require("core.util.projconf")
@@ -693,9 +694,7 @@ return {
       })
 
       local _bp_autosave_timer = nil
-      local autosave_ms = (type(vim.g.dap_bp_autosave_ms) == "number" and vim.g.dap_bp_autosave_ms > 0)
-          and vim.g.dap_bp_autosave_ms
-        or 60000
+      local autosave_ms = flags.get("dap_bp_autosave_ms")
 
       local function stop_bp_autosave()
         if _bp_autosave_timer then
@@ -708,6 +707,9 @@ return {
       end
 
       local function start_bp_autosave()
+        if autosave_ms <= 0 then
+          return
+        end
         if _bp_autosave_timer then
           return
         end

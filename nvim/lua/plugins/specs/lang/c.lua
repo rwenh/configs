@@ -1,6 +1,7 @@
 -- lua/plugins/specs/lang/c.lua — C language support
 --
 
+local flags = require("core.flags")
 local shared = require("plugins.specs.lang.shared")
 
 -- ── compile_commands.json detection ──────────────────────────────────────────
@@ -161,7 +162,7 @@ return {
           end
           local ok_path, path = pcall(require, "core.util.path")
           local root = (ok_path and path.find_root()) or vim.fn.getcwd()
-          local build_dir = vim.g.cmake_build_dir or "build"
+          local build_dir = flags.get("cmake_build_dir")
           if vim.fn.isdirectory(root .. "/" .. build_dir) ~= 1 then
             vim.notify("[c] build/ not found — run <leader>ccb (CMake Build) first", vim.log.levels.WARN)
             return
@@ -183,7 +184,7 @@ return {
           end
           local ok_path, path = pcall(require, "core.util.path")
           local root = (ok_path and path.find_root()) or vim.fn.getcwd()
-          local build_dir = vim.g.cmake_build_dir or "build"
+          local build_dir = flags.get("cmake_build_dir")
           require("core.util.task").run({
             cmd = "cd "
               .. vim.fn.shellescape(root)

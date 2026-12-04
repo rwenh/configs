@@ -1,6 +1,7 @@
 -- lua/plugins/specs/treesitter.lua
 --
 
+local flags = require("core.flags")
 local CAPTURES = {
   func = "@function.outer",
   func_i = "@function.inner",
@@ -28,8 +29,8 @@ local PARSERS = {
 }
 
 local _ts_disable_set = {}
-if type(vim.g.ts_disable) == "table" then
-  for _, p in ipairs(vim.g.ts_disable) do
+if type(flags.get("ts_disable")) == "table" then
+  for _, p in ipairs(flags.get("ts_disable")) do
     _ts_disable_set[p] = true
   end
 end
@@ -119,8 +120,8 @@ return {
 
     opts = {
       ensure_installed = all_parsers(),
-      auto_install = vim.g.ts_auto_install ~= false
-        and (vim.fn.executable("tree-sitter") == 1 or vim.g.ts_auto_install == true),
+      auto_install = flags.get("ts_auto_install") ~= false
+        and (vim.fn.executable("tree-sitter") == 1 or flags.get("ts_auto_install") == true),
       sync_install = false,
       ignore_install = nvim_012 and {} or { "vim" },
 

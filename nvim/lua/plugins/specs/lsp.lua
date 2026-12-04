@@ -182,7 +182,7 @@ return {
       end
 
       -- Elixir: elixir-ls unless NextLS is requested.
-      if flags.get("elixir_use_nextls", false) ~= true then
+      if flags.get("elixir_use_nextls") ~= true then
         local mason_ls = vim.fn.stdpath("data") .. "/mason/packages/elixir-ls/language_server.sh"
         local sys = vim.fn.exepath("elixir-ls")
         local bin = vim.fn.filereadable(mason_ls) == 1 and mason_ls or (sys ~= "" and sys or "elixir-ls")
@@ -336,7 +336,7 @@ return {
       if vim.fn.executable("rubocop") == 1 then
         merge_linters("ruby", { "rubocop" })
       end
-      if flags.get("enable_pylint", false) == true and vim.fn.executable("pylint") == 1 then
+      if flags.get("enable_pylint") == true and vim.fn.executable("pylint") == 1 then
         merge_linters("python", { "pylint" })
       end
       if vim.fn.executable("eslint_d") == 1 then

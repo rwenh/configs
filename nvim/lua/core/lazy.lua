@@ -31,12 +31,6 @@ local function collect_specs()
   return registry
 end
 
---- The complete spec list: every core spec plus any language spec not imported explicitly.
----@return table[]
-function M.specs()
-  return collect_specs()
-end
-
 local BASE_OPTS = {
   defaults = { version = false, lazy = true },
   install = { colorscheme = { "tokyonight", "catppuccin", "habamax" } },

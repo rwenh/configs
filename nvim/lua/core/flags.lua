@@ -1,7 +1,8 @@
 -- lua/core/flags.lua — registry of every user-facing escape hatch (vim.g.*)
 --
 -- Set flags at the TOP of init.lua, before require("core.bootstrap").
--- Add a flag here when you add a `vim.g.<name>` read anywhere in the config.
+-- Add a flag here before any code reads it. Read with flags.get(name), write with flags.set(name, value).
+-- Code never touches vim.g.<name> directly; scripts/check_graph.lua enforces that.
 
 local M = {}
 
@@ -460,7 +461,113 @@ for _, f in ipairs(M.list) do
   M.by_name[f.name] = f
 end
 
---- Flags whose current value has the wrong type (they would silently fall back to defaults).
+-- The default column is a Lua expression ("3000", "nil", '"build"', "{}"). It is evaluated once per flag, so the
+-- registry is the only place a default is written.
+local _defaults = {}
+
+---@param spec FlagSpec
+---@return any
+local function default_of(spec)
+  local cached = _defaults[spec.name]
+  if cached == nil then
+    local value
+    if spec.default ~= "nil" then
+      local chunk, err = load("return " .. spec.default, "=flags:" .. spec.name)
+      assert(chunk, err)
+      value = chunk()
+    end
+    cached = { value = value }
+    _defaults[spec.name] = cached
+  end
+  return cached.value
+end
+
+--- A copy, so a caller that edits a default table cannot change the next read.
+---@param value any
+---@return any
+local function copy(value)
+  if type(value) == "table" then
+    return vim.deepcopy(value)
+  end
+  return value
+end
+
+local _unregistered_reported = {}
+
+---@param name string
+---@param api  string
+---@return FlagSpec|nil
+local function spec_for(name, api)
+  local spec = M.by_name[name]
+  if not spec and not _unregistered_reported[name] then
+    _unregistered_reported[name] = true
+    vim.schedule(function()
+      vim.notify(("[flags] %s('%s'): not registered in core/flags.lua"):format(api, name), vim.log.levels.WARN)
+    end)
+  end
+  return spec
+end
+
+--- An escape hatch's value: what the user set, or the registry default when it is unset or of the wrong type.
+---@param name string
+---@return any
+function M.get(name)
+  local spec = spec_for(name, "get")
+  if not spec then
+    return nil
+  end
+  local v = vim.g[name]
+  if v ~= nil and type(v) == spec.type then
+    return v
+  end
+  return copy(default_of(spec))
+end
+
+--- Whether the user has set this escape hatch, to any value.
+---@param name string
+---@return boolean
+function M.is_set(name)
+  return vim.g[name] ~= nil
+end
+
+--- The registry default, as a copy.
+---@param name string
+---@return any
+function M.default(name)
+  local spec = spec_for(name, "default")
+  if not spec then
+    return nil
+  end
+  return copy(default_of(spec))
+end
+
+--- The value when it is a number at least `min`, otherwise the registry default.
+---@param name string
+---@param min  number
+---@return any
+function M.at_least(name, min)
+  local v = M.get(name)
+  if type(v) == "number" and v >= min then
+    return v
+  end
+  return M.default(name)
+end
+
+--- Write an escape hatch at runtime. `nil` clears it. Unregistered names and wrong types are errors.
+---@param name  string
+---@param value any
+function M.set(name, value)
+  local spec = M.by_name[name]
+  if not spec then
+    error(("flags.set: '%s' is not registered in core/flags.lua"):format(name), 2)
+  end
+  if value ~= nil and type(value) ~= spec.type then
+    error(("flags.set: vim.g.%s must be a %s, got %s"):format(name, spec.type, type(value)), 2)
+  end
+  vim.g[name] = value
+end
+
+--- Flags whose current value has the wrong type (they fall back to their defaults).
 ---@return string[] issues
 function M.type_issues()
   local issues = {}
@@ -471,27 +578,6 @@ function M.type_issues()
     end
   end
   return issues
-end
-
---- Read one escape hatch. `default` is used when vim.g is unset or holds the wrong type.
---- A name that is not in the registry is reported once: its docs and type check would be missing.
----@param name    string
----@param default any
----@return any
-local _unregistered_reported = {}
-function M.get(name, default)
-  local spec = M.by_name[name]
-  if not spec and not _unregistered_reported[name] then
-    _unregistered_reported[name] = true
-    vim.schedule(function()
-      vim.notify("[flags] vim.g." .. name .. " is read but not registered in core/flags.lua", vim.log.levels.WARN)
-    end)
-  end
-  local v = vim.g[name]
-  if v == nil or (spec and type(v) ~= spec.type) then
-    return default
-  end
-  return v
 end
 
 return M

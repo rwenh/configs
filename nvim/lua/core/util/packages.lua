@@ -10,6 +10,7 @@
 -- Servers started by another plugin carry `managed_by`: jdtls is started by nvim-jdtls, so it
 -- has no lspconfig entry here and no binary check.
 
+local flags = require("core.flags")
 local M = {}
 
 M.servers = {
@@ -110,7 +111,7 @@ function M.get(category)
 
   if category == "extras" then
     local result = vim.deepcopy(M.mason.extras or {})
-    local user = type(vim.g.mason_extras) == "table" and vim.g.mason_extras or {}
+    local user = flags.get("mason_extras") or {}
     for _, pkg in ipairs(user) do
       if not vim.tbl_contains(result, pkg) then
         table.insert(result, pkg)

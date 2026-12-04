@@ -76,13 +76,6 @@ function M.load(root, name, validate)
   return res
 end
 
---- Forget the outcome for one project file (the next load re-checks it).
----@param root string
----@param name string
-function M.forget(root, name)
-  _store:clear(root .. "/" .. name)
-end
-
 --- Forget every decision, so each project file is checked again on next use (run :trust first if needed).
 function M.recheck()
   _store:clear_all()

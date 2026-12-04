@@ -8,7 +8,16 @@
 --      A first install is pinned; an existing install is left at whatever it is on.
 --
 
-local VERSION = "2.6.1"
+local flags = require("core.flags")
+local VERSION = (function()
+  local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+  local ok, lines = pcall(vim.fn.readfile, root .. "/VERSION")
+  local v = ok and lines[1] and vim.trim(lines[1]) or nil
+  if not v or not v:match("^%d+%.%d+%.%d+$") then
+    error("bootstrap: no semantic version in " .. root .. "/VERSION", 0)
+  end
+  return v
+end)()
 local LAZY_URL = "https://github.com/folke/lazy.nvim.git"
 -- The pin is read from lazy-lock.json, the one place it is written. A missing or malformed lock stops the
 -- bootstrap with an error instead of guessing a commit.
@@ -56,7 +65,7 @@ end
 -- ── Offline fallback ──────────────────────────────────────────────────────────
 -- cached snapshot from vim.g.lazy_cache_path (default: stdpath("data")/lazy-cache).
 local function try_offline_fallback()
-  local cache = vim.g.lazy_cache_path or cachepath
+  local cache = flags.get("lazy_cache_path") or cachepath
   if vim.fn.isdirectory(cache) == 1 and clone_looks_valid(cache) then
     if head_commit(cache) ~= LAZY_COMMIT then
       vim.notify(
@@ -87,7 +96,7 @@ local function schedule_cache_update()
     pattern = "LazyDone",
     once = true,
     callback = function()
-      local cache = vim.g.lazy_cache_path or cachepath
+      local cache = flags.get("lazy_cache_path") or cachepath
       vim.fn.mkdir(vim.fn.fnamemodify(cache, ":h"), "p")
 
       local function head(path, cb)
@@ -148,7 +157,7 @@ if not clone_looks_valid(lazypath) then
           .. "1. Check your internet connection\n"
           .. "2. git --version  (must be installed)\n"
           .. "3. Offline cache not found at: "
-          .. (vim.g.lazy_cache_path or cachepath)
+          .. (flags.get("lazy_cache_path") or cachepath)
           .. "\n"
           .. "   On first install you need a network connection.\n",
         vim.log.levels.ERROR

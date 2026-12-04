@@ -1,6 +1,7 @@
 -- lua/plugins/specs/test.lua — neotest + coverage
 --
 
+local flags = require("core.flags")
 local _vitest_cache = require("core.util.cache").new({ name = "test.vitest", ttl = math.huge })
 
 return {
@@ -86,7 +87,7 @@ return {
       {
         "<leader>'P",
         function()
-          local concurrency = vim.g.neotest_concurrency or 4
+          local concurrency = flags.get("neotest_concurrency")
           pcall(function()
             require("neotest").run.run({ suite = true, concurrency = concurrency })
           end)

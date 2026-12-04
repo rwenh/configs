@@ -4,6 +4,7 @@
 -- that matches the current buffer's project root. They stay registered, but are offered only inside their
 -- own project, so another project's tasks never appear. The file still needs `:trust`.
 
+local flags = require("core.flags")
 local cache = require("core.util.cache")
 local path = require("core.util.path")
 local projconf = require("core.util.projconf")
@@ -73,9 +74,7 @@ end
 
 -- ── Debounced loader ──────────────────────────────────────────────────────────
 
-local DEBOUNCE_MS = (type(vim.g.workflow_template_debounce_ms) == "number" and vim.g.workflow_template_debounce_ms > 0)
-    and vim.g.workflow_template_debounce_ms
-  or 300
+local DEBOUNCE_MS = flags.at_least("workflow_template_debounce_ms", 1)
 
 local _timer
 
@@ -166,7 +165,7 @@ return {
     opts = function()
       return {
         templates = { "builtin" },
-        auto_scroll = vim.g.overseer_auto_scroll ~= false,
+        auto_scroll = flags.get("overseer_auto_scroll") ~= false,
         task_list = {
           direction = "bottom",
           min_height = 10,

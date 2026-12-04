@@ -7,7 +7,6 @@ local M = {}
 -- ── Filetype lists ────────────────────────────────────────────────────────────
 
 M.JS_FT = { "javascript", "javascriptreact" }
-M.TS_FT = { "typescript", "typescriptreact" }
 M.JS_TS_FT = { "javascript", "javascriptreact", "typescript", "typescriptreact" }
 
 M.WEB_FT = {
@@ -69,6 +68,7 @@ end
 -- ── Project configuration detection ───────────────────────────────────────────
 
 local CONFIG_TTL = 30
+local flags = require("core.flags")
 local _config_cache = require("core.util.cache").new({ name = "shared.project_config", ttl = CONFIG_TTL })
 
 ---@class ProjectConfigSpec
@@ -210,7 +210,7 @@ function M.symlink_compile_commands(prefix, extra)
     return
   end
 
-  local build_dir = vim.g.cmake_build_dir or "build"
+  local build_dir = flags.get("cmake_build_dir")
   local candidates = {
     root .. "/" .. build_dir .. "/compile_commands.json",
     root .. "/build/Debug/compile_commands.json",

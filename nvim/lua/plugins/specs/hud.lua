@@ -1,6 +1,7 @@
 -- lua/plugins/specs/hud.lua — visual enhancement plugins
 --
 
+local flags = require("core.flags")
 return {
 
   {
@@ -46,7 +47,7 @@ return {
     "levouh/tint.nvim",
     event = "VeryLazy",
     cond = function()
-      return vim.g.disable_tint ~= true
+      return flags.get("disable_tint") ~= true
     end,
     opts = {
       tint = -30,
@@ -60,7 +61,7 @@ return {
     "sphamba/smear-cursor.nvim",
     event = "VeryLazy",
     cond = function()
-      return vim.g.disable_smear_cursor ~= true
+      return flags.get("disable_smear_cursor") ~= true
     end,
     opts = {
       stiffness = 0.8,
@@ -176,9 +177,7 @@ return {
         return vim.fn.nr2char(codepoint, true)
       end
 
-      local MAX_LINES = (type(vim.g.symbol_usage_max_lines) == "number" and vim.g.symbol_usage_max_lines > 0)
-          and vim.g.symbol_usage_max_lines
-        or 2000
+      local MAX_LINES = flags.at_least("symbol_usage_max_lines", 1)
 
       local function fmt(symbol)
         local parts = {}

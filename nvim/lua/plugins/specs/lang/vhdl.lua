@@ -1,10 +1,11 @@
 -- lua/plugins/specs/lang/vhdl.lua — VHDL hardware description language
 --
 
+local flags = require("core.flags")
 local shared = require("plugins.specs.lang.shared")
 local exec = require("core.util.exec")
 local path = require("core.util.path")
-local vhdl = require("core.util.vhdl")
+local vhdl = require("lang.vhdl")
 
 local function notify(msg, level)
   vim.notify("[vhdl] " .. msg, level or vim.log.levels.INFO)
@@ -104,6 +105,11 @@ require("core.util.snippets").register("vhdl", function(s, t, i, _, ref)
 end)
 
 -- ── ghdl ──────────────────────────────────────────────────────────────────────
+require("core.util.runner").register("vhdl", {
+  run = vhdl.run_cmd,
+  syntax = vhdl.syntax_cmd,
+})
+
 local function ghdl_ready()
   return exec.require_bin("ghdl", "install ghdl")
 end
@@ -116,7 +122,7 @@ end
 
 ---@return boolean  false when the save failed and the command must not run
 local function save_for_run()
-  if not (vim.bo.modified and vim.g.runner_autosave ~= false) then
+  if not (vim.bo.modified and flags.get("runner_autosave") ~= false) then
     return true
   end
   local ok, err = pcall(vim.cmd, "silent write")
@@ -145,12 +151,7 @@ local function analyse()
   if not file or not ghdl_ready() or not save_for_run() then
     return
   end
-  ghdl_in_root(
-    "ghdl -a --workdir="
-      .. vim.fn.shellescape(require("core.util.runner").vhdl_workdir())
-      .. " "
-      .. vim.fn.shellescape(file)
-  )
+  ghdl_in_root("ghdl -a --workdir=" .. vim.fn.shellescape(vhdl.workdir()) .. " " .. vim.fn.shellescape(file))
 end
 
 local function elaborate()
@@ -159,12 +160,7 @@ local function elaborate()
   end
   local entity = ask_entity("Entity to elaborate: ")
   if entity then
-    ghdl_in_root(
-      "ghdl -e --workdir="
-        .. vim.fn.shellescape(require("core.util.runner").vhdl_workdir())
-        .. " "
-        .. vim.fn.shellescape(entity)
-    )
+    ghdl_in_root("ghdl -e --workdir=" .. vim.fn.shellescape(vhdl.workdir()) .. " " .. vim.fn.shellescape(entity))
   end
 end
 
@@ -233,7 +229,7 @@ end
 
 -- ── Formatter: vsg ────────────────────────────────────────────────────────────
 local function vsg_enabled()
-  return not vim.g.disable_vsg_format and vim.fn.executable("vsg") == 1
+  return not flags.get("disable_vsg_format") and vim.fn.executable("vsg") == 1
 end
 
 return {

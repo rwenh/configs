@@ -3,6 +3,7 @@
 -- Timeout resolution, range handling and the format-on-save policy used to be
 -- copy-pasted into commands.lua, lsp.lua and the conform spec.
 
+local flags = require("core.flags")
 local M = {}
 
 local DEFAULT_TIMEOUT_MS = 3000
@@ -12,12 +13,12 @@ local DEFAULT_TIMEOUT_MS = 3000
 ---@return integer
 function M.timeout_ms(bufnr)
   local ft = vim.bo[bufnr or 0].filetype
-  local by_ft = type(vim.g.format_timeout_by_ft) == "table" and vim.g.format_timeout_by_ft or {}
+  local by_ft = flags.get("format_timeout_by_ft") or {}
   local per = by_ft[ft]
   if type(per) == "number" and per > 0 then
     return per
   end
-  local g = vim.g.format_timeout_ms
+  local g = flags.get("format_timeout_ms")
   if type(g) == "number" and g > 0 then
     return g
   end
@@ -28,7 +29,7 @@ end
 ---@param bufnr integer
 ---@return table|nil
 function M.on_save(bufnr)
-  if vim.g.disable_autoformat then
+  if flags.get("disable_autoformat") then
     return nil
   end
   local ok, v = pcall(function()

@@ -163,7 +163,7 @@ return {
         },
       })
 
-      if vim.g.disable_mini_pairs ~= true then
+      if flags.get("disable_mini_pairs") ~= true then
         setup("pairs", {
           modes = { insert = true, command = false, terminal = false },
           mappings = {
@@ -283,7 +283,7 @@ return {
 
       -- neoscroll owns scrolling (hud.lua). mini.animate scrolling is opt-in, so there is one scroll owner and
       -- no load-order race between the two plugins.
-      local mini_scrolls = flags.get("force_mini_animate_scroll", false) == true
+      local mini_scrolls = flags.get("force_mini_animate_scroll") == true
 
       local mouse_scrolled = false
       if mini_scrolls then
@@ -320,7 +320,7 @@ return {
         open = { timing = animate.gen_timing.linear({ duration = 40, unit = "total" }) },
         close = { timing = animate.gen_timing.linear({ duration = 40, unit = "total" }) },
         scroll = scroll_cfg,
-        cursor = { enable = vim.g.disable_smear_cursor == true },
+        cursor = { enable = flags.get("disable_smear_cursor") == true },
       })
     end,
   },

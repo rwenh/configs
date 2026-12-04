@@ -6,22 +6,17 @@
 --
 
 local shared = require("plugins.specs.lang.shared")
-local jvm = require("core.util.jvm")
+local jvm = require("lang.jvm")
 local flags = require("core.flags")
 local cache = require("core.util.cache")
 
 local WARN, INFO = vim.log.levels.WARN, vim.log.levels.INFO
 
----@param name    string
----@param default integer
----@param min     integer
+---@param name string
+---@param min  integer
 ---@return integer
-local function int_flag(name, default, min)
-  local v = flags.get(name, default)
-  if type(v) == "number" and v >= min then
-    return math.floor(v)
-  end
-  return default
+local function int_flag(name, min)
+  return math.floor(flags.at_least(name, min))
 end
 
 -- ── Project ───────────────────────────────────────────────────────────────────
@@ -37,7 +32,7 @@ local _spring = cache.new({ name = "kotlin.spring", ttl = 300 })
 ---@param root string
 ---@return boolean
 local function is_spring(root)
-  local ttl = int_flag("kotlin_spring_cache_ttl", 300, 0)
+  local ttl = int_flag("kotlin_spring_cache_ttl", 0)
   if ttl == 0 then
     return jvm.is_spring_project(root)
   end

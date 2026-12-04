@@ -2,17 +2,12 @@
 --
 -- Escape hatch: vim.g.large_file_bytes (number, bytes). Invalid values fall back to the default.
 
+local flags = require("core.flags")
 local M = {}
-
-local DEFAULT_LARGE_FILE_BYTES = 500 * 1024
 
 ---@return integer
 function M.large_file_bytes()
-  local v = vim.g.large_file_bytes
-  if type(v) == "number" and v > 0 then
-    return math.floor(v)
-  end
-  return DEFAULT_LARGE_FILE_BYTES
+  return math.floor(flags.at_least("large_file_bytes", 1))
 end
 
 --- Human label for notifications, e.g. "500 KB".

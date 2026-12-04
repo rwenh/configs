@@ -176,19 +176,6 @@ end
 
 vim.schedule(load_user_quotes)
 
--- ── M.add ─────────────────────────────────────────────────────────────────────
----@param q table
-function M.add(q)
-  if type(q) ~= "table" or type(q.text) ~= "string" or type(q.category) ~= "string" then
-    vim.notify("[quotes] M.add(): requires { text = string, category = string }", vim.log.levels.WARN)
-    return
-  end
-  table.insert(M.quotes, q)
-  vim.g.nvim_session_quote_text = nil
-  vim.g.nvim_session_quote_author = nil
-  vim.g.nvim_session_quote_category = nil
-end
-
 M._weights = { craft = 2, debug = 2, simplicity = 1, growth = 1, humor = 1, systems = 1 }
 
 do
@@ -256,15 +243,6 @@ function M.formatted(q)
     return q.text
   end
   return q.text .. "\n— " .. q.author
-end
-
----@return table
-function M.counts()
-  local result = {}
-  for _, q in ipairs(M.quotes) do
-    result[q.category] = (result[q.category] or 0) + 1
-  end
-  return result
 end
 
 return M

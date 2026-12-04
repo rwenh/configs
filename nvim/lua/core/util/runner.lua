@@ -15,8 +15,6 @@ local path = require("core.util.path")
 local exec = require("core.util.exec")
 local cache = require("core.util.cache")
 local flags = require("core.flags")
-local cobol = require("core.util.cobol")
-local vhdl = require("core.util.vhdl")
 
 local M = {}
 
@@ -67,8 +65,8 @@ local function write_lines(lines, file)
 end
 
 --- Sanitised build flags from vim.g[var]. Strips and warns on anything outside the allow-list.
-local function build_flags(var, default)
-  local raw = flags.get(var, default)
+local function build_flags(var)
+  local raw = flags.get(var)
   local clean, changed = exec.sanitize_build_flags(raw)
   if changed then
     vim.notify(
@@ -121,13 +119,13 @@ local function compile_and_run(compiler, fl, file)
 end
 
 --- Compiled language: check the compiler, sanitise flags, compile and run.
-local function native(compiler, hint, var, default)
+local function native(compiler, hint, var)
   return function(file)
     local bin, why = first_bin({ compiler }, hint)
     if not bin then
       return nil, why
     end
-    return compile_and_run(bin, build_flags(var, default), file)
+    return compile_and_run(bin, build_flags(var), file)
   end
 end
 
@@ -142,15 +140,6 @@ local function interpreted(bin, hint, args)
   end
 end
 
---- Python interpreter: the active virtualenv first, then PATH.
-local function python_bin()
-  local venv = vim.env.VIRTUAL_ENV
-  if venv and venv ~= "" and vim.fn.executable(venv .. "/bin/python") == 1 then
-    return venv .. "/bin/python"
-  end
-  return first_bin({ "python3", "python", "py" }, "python3")
-end
-
 -- Hints and runtime tables are defined before the functions that read them.
 local JS_HINT = "nodejs (TypeScript: npm install -g tsx)"
 local JDK_HINT = "java / openjdk (e.g. java-17-openjdk-devel or equivalent)"
@@ -162,14 +151,6 @@ local JS_RUNTIMES = {
 }
 
 -- ── File runners (file → cmd, or nil plus reason) ─────────────────────────────
-
-local function python_run(file)
-  local py, why = python_bin()
-  if not py then
-    return nil, why
-  end
-  return sq(py) .. " " .. sq(file)
-end
 
 local function js_run(ft)
   return function(file)
@@ -235,10 +216,6 @@ local function kotlin_run(file)
   return ("%s %s -include-runtime -d %s && %s -jar %s"):format(kc, sq(file), sq(jar), java, sq(jar))
 end
 
-local function cobol_run(file)
-  return cobol.run_cmd(file)
-end
-
 local function fortran_run(file)
   local gf, why = first_bin({ "gfortran" }, "gfortran / gcc-fortran")
   if not gf then
@@ -248,7 +225,7 @@ local function fortran_run(file)
   local exe = dir .. "/" .. vim.fn.fnamemodify(file, ":t:r")
   return ("%s %s -J %s -o %s %s && %s"):format(
     gf,
-    build_flags("fortran_build_flags", "-Wall"),
+    build_flags("fortran_build_flags"),
     sq(dir),
     sq(exe),
     sq(file),
@@ -256,40 +233,7 @@ local function fortran_run(file)
   )
 end
 
-local function vhdl_run(file)
-  local ghdl, why = first_bin({ "ghdl" }, "ghdl")
-  if not ghdl then
-    return nil, why
-  end
-  local ok, lines = pcall(vim.fn.readfile, file)
-  local entity = ok and vhdl.parse_entity(lines) or nil
-  if not entity then
-    return sq(ghdl) .. " -s " .. sq(file) -- no entity: syntax check only
-  end
-  -- Work library and waveform live in the cache, so nothing is written into the project tree.
-  local wd = M.vhdl_workdir()
-  local vcd = wd .. "/" .. entity .. ".vcd"
-  local cmd = ("%s -a --workdir=%s %s && %s -e --workdir=%s %s && %s -r --workdir=%s %s --vcd=%s"):format(
-    sq(ghdl),
-    sq(wd),
-    sq(file),
-    sq(ghdl),
-    sq(wd),
-    sq(entity),
-    sq(ghdl),
-    sq(wd),
-    sq(entity),
-    sq(vcd)
-  )
-  local gtkwave = first_bin({ "gtkwave" })
-  if gtkwave then
-    cmd = cmd .. " && " .. sq(gtkwave) .. " " .. sq(vcd)
-  end
-  return cmd
-end
-
 local RUNNERS = {
-  python = python_run,
   lua = lua_run,
   javascript = js_run("javascript"),
   javascriptreact = js_run("javascriptreact"),
@@ -297,8 +241,8 @@ local RUNNERS = {
   typescriptreact = js_run("typescriptreact"),
   go = interpreted("go", "go", "run"),
   rust = rust_run,
-  c = native("gcc", "gcc", "c_build_flags", "-Wall -Wextra -g"),
-  cpp = native("g++", "g++ / gcc-c++", "cpp_build_flags", "-Wall -std=c++17 -g"),
+  c = native("gcc", "gcc", "c_build_flags"),
+  cpp = native("g++", "g++ / gcc-c++", "cpp_build_flags"),
   java = java_run,
   kotlin = kotlin_run,
   sh = interpreted("bash", nil),
@@ -308,9 +252,7 @@ local RUNNERS = {
   julia = interpreted("julia", "https://julialang.org/downloads/"),
   zig = interpreted("zig", "https://ziglang.org/download/", "run"),
   nim = interpreted("nim", "https://nim-lang.org/install.html", "c -r"),
-  cobol = cobol_run,
   fortran = fortran_run,
-  vhdl = vhdl_run,
 }
 
 -- ── Selection interpreters (prefix only; the temp file is appended) ───────────
@@ -326,13 +268,6 @@ local function sel_bin(names, hint, args)
 end
 
 local SELECTION = {
-  python = function()
-    local py, why = python_bin()
-    if not py then
-      return nil, why
-    end
-    return sq(py)
-  end,
   lua = function()
     return sq(vim.v.progpath) .. " -l"
   end,
@@ -356,7 +291,6 @@ local EXT = {
   sh = "sh",
   bash = "sh",
   lua = "lua",
-  python = "py",
   ruby = "rb",
   elixir = "exs",
   julia = "jl",
@@ -379,16 +313,6 @@ local SYNTAX = {
     end
     return ("%s -fsyntax-only -J %s %s"):format(sq(gf), sq(cache_dir("fortran-run")), sq(file))
   end,
-  cobol = function(file)
-    return cobol.syntax_cmd(file)
-  end,
-  vhdl = function(file)
-    local ghdl, why = first_bin({ "ghdl" }, "ghdl")
-    if not ghdl then
-      return nil, why
-    end
-    return sq(ghdl) .. " -s " .. sq(file)
-  end,
 }
 
 -- ── Launch ────────────────────────────────────────────────────────────────────
@@ -399,24 +323,37 @@ end
 
 -- ── Public ────────────────────────────────────────────────────────────────────
 
+-- ── Registry ──────────────────────────────────────────────────────────────────
+-- A language registers how its filetype runs and checks, from its own spec file (plugins/specs/lang/*). Core
+-- imports no language module. The built-in entries are registered through the same M.register.
+local REG = {}
+
+--- Register how a filetype runs and checks.
+---@param ft   string
+---@param spec { run: fun(file: string): string|nil, string?, syntax: (fun(file: string): string|nil, string?)?, selection: (fun(): string|nil, string?)?, ext: string? }
+function M.register(ft, spec)
+  if type(ft) ~= "string" or ft == "" or type(spec) ~= "table" or type(spec.run) ~= "function" then
+    error("runner.register(ft, { run = fn, ... }) needs a filetype and a run function", 2)
+  end
+  REG[ft] = { run = spec.run, syntax = spec.syntax, selection = spec.selection, ext = spec.ext }
+end
+
+for ft, run in pairs(RUNNERS) do
+  M.register(ft, { run = run, syntax = SYNTAX[ft], selection = SELECTION[ft], ext = EXT[ft] })
+end
+
 --- True when this filetype has a file runner. Pure: resolves no command and writes nothing, so it is safe
 --- to call from overseer template conditions on every listing.
 ---@param ft string
 ---@return boolean
 function M.supports(ft)
-  return RUNNERS[ft] ~= nil
-end
-
---- Work library and waveform directory for ghdl. Kept in the cache, out of the project tree.
----@return string
-function M.vhdl_workdir()
-  return cache_dir("vhdl-work")
+  return REG[ft] ~= nil
 end
 
 --- Resolve the command to run the given file, returning cmd or nil, reason.
 function M.resolve_run(file)
   local ft = vim.bo.filetype
-  local runner = RUNNERS[ft]
+  local runner = REG[ft] and REG[ft].run
   if not runner then
     return nil, "no runner for filetype '" .. ft .. "'"
   end
@@ -429,7 +366,7 @@ function M.run_file()
     vim.notify("[runner] run_file: not a normal file buffer", vim.log.levels.WARN)
     return
   end
-  if vim.bo.modified and vim.g.runner_autosave ~= false then
+  if vim.bo.modified and flags.get("runner_autosave") ~= false then
     local ok, err = pcall(vim.cmd, "write")
     if not ok then
       vim.notify("[runner] autosave failed; running the version on disk\n" .. tostring(err), vim.log.levels.WARN)
@@ -458,7 +395,7 @@ function M.syntax_check()
     vim.notify("[runner] save the buffer first", vim.log.levels.WARN)
     return
   end
-  local fn = SYNTAX[ft]
+  local fn = REG[ft] and REG[ft].syntax
   if not fn then
     vim.notify("[runner] no syntax check for filetype '" .. ft .. "'", vim.log.levels.WARN)
     return
@@ -493,7 +430,7 @@ function M.run_selection(start_line, end_line)
     start_line, end_line = end_line, start_line
   end
 
-  local sel = SELECTION[ft]
+  local sel = REG[ft] and REG[ft].selection
   if not sel then
     vim.notify("[runner] no selection interpreter for: " .. ft, vim.log.levels.WARN)
     return
@@ -505,7 +442,7 @@ function M.run_selection(start_line, end_line)
   end
 
   local lines = vim.api.nvim_buf_get_lines(buf, start_line - 1, end_line, false)
-  local tmp = vim.fn.tempname() .. "." .. (EXT[ft] or ft)
+  local tmp = vim.fn.tempname() .. "." .. ((REG[ft] and REG[ft].ext) or ft)
   local wrote, werr = write_lines(lines, tmp)
   if not wrote then
     vim.notify("[runner] could not write the selection to " .. tmp .. ": " .. werr, vim.log.levels.ERROR)

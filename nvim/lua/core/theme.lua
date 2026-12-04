@@ -4,6 +4,7 @@
 -- theme's plugin first (lazy themes are off the runtime path until loaded), sets vim.o.background,
 -- then applies the colorscheme for that background.
 
+local flags = require("core.flags")
 local M = {}
 
 M.config = {
@@ -31,7 +32,7 @@ table.sort(M.available)
 -- ── Per-theme option patches ──────────────────────────────────────────────────
 --   vim.g.theme_option_patches = { tokyonight = { ... } }
 local function apply_patches(theme_name)
-  local patches = type(vim.g.theme_option_patches) == "table" and vim.g.theme_option_patches[theme_name]
+  local patches = (flags.get("theme_option_patches") or {})[theme_name]
   if type(patches) ~= "table" then
     return
   end
@@ -39,22 +40,6 @@ local function apply_patches(theme_name)
     pcall(function()
       vim.o[key] = val
     end)
-  end
-end
-
--- ── Change hooks ──────────────────────────────────────────────────────────────
-local _on_change_hooks = {}
-
----@param fn fun(theme_name: string, background: string)
-function M.on_change(fn)
-  if type(fn) == "function" then
-    table.insert(_on_change_hooks, fn)
-  end
-end
-
-local function fire_hooks(theme_name, bg)
-  for _, fn in ipairs(_on_change_hooks) do
-    pcall(fn, theme_name, bg)
   end
 end
 
@@ -131,7 +116,6 @@ local function apply(bg)
     return
   end
   apply_patches(M.config.theme)
-  fire_hooks(M.config.theme, bg)
 end
 
 -- ── Day/night timer ───────────────────────────────────────────────────────────
@@ -148,7 +132,7 @@ end
 
 local function start_timer()
   stop_timer()
-  if vim.g.disable_theme_autoswitch == true then
+  if flags.get("disable_theme_autoswitch") == true then
     return
   end
   local t = vim.uv.new_timer()

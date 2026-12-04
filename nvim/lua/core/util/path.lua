@@ -12,8 +12,6 @@
 -- nearest marker of any kind.
 --
 -- vim.g.path_prefer_vcs = true puts the VCS root ahead of both tiers (the earlier opt-in).
--- find_package_root keeps the nearest-package rule: it answers "which package am I in",
--- not "which project am I in".
 --
 -- Results are cached per start directory (core.util.cache) and cleared on :cd.
 
@@ -23,13 +21,8 @@ local flags = require("core.flags")
 local M = {}
 local uv = vim.uv
 
-local function positive(name, default)
-  local v = flags.get(name, default)
-  return (type(v) == "number" and v > 0) and v or default
-end
-
-local MAX_WALK_DEPTH = positive("path_max_walk_depth", 20)
-local CACHE_TTL = positive("path_cache_ttl", 30)
+local MAX_WALK_DEPTH = flags.at_least("path_max_walk_depth", 1)
+local CACHE_TTL = flags.at_least("path_cache_ttl", 1)
 
 local VCS = { ".git", ".hg", ".svn" }
 
@@ -65,23 +58,9 @@ local SECONDARY = {
   "Gemfile",
 }
 
-local PACKAGE_MARKERS = {
-  "package.json",
-  "Cargo.toml",
-  "go.mod",
-  "pyproject.toml",
-  "setup.py",
-  "setup.cfg",
-  "pom.xml",
-  "build.gradle",
-  "build.gradle.kts",
-  "mix.exs",
-  "rebar.config",
-}
-
 local IGNORE_DIRS = (function()
   local t = { ".cache", "__pycache__" }
-  local extra = flags.get("path_ignore_dirs", nil)
+  local extra = flags.get("path_ignore_dirs")
   if type(extra) == "table" then
     vim.list_extend(t, extra)
   end
@@ -89,7 +68,6 @@ local IGNORE_DIRS = (function()
 end)()
 
 local _roots = cache.new({ name = "path.root", ttl = CACHE_TTL })
-local _pkgs = cache.new({ name = "path.package", ttl = CACHE_TTL })
 
 local function normalize(p)
   local n = vim.fn.fnamemodify(p, ":p"):gsub("/$", "")
@@ -172,7 +150,7 @@ local function cwd_fallback(start_path)
   if not (ok and cwd and cwd ~= "") then
     return nil
   end
-  if flags.get("path_debug", false) == true then
+  if flags.get("path_debug") == true then
     vim.schedule(function()
       vim.notify(
         "[path] no root markers found walking from: " .. start_path .. "\n  falling back to cwd: " .. cwd,
@@ -195,7 +173,7 @@ function M.find_root(start_path)
   end
 
   local found
-  if flags.get("path_prefer_vcs", false) == true then
+  if flags.get("path_prefer_vcs") == true then
     found = walk_for(key, VCS)
   end
   if not found then
@@ -207,42 +185,12 @@ function M.find_root(start_path)
   return found
 end
 
----@param start_path string?
----@param callback   fun(root: string|nil)
-function M.find_root_async(start_path, callback)
-  if type(callback) ~= "function" then
-    return
-  end
-  vim.schedule(function()
-    callback(M.find_root(start_path))
-  end)
-end
-
 --- Nearest ancestor directory containing any of `markers` (uncached, no cwd fallback).
 ---@param markers    string[]
 ---@param start_path string?
 ---@return string|nil
 function M.find_up(markers, start_path)
   return walk_for(normalize(start_path or vim.fn.expand("%:p:h")), markers)
-end
-
----@param start_path string?
----@return string|nil
-function M.find_package_root(start_path)
-  start_path = start_path or vim.fn.expand("%:p:h")
-  local key = normalize(start_path)
-  local hit, root = _pkgs:lookup(key)
-  if hit then
-    return root
-  end
-  root = walk_for(key, PACKAGE_MARKERS)
-  _pkgs:set(key, root)
-  return root
-end
-
-function M.clear_cache()
-  _roots:clear_all()
-  _pkgs:clear_all()
 end
 
 return M

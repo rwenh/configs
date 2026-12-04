@@ -6,6 +6,7 @@
 --
 -- An override entry may be a table OR a function(palette, bg) → table.
 
+local flags = require("core.flags")
 local M = {}
 
 local PALETTE = {
@@ -195,7 +196,7 @@ function M.register(theme, groups)
 end
 
 function M.apply()
-  if vim.g.disable_highlight_overrides then
+  if flags.get("disable_highlight_overrides") then
     return
   end
 

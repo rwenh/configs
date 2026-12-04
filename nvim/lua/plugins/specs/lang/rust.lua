@@ -1,6 +1,7 @@
 -- lua/plugins/specs/lang/rust.lua — Rust language support
 --
 
+local flags = require("core.flags")
 local function toggle_cargo_features()
   local ok_path, path = pcall(require, "core.util.path")
   local root = (ok_path and path.find_root()) or vim.fn.getcwd()
@@ -34,7 +35,7 @@ local function toggle_cargo_features()
     return
   end
 
-  local current = type(vim.g.rustaceanvim_features) == "table" and vim.g.rustaceanvim_features or {}
+  local current = flags.get("rustaceanvim_features") or {}
   local enabled = {}
   for _, f in ipairs(current) do
     enabled[f] = true
@@ -61,7 +62,7 @@ local function toggle_cargo_features()
       table.insert(new_list, f)
     end
     table.sort(new_list)
-    vim.g.rustaceanvim_features = #new_list > 0 and new_list or nil
+    flags.set("rustaceanvim_features", #new_list > 0 and new_list or nil)
 
     -- rustaceanvim re-evaluates `server.settings`
     pcall(vim.cmd, "RustAnalyzer reloadSettings")
@@ -96,7 +97,7 @@ return {
               project_root,
               { default_settings = default_settings }
             )
-            local feats = vim.g.rustaceanvim_features
+            local feats = flags.get("rustaceanvim_features")
             if type(feats) == "table" and #feats > 0 then
               local ra = settings["rust-analyzer"]
               ra.cargo = vim.tbl_extend("force", ra.cargo or {}, { features = feats })

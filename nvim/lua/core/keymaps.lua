@@ -1,6 +1,7 @@
 -- lua/core/keymaps.lua — global keymaps
 --
 
+local flags = require("core.flags")
 local function lazy(mod, tag)
   return function(fn)
     return function()
@@ -214,170 +215,60 @@ map("n", "<leader>.d", "<cmd>DiffviewOpen<cr>", { desc = "Git diff" })
 map("n", "<leader>.h", "<cmd>DiffviewFileHistory<cr>", { desc = "File history" })
 
 -- ── Debug (DAP) ───────────────────────────────────────────────────────────────
-map(
-  "n",
-  "<leader>;b",
-  dap_call(function(d)
-    d.toggle_breakpoint()
-  end),
-  { desc = "Toggle breakpoint" }
-)
-map(
-  "n",
-  "<leader>;c",
-  dap_call(function(d)
-    d.continue()
-  end),
-  { desc = "Continue/Start" }
-)
-map(
-  "n",
-  "<leader>;i",
-  dap_call(function(d)
-    d.step_into()
-  end),
-  { desc = "Step into" }
-)
-map(
-  "n",
-  "<leader>;o",
-  dap_call(function(d)
-    d.step_over()
-  end),
-  { desc = "Step over" }
-)
-map(
-  "n",
-  "<leader>;O",
-  dap_call(function(d)
-    d.step_out()
-  end),
-  { desc = "Step out" }
-)
-map(
-  "n",
-  "<leader>;L",
-  dap_call(function(d)
-    d.run_last()
-  end),
-  { desc = "Run last" }
-)
-map(
-  "n",
-  "<leader>;x",
-  dap_call(function(d)
-    d.terminate()
-  end),
-  { desc = "Terminate debug" }
-)
-map(
-  "n",
-  "<leader>;t",
-  dapui_call(function(u)
+-- One table of { lhs, desc, rhs }. Each rhs loads nvim-dap, dap-ui or dap.ui.widgets on first use.
+local function dap(method)
+  return dap_call(function(d)
+    d[method]()
+  end)
+end
+
+local function conditional_breakpoint(d)
+  pcall(d.set_breakpoint, vim.fn.input("Breakpoint condition: "))
+end
+
+local function log_point(d)
+  pcall(d.set_breakpoint, nil, nil, vim.fn.input("Log point message: "))
+end
+
+local function toggle_repl(d)
+  pcall(function()
+    d.repl.toggle()
+  end)
+end
+
+local DAP_MAPS = {
+  -- function keys
+  { "<F5>", "DAP: Continue", dap("continue") },
+  { "<F6>", "DAP: Toggle Breakpoint", dap("toggle_breakpoint") },
+  { "<F7>", "DAP: Step Into", dap("step_into") },
+  { "<F8>", "DAP: Step Over", dap("step_over") },
+  { "<F9>", "DAP: Step Out", dap("step_out") },
+  { "<F10>", "DAP: Run To Cursor", dap("run_to_cursor") },
+  { "<F11>", "DAP: Terminate", dap("terminate") },
+  -- leader bindings
+  { "<leader>;b", "Toggle breakpoint", dap("toggle_breakpoint") },
+  { "<leader>;c", "Continue/Start", dap("continue") },
+  { "<leader>;i", "Step into", dap("step_into") },
+  { "<leader>;o", "Step over", dap("step_over") },
+  { "<leader>;O", "Step out", dap("step_out") },
+  { "<leader>;L", "Run last", dap("run_last") },
+  { "<leader>;x", "Terminate debug", dap("terminate") },
+  { "<leader>;t", "Toggle debug UI", dapui_call(function(u)
     u.toggle()
-  end),
-  { desc = "Toggle debug UI" }
-)
-map(
-  "n",
-  "<leader>;h",
-  widget_call(function(w)
+  end) },
+  { "<leader>;h", "Debug hover", widget_call(function(w)
     w.hover()
-  end),
-  { desc = "Debug hover" }
-)
-map(
-  "n",
-  "<leader>;p",
-  widget_call(function(w)
+  end) },
+  { "<leader>;p", "Debug preview", widget_call(function(w)
     w.preview()
-  end),
-  { desc = "Debug preview" }
-)
-
-map(
-  "n",
-  "<leader>;B",
-  dap_call(function(d)
-    pcall(d.set_breakpoint, vim.fn.input("Breakpoint condition: "))
-  end),
-  { desc = "Conditional breakpoint" }
-)
-map(
-  "n",
-  "<leader>;l",
-  dap_call(function(d)
-    pcall(d.set_breakpoint, nil, nil, vim.fn.input("Log point message: "))
-  end),
-  { desc = "Log point" }
-)
-map(
-  "n",
-  "<leader>;r",
-  dap_call(function(d)
-    pcall(function()
-      d.repl.toggle()
-    end)
-  end),
-  { desc = "Toggle REPL" }
-)
-
-map(
-  "n",
-  "<F5>",
-  dap_call(function(d)
-    d.continue()
-  end),
-  { desc = "DAP: Continue" }
-)
-map(
-  "n",
-  "<F6>",
-  dap_call(function(d)
-    d.toggle_breakpoint()
-  end),
-  { desc = "DAP: Toggle Breakpoint" }
-)
-map(
-  "n",
-  "<F7>",
-  dap_call(function(d)
-    d.step_into()
-  end),
-  { desc = "DAP: Step Into" }
-)
-map(
-  "n",
-  "<F8>",
-  dap_call(function(d)
-    d.step_over()
-  end),
-  { desc = "DAP: Step Over" }
-)
-map(
-  "n",
-  "<F9>",
-  dap_call(function(d)
-    d.step_out()
-  end),
-  { desc = "DAP: Step Out" }
-)
-map(
-  "n",
-  "<F10>",
-  dap_call(function(d)
-    d.run_to_cursor()
-  end),
-  { desc = "DAP: Run To Cursor" }
-)
-map(
-  "n",
-  "<F11>",
-  dap_call(function(d)
-    d.terminate()
-  end),
-  { desc = "DAP: Terminate" }
-)
+  end) },
+  { "<leader>;B", "Conditional breakpoint", dap_call(conditional_breakpoint) },
+  { "<leader>;l", "Log point", dap_call(log_point) },
+  { "<leader>;r", "Toggle REPL", dap_call(toggle_repl) },
+}
+for _, m in ipairs(DAP_MAPS) do
+  map("n", m[1], m[3], { desc = m[2] })
+end
 
 -- ── Run & test ────────────────────────────────────────────────────────────────
 map("n", "<leader>'r", function()
@@ -432,7 +323,7 @@ local function is_tui_terminal(bufnr)
   if TUI_PROGRAMS[prog] then
     return true
   end
-  for _, extra in ipairs(type(vim.g.terminal_tui_programs) == "table" and vim.g.terminal_tui_programs or {}) do
+  for _, extra in ipairs(flags.get("terminal_tui_programs") or {}) do
     if prog == extra then
       return true
     end

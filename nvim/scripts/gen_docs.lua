@@ -3,9 +3,9 @@
 --   write: nvim --headless -u NONE "+luafile scripts/gen_docs.lua"
 --   check: GEN_DOCS=check nvim --headless -u NONE "+luafile scripts/gen_docs.lua"   (exit 1 if stale)
 --
--- Reads lua/core/flags.lua for escape hatches and loads the spec modules named in plugins/specs/init.lua
--- for plugins. It does not call lazy.nvim, install anything, or touch the network. Loading a spec module runs
--- its file-scope code, so that code must not depend on editor state (buffers, loaded plugins).
+-- Reads lua/core/flags.lua for escape hatches and the plugin inventory (scripts/lib/inventory.lua) for plugins.
+-- It does not call lazy.nvim, install anything, or touch the network. Loading a spec module runs its file-scope
+-- code, so that code must not depend on editor state (buffers, loaded plugins).
 -- Versions come from lazy-lock.json and are not part of these tables.
 --
 -- Regions in MANIFEST.md, between <!-- BEGIN GENERATED:name --> and <!-- END GENERATED:name -->:
@@ -16,6 +16,7 @@
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 vim.opt.rtp:prepend(root)
+local inv = dofile(root .. "/scripts/lib/inventory.lua")
 local target = root .. "/MANIFEST.md"
 local check_only = vim.env.GEN_DOCS == "check"
 
@@ -27,6 +28,8 @@ end
 local function esc(s)
   return (tostring(s):gsub("|", "\\|"):gsub("\n", " "))
 end
+
+local TRIGGER_KEYS = { "event", "cmd", "ft", "keys" }
 
 -- ── Flags ─────────────────────────────────────────────────────────────────────
 
@@ -49,29 +52,7 @@ local function render_flags()
   return table.concat(out, "\n")
 end
 
--- ── Plugins (from the spec sources) ───────────────────────────────────────────
-
--- Every module the plugin registry imports, in registry order.
-local function spec_modules()
-  local ok, registry = pcall(require, "plugins.specs")
-  if not ok then
-    fail("cannot load the spec registry: " .. tostring(registry))
-  end
-  local mods, seen = {}, {}
-  for _, e in ipairs(registry) do
-    if type(e) == "table" and type(e.import) == "string" and not seen[e.import] then
-      seen[e.import] = true
-      table.insert(mods, e.import)
-    end
-  end
-  return mods
-end
-
-local function short(repo)
-  return repo:match("[^/]+$")
-end
-
-local TRIGGER_KEYS = { "event", "cmd", "ft", "keys" }
+-- ── Plugins ───────────────────────────────────────────────────────────────────
 
 local function render_trigger(triggers, gated)
   local parts = {}
@@ -94,77 +75,25 @@ local function render_trigger(triggers, gated)
   return s
 end
 
-local function collect_plugins()
-  local top, dep_repo = {}, {}
-  for _, m in ipairs(spec_modules()) do
-    local phase = m:match("^plugins%.specs%.lang%.") and "lang" or "core"
-    local label = m:gsub("^plugins%.specs%.", ""):gsub("%.", "/")
-    local ok, entries = pcall(require, m)
-    if not ok then
-      fail("cannot load " .. m .. ": " .. tostring(entries))
-    end
-    for _, e in ipairs(entries) do
-      if type(e) == "table" and type(e[1]) == "string" then
-        -- lazy names a plugin by its `name` field when one is given (the colorschemes), else by repo basename
-        local name = e.name or short(e[1])
-        local rec = top[name]
-        if not rec then
-          rec = { name = name, repo = e[1], phase = phase, spec = label, triggers = {}, gated = e.cond ~= nil }
-          top[name] = rec
-        else
-          rec.gated = rec.gated and e.cond ~= nil
-          if phase == "core" and rec.phase == "lang" then
-            rec.phase, rec.spec = "core", label
-          end
-        end
-        if e.lazy == false then
-          rec.triggers.startup = true
-        end
-        for _, k in ipairs(TRIGGER_KEYS) do
-          if e[k] ~= nil then
-            rec.triggers[k] = true
-          end
-        end
-        local deps_field = e.dependencies
-        local deps_list = type(deps_field) == "string" and { deps_field } or deps_field or {}
-        for _, d in ipairs(deps_list) do
-          local dn = type(d) == "string" and d or (type(d) == "table" and d[1])
-          if type(dn) == "string" then
-            dep_repo[short(dn)] = dn
-          end
-        end
-      end
-    end
-  end
-  local deps = {}
-  for name, repo in pairs(dep_repo) do
-    if not top[name] then
-      table.insert(deps, {
-        name = name,
-        repo = repo,
-        phase = "dep",
-        spec = "—",
-        triggers = { ["on-require"] = true },
-        gated = false,
-      })
-    end
-  end
-  return top, deps
-end
-
 local function render_plugins()
-  local top, deps = collect_plugins()
-  local groups = { core = {}, lang = {}, dep = deps }
+  local top, deps = inv.collect()
+  local groups = { core = {}, lang = {}, dep = {} }
   for _, rec in pairs(top) do
     table.insert(groups[rec.phase], rec)
+  end
+  for _, rec in pairs(deps) do
+    table.insert(groups.dep, rec)
   end
   local titles = {
     { "core", "Core (Waves 1–2): UI, editor, completion, LSP, treesitter, git, DAP, test, workflow" },
     { "lang", "Languages (Wave 3): per-language specs" },
     { "dep", "Dependencies (pulled in by the plugins above)" },
   }
-  local total = #deps
-  for _, rec in pairs(top) do
+  local total = 0
+  for _ in pairs(top) do
+    total = total + 1
+  end
+  for _ in pairs(deps) do
     total = total + 1
   end
   local out = {}

@@ -204,14 +204,14 @@ return {
       end
 
       if known then
-        opts.timeout = flags.get("octo_timeout_ms", 10000)
-      elseif vim.g.octo_timeout_ms ~= nil then
+        opts.timeout = flags.get("octo_timeout_ms")
+      elseif flags.is_set("octo_timeout_ms") then
         vim.notify(
           string.format(
             "[git] vim.g.octo_timeout_ms = %d is set, but the installed octo.nvim\n"
               .. "does not expose a 'timeout' option, so it is not passed.\n"
               .. "Run :Lazy update octo.nvim, or check octo.nvim's current option names.",
-            vim.g.octo_timeout_ms
+            flags.get("octo_timeout_ms")
           ),
           vim.log.levels.WARN
         )

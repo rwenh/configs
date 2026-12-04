@@ -1,6 +1,7 @@
 -- lua/plugins/specs/lang/elixir.lua — Elixir: mix keymaps, toolchain checks, elixir-tools (NextLS, opt-in)
 --
 
+local flags = require("core.flags")
 local shared = require("plugins.specs.lang.shared")
 local task = require("core.util.task")
 
@@ -46,10 +47,10 @@ end
 
 --- Only NextLS is checked here, because its binary is a per-user setting rather than part of the toolchain.
 local function nextls_issue()
-  if vim.g.elixir_use_nextls ~= true then
+  if flags.get("elixir_use_nextls") ~= true then
     return nil
   end
-  local bin = vim.g.nextls_bin or "nextls"
+  local bin = flags.get("nextls_bin")
   if vim.fn.executable(bin) == 1 then
     return nil
   end
@@ -163,7 +164,7 @@ return {
     ft = { "elixir", "eex", "heex", "surface" },
     dependencies = { "nvim-lua/plenary.nvim" },
     cond = function()
-      return vim.g.elixir_use_nextls == true
+      return flags.get("elixir_use_nextls") == true
     end,
     config = function()
       local ok, elixir = pcall(require, "elixir")
@@ -176,7 +177,7 @@ return {
       end
       local ok_setup, err = pcall(elixir.setup, {
         elixirls = { enable = false },
-        nextls = { enable = true, cmd = vim.g.nextls_bin or "nextls" },
+        nextls = { enable = true, cmd = flags.get("nextls_bin") },
       })
       if not ok_setup then
         vim.notify("[elixir] elixir-tools setup failed: " .. tostring(err), vim.log.levels.WARN)

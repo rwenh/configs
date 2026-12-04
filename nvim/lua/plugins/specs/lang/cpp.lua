@@ -1,6 +1,7 @@
 -- lua/plugins/specs/lang/cpp.lua — C++ / CMake development
 --
 
+local flags = require("core.flags")
 local shared = require("plugins.specs.lang.shared")
 local CMAKE_FT = { "cpp", "cmake" }
 
@@ -50,7 +51,7 @@ return {
     dependencies = "nvim-lua/plenary.nvim",
     opts = {
       cmake_command = "cmake",
-      cmake_build_directory = vim.g.cmake_build_dir or "build",
+      cmake_build_directory = flags.get("cmake_build_dir"),
       cmake_generate_options = { "-DCMAKE_EXPORT_COMPILE_COMMANDS=1" },
     },
     config = function(_, opts)

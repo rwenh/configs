@@ -185,19 +185,8 @@ function M.set(active)
   end
 end
 
-function M.enter()
-  M.set(true)
-end
-function M.exit()
-  M.set(false)
-end
 function M.toggle()
   M.set(load_state() == nil)
-end
-
----@return boolean
-function M.is_active()
-  return load_state() ~= nil
 end
 
 vim.api.nvim_create_autocmd("VimLeavePre", {

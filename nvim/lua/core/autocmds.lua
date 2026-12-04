@@ -2,6 +2,7 @@
 --
 
 local au = vim.api.nvim_create_autocmd
+local flags = require("core.flags")
 local limits = require("core.util.limits")
 local ag = vim.api.nvim_create_augroup
 
@@ -96,7 +97,7 @@ local TRIM_SKIP_FT = {
 au("BufWritePre", {
   group = ag("TrimWhitespace", { clear = true }),
   callback = function(e)
-    if vim.g.disable_trim_whitespace or vim.b[e.buf].disable_trim_whitespace then
+    if flags.get("disable_trim_whitespace") or vim.b[e.buf].disable_trim_whitespace then
       return
     end
     if not is_real_buf(e.buf) then
@@ -170,7 +171,7 @@ au("TermOpen", {
 au("BufEnter", {
   group = ag("AutoCdRoot", { clear = true }),
   callback = function(e)
-    if not vim.g.auto_cd_root then
+    if not flags.get("auto_cd_root") then
       return
     end
     if not is_real_buf(e.buf) then
@@ -232,7 +233,7 @@ end
 
 local function lift_large_file_state(buf)
   pcall(function()
-    if vim.g.disable_treesitter_folds then
+    if flags.get("disable_treesitter_folds") then
       set_win_local_for_buf(buf, "foldmethod", "indent")
     else
       set_win_local_for_buf(buf, "foldmethod", "expr")

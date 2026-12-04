@@ -1,8 +1,8 @@
 -- lua/core/options.lua — Neovim options (Nvim 0.11+)
 --
 
+local flags = require("core.flags")
 local opt = vim.opt
-local g = vim.g
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- GENERAL
@@ -76,7 +76,7 @@ opt.foldlevel = 99
 opt.foldlevelstart = 99
 opt.foldenable = true
 
-if vim.g.disable_treesitter_folds then
+if flags.get("disable_treesitter_folds") then
   opt.foldmethod = "indent"
 else
   opt.foldmethod = "expr"
@@ -104,8 +104,8 @@ opt.ttimeoutlen = 50
 
 opt.spelllang = "en_us"
 
-if type(vim.g.spell_wordlist) == "string" and vim.g.spell_wordlist ~= "" then
-  local expanded = vim.fn.expand(vim.g.spell_wordlist)
+if type(flags.get("spell_wordlist")) == "string" and flags.get("spell_wordlist") ~= "" then
+  local expanded = vim.fn.expand(flags.get("spell_wordlist"))
   opt.spellfile = { expanded, vim.fn.stdpath("config") .. "/spell/en.utf-8.add" }
 end
 
@@ -128,12 +128,6 @@ opt.sessionoptions = table.concat({
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- Respect values set in init.lua BEFORE bootstrap (documented escape hatches).
-if g.auto_cd_root == nil then
-  g.auto_cd_root = false
-end
-if g.runner_autosave == nil then
-  g.runner_autosave = true
-end
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- PER-FILETYPE OPTION OVERRIDES
@@ -214,11 +208,7 @@ local BUILTIN_FT_OPTS = {
   markdown = { wrap = true, spell = true },
 }
 
-local ft_opts = vim.tbl_deep_extend(
-  "force",
-  BUILTIN_FT_OPTS,
-  type(vim.g.filetype_options) == "table" and vim.g.filetype_options or {}
-)
+local ft_opts = vim.tbl_deep_extend("force", BUILTIN_FT_OPTS, flags.get("filetype_options") or {})
 
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("FiletypeOptions", { clear = true }),
@@ -257,5 +247,5 @@ local disabled_builtins = {
 }
 
 for _, plugin in ipairs(disabled_builtins) do
-  g["loaded_" .. plugin] = 1
+  vim.g["loaded_" .. plugin] = 1
 end

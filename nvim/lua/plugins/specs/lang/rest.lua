@@ -1,6 +1,7 @@
 -- lua/plugins/specs/lang/rest.lua — REST client (kulala.nvim)
 --
 
+local flags = require("core.flags")
 local shared = require("plugins.specs.lang.shared")
 local platform = require("core.util.platform")
 
@@ -48,7 +49,7 @@ local function store_token(name, value)
   _token_names[name] = true
 end
 
-for name, value in pairs(type(vim.g.rest_auth_tokens) == "table" and vim.g.rest_auth_tokens or {}) do
+for name, value in pairs(flags.get("rest_auth_tokens") or {}) do
   if type(value) == "string" then
     store_token(name, value)
   end

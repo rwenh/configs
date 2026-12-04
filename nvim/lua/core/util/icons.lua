@@ -1,6 +1,7 @@
 -- lua/core/util/icons.lua — shared Nerd Font icon constants
 --
 
+local flags = require("core.flags")
 local M = {}
 
 local function icon(codepoint)
@@ -156,15 +157,8 @@ local OVERRIDABLE_GROUPS = {
 local ALL_GROUPS = vim.list_extend(vim.deepcopy(OVERRIDABLE_GROUPS), { "progress" })
 
 local function apply_overrides()
-  local overrides = vim.g.icon_overrides
+  local overrides = flags.get("icon_overrides")
   if overrides == nil then
-    return
-  end
-  if type(overrides) ~= "table" then
-    vim.notify(
-      string.format("[icons] vim.g.icon_overrides must be a table, got %s — ignored.", type(overrides)),
-      vim.log.levels.WARN
-    )
     return
   end
 
@@ -278,6 +272,5 @@ function M.check_nerd_font()
 end
 
 apply_overrides()
-vim.schedule(M.validate)
 
 return M

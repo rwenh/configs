@@ -2,10 +2,8 @@
 --
 
 local cmd = vim.api.nvim_create_user_command
-if vim.g.disable_autoformat == nil then
-  vim.g.disable_autoformat = false
-end
 
+local flags = require("core.flags")
 local MASON_PACKAGES = require("core.util.packages")
 
 local function copy_path(expand_fmt, label)
@@ -218,15 +216,15 @@ end, { desc = "Toggle diagnostics (buffer-local)" })
 
 cmd("ToggleAutoformat", function()
   pcall(function()
-    vim.g.disable_autoformat = not vim.g.disable_autoformat
-    vim.notify("Autoformat: " .. (vim.g.disable_autoformat and "disabled" or "enabled"))
+    flags.set("disable_autoformat", not flags.get("disable_autoformat"))
+    vim.notify("Autoformat: " .. (flags.get("disable_autoformat") and "disabled" or "enabled"))
   end)
 end, { desc = "Toggle format-on-save" })
 
 cmd("ToggleAutoCd", function()
   pcall(function()
-    vim.g.auto_cd_root = not vim.g.auto_cd_root
-    vim.notify("AutoCdRoot: " .. tostring(vim.g.auto_cd_root))
+    flags.set("auto_cd_root", not flags.get("auto_cd_root"))
+    vim.notify("AutoCdRoot: " .. tostring(flags.get("auto_cd_root")))
   end)
 end, { desc = "Toggle auto-cd to project root" })
 
@@ -298,9 +296,7 @@ cmd("MasonInstallAll", function(opts)
   -- ── Live install mode ─────────────────────────────────────────────────────
   vim.g._mason_install_running = true
 
-  local TIMEOUT_MS = (type(vim.g.mason_install_timeout_ms) == "number" and vim.g.mason_install_timeout_ms > 0)
-      and vim.g.mason_install_timeout_ms
-    or 120000
+  local TIMEOUT_MS = flags.at_least("mason_install_timeout_ms", 1)
 
   local total = #pkgs
   local pending = 0

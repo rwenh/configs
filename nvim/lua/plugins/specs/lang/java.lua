@@ -6,7 +6,7 @@
 
 local bkm = require("core.util.buf_keymap")
 local cache = require("core.util.cache")
-local jvm = require("core.util.jvm")
+local jvm = require("lang.jvm")
 local platform = require("core.util.platform")
 local flags = require("core.flags")
 
@@ -15,16 +15,11 @@ local JAVA_TTL_S = 600
 local BUNDLE_TTL_S = 60
 local ERROR, WARN, INFO = vim.log.levels.ERROR, vim.log.levels.WARN, vim.log.levels.INFO
 
----@param name    string
----@param default integer
----@param min     integer
+---@param name string
+---@param min  integer
 ---@return integer
-local function int_flag(name, default, min)
-  local v = flags.get(name, default)
-  if type(v) == "number" and v >= min then
-    return math.floor(v)
-  end
-  return default
+local function int_flag(name, min)
+  return math.floor(flags.at_least(name, min))
 end
 
 -- ── Facts ─────────────────────────────────────────────────────────────────────
@@ -376,7 +371,7 @@ end
 ---@param is_spring boolean
 ---@return table
 local function build_config(f, root, jdtls, has_test, is_spring)
-  local heap = int_flag("jdtls_heap_mb", 1024, 256)
+  local heap = int_flag("jdtls_heap_mb", 256)
   local bundle_list = vim.list_extend(vim.deepcopy(f.debug), f.test)
   return {
     cmd = {

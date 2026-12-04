@@ -129,3 +129,25 @@ Versions follow `lua/core/bootstrap.lua`. Newest first. Unreleased changes are l
 ### 2.5.0 — baseline
 
 - Modular, lazy-loaded Neovim IDE with 20+ languages and an LSP, DAP, test, git, and task-runner stack.
+## Unreleased — recalibration, wave 2
+
+- Changed: every escape hatch is read with `flags.get(name)` and written with `flags.set(name, value)`. The second argument to `flags.get` is gone: defaults live only in `core/flags.lua`, and that default column is evaluated once.
+- Changed: a flag of the wrong type reads as its default everywhere. Some sites used the raw value before. The startup type notice still reports it.
+- Added: `flags.at_least(name, min)`, `flags.is_set(name)`, `flags.default(name)`, `flags.set(name, value)`.
+- Fixed: `dap_bp_autosave_ms = 0` disables breakpoint autosave, as documented. It fell back to 60 seconds.
+- Changed: `:ToggleAutoformat` and `:ToggleAutoCd` write through `flags.set`.
+- Changed: the version lives in `VERSION`. `check_docs` asserts that README, KEYMAPS, MANIFEST and init.lua state it.
+- Changed: `check_graph` rejects direct `vim.g` access to a registered flag, rejects aliasing `vim.g`, and checks every name passed to `flags.*`. Comments and strings are ignored.
+
+## Unreleased — recalibration, wave 1
+
+- Fixed: the Python REPL could start `./ipython` from the project directory. It now starts only an absolute or PATH interpreter.
+- Fixed: `g:db` follows the project on `:cd` and on buffer entry, so `:DB` cannot target another project's database.
+- Changed: `core/` imports no language module. Cobol, VHDL and JVM helpers moved to `lua/lang/`. Language runners register with `core.util.runner` from their spec files: `register(ft, { run, syntax, selection, ext })`.
+- Changed: Python interpreter selection has one precedence (pinned, active venv, project venv, pyenv, PATH) for both `<leader>'r` and the debugger. A project `.venv` is now used by the runner without activation.
+- Changed: `check_docs` matches lock entries and plugin specs by exact name, both ways. `check_graph` enforces core <- lang <- plugins.
+- Changed: startup no longer runs the package validators; `:checkhealth core` runs them.
+- Changed: the DAP keymaps are one table. Bindings and descriptions are unchanged (verified by comparing every mapping).
+- Removed (no references in the repo): `path.clear_cache`, `path.find_root_async`, `path.find_package_root`, `exec.find_first`, `exec.require_all`, `exec.warn_bin`, `exec.version`, `exec.version_argv`, `mason.version`, `mason.version_async`, `mason.bin_exists`, `mason.pkg_exists`, `mason.script_ok`, `snippets.load_vscode`, `snippets.destructure`, `snippets.list`, `snippets.remove`, `vhdl.run_chain`, `projconf.forget`, `cache.clear`, `theme.on_change`, `focus.enter`, `focus.exit`, `focus.is_active`, `quotes.add`, `quotes.counts`, `lazy.specs`, `dburl.status`, `shared.TS_FT`.
+- Added: `.github/workflows/nvim.yml` runs `scripts/check.sh` on push and pull request. Not yet run on GitHub.
+- Added: `scripts/lib/inventory.lua`, the one reader of the plugin specs, used by `gen_docs` and `check_docs`.

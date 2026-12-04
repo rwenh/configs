@@ -72,6 +72,18 @@ local function clear_connection()
   )
 end
 
+-- Keep the connection in step with the project on :cd and on buffer entry, so a plain :DB never targets another
+-- project's database. A .env is trust-gated and asked about once per file, as everywhere else.
+vim.api.nvim_create_autocmd({ "DirChanged", "BufEnter" }, {
+  group = vim.api.nvim_create_augroup("DbConnectionSync", { clear = true }),
+  callback = function()
+    if vim.bo.buftype == "" then
+      sync_here()
+    end
+  end,
+  desc = "Keep g:db in step with the current project",
+})
+
 -- File scope, so the omnifunc exists before the first SQL buffer gets typed in.
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("DadbodOmnifunc", { clear = true }),

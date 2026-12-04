@@ -1,9 +1,10 @@
--- lua/core/util/cobol.lua — GnuCOBOL command construction
+-- lua/lang/cobol.lua — GnuCOBOL command construction
 --
--- Used by core.util.runner (run and syntax check) and the COBOL keymaps. Reads the dialect from
+-- Registered with core.util.runner by plugins/specs/lang/cobol.lua (run and syntax check). Reads the dialect from
 -- .cobol-dialect (or infers it from JCL files), copybook directories from the usual names and
 -- .cobol-copypath, and the form from vim.g.cobol_format. Functions return a command; none launch one.
 
+local flags = require("core.flags")
 local path = require("core.util.path")
 local platform = require("core.util.platform")
 
@@ -116,7 +117,7 @@ end
 --- Flags shared by the run and check commands for `root`.
 ---@return string
 function M.compile_flags(root)
-  local format = vim.g.cobol_format
+  local format = flags.get("cobol_format")
   if format ~= nil and format ~= "fixed" and format ~= "free" then
     notify(("vim.g.cobol_format is '%s'; expected 'fixed' or 'free'. Using fixed form."):format(tostring(format)))
   end
@@ -172,7 +173,7 @@ end
 function M.describe(root)
   local dialect, source = M.detect_dialect(root)
   local why = ({ marker = ".cobol-dialect", jcl = "JCL files in the project", default = "default" })[source]
-  return ("dialect: %s (%s), %s form"):format(dialect, why, vim.g.cobol_format == "free" and "free" or "fixed")
+  return ("dialect: %s (%s), %s form"):format(dialect, why, flags.get("cobol_format") == "free" and "free" or "fixed")
 end
 
 return M

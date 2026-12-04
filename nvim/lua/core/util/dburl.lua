@@ -16,9 +16,6 @@ local CLEARED = "_nvim_db_cleared" -- project root where the user cleared the co
 local MAX_DOTENV_BYTES = 64 * 1024
 local MAX_URL_BYTES = 2048
 
-local DEFAULT_ENV_VARS = { "DATABASE_URL", "DB_URL", "DATABASE_URI" }
-local DEFAULT_DOTENV = { ".env", ".env.local", ".env.development" }
-
 local DIALECT_BY_SCHEME = {
   postgres = "pg",
   postgresql = "pg",
@@ -47,12 +44,12 @@ FROM INFORMATION_SCHEMA.TABLES
 ORDER BY TABLE_SCHEMA, TABLE_NAME;]],
 }
 
-local function list_flag(name, default)
-  local v = flags.get(name, nil)
+local function list_flag(name)
+  local v = flags.get(name)
   if type(v) == "table" and #v > 0 then
     return v
   end
-  return default
+  return flags.default(name)
 end
 
 -- ── Pure helpers (no editor state) ─────────────────────────────────────────
@@ -163,16 +160,16 @@ local function dotenv_lookup(file, names)
 end
 
 local function dotenv_files()
-  if flags.get("disable_project_configs", false) == true then
+  if flags.get("disable_project_configs") == true then
     return {}
   end
-  return list_flag("db_url_dotenv_files", DEFAULT_DOTENV)
+  return list_flag("db_url_dotenv_files")
 end
 
 --- First URL available for `root`, or nil. Writes nothing.
 ---@return table|nil cand  { url, kind, name, label, root? }
 local function candidate(root)
-  local names = list_flag("db_url_env_vars", DEFAULT_ENV_VARS)
+  local names = list_flag("db_url_env_vars")
   for _, name in ipairs(names) do
     local raw = vim.env[name]
     local v = type(raw) == "string" and vim.trim(raw) or ""
@@ -289,17 +286,6 @@ function M.clear(root)
     return true, "$DATABASE_URL still applies to :DB, which falls back to it"
   end
   return true, nil
-end
-
---- Diagnostics summary: where the active connection came from and what kind of database it is.
----@return table
-function M.status()
-  local s = M.current()
-  if not s then
-    local set = type(vim.g.db) == "string" and vim.g.db ~= ""
-    return { set = set, source = set and "manual" or nil }
-  end
-  return { set = true, source = s.kind, label = s.label, dialect = M.dialect(s.url) }
 end
 
 --- Forget the cached .env decisions (see :ProjConfRecheck).

@@ -1,4 +1,4 @@
--- lua/core/util/vhdl.lua — VHDL entity parsing, testbench generation, ghdl command construction
+-- lua/lang/vhdl.lua — VHDL entity parsing, testbench generation, ghdl command construction
 --
 
 local M = {}
@@ -271,17 +271,69 @@ function M.testbench(entity, ports, generics)
   return L, unresolved
 end
 
----@param file string
----@param entity string
----@param vcd string?
+--- Working library and waveform directory for ghdl. Kept in the cache, out of the project tree.
 ---@return string
-function M.run_chain(file, entity, vcd)
+function M.workdir()
+  local dir = vim.fn.stdpath("cache") .. "/vhdl-work"
+  vim.fn.mkdir(dir, "p")
+  return dir
+end
+
+local function ghdl_bin()
+  return vim.fn.executable("ghdl") == 1 and vim.fn.exepath("ghdl") or nil
+end
+
+local function ghdl_missing()
+  return nil, "'ghdl' not found on PATH\n  install: " .. require("core.util.platform").install_hint("ghdl")
+end
+
+--- Analyse, elaborate and run the entity in `file`; gtkwave opens the waves when present. A file with no
+--- entity gets a syntax check only.
+---@param file string
+---@return string|nil cmd
+---@return string|nil reason
+function M.run_cmd(file)
+  local ghdl = ghdl_bin()
+  if not ghdl then
+    return ghdl_missing()
+  end
   local q = vim.fn.shellescape
-  local cmd = ("ghdl -a %s && ghdl -e %s && ghdl -r %s"):format(q(file), q(entity), q(entity))
-  if vcd and vcd ~= "" then
-    cmd = cmd .. " --vcd=" .. q(vcd)
+  local ok, lines = pcall(vim.fn.readfile, file)
+  local entity = ok and M.parse_entity(lines) or nil
+  if not entity then
+    return q(ghdl) .. " -s " .. q(file)
+  end
+  local wd = M.workdir()
+  local vcd = wd .. "/" .. entity .. ".vcd"
+  local cmd = ("%s -a --workdir=%s %s && %s -e --workdir=%s %s && %s -r --workdir=%s %s --vcd=%s"):format(
+    q(ghdl),
+    q(wd),
+    q(file),
+    q(ghdl),
+    q(wd),
+    q(entity),
+    q(ghdl),
+    q(wd),
+    q(entity),
+    q(vcd)
+  )
+  local gtkwave = vim.fn.exepath("gtkwave")
+  if gtkwave ~= "" then
+    cmd = cmd .. " && " .. q(gtkwave) .. " " .. q(vcd)
   end
   return cmd
+end
+
+--- Syntax check of `file`. Writes no object or executable.
+---@param file string
+---@return string|nil cmd
+---@return string|nil reason
+function M.syntax_cmd(file)
+  local ghdl = ghdl_bin()
+  if not ghdl then
+    return ghdl_missing()
+  end
+  return vim.fn.shellescape(ghdl) .. " -s " .. vim.fn.shellescape(file)
 end
 
 return M

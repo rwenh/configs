@@ -1,16 +1,22 @@
 -- lua/plugins/specs/lang/cobol.lua — COBOL keymaps and snippets (GnuCOBOL)
 --
--- Build and check logic lives in core.util.cobol and core.util.runner. This file only binds keys.
+-- Build and check logic lives in lang.cobol and core.util.runner. This file only binds keys and registers the runner.
 
-local cobol = require("core.util.cobol")
+local flags = require("core.flags")
+local cobol = require("lang.cobol")
 local path = require("core.util.path")
 
 local function runner()
   return require("core.util.runner")
 end
 
+require("core.util.runner").register("cobol", {
+  run = cobol.run_cmd,
+  syntax = cobol.syntax_cmd,
+})
+
 local function free_form()
-  return vim.g.cobol_format == "free"
+  return flags.get("cobol_format") == "free"
 end
 
 -- ── Snippets (queued; flushed once by completion.lua's LuaSnip config) ────────

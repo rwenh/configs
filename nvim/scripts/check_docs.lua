@@ -3,13 +3,15 @@
 --   nvim --headless -u NONE -l scripts/check_docs.lua
 --
 -- 1. Every key in the first column of KEYMAPS.md is bound in lua/ (quoted, or as a bracket-string map).
--- 2. Every lazy-lock.json entry is used by a spec, so no pin refers to a plugin the config no longer loads.
--- 3. Every plugin repository a spec declares has a lock entry, so nothing installs at an unpinned commit.
---
+-- 2. lazy-lock.json and the plugin specs agree by exact name, in both directions: every spec plugin and
+--    dependency has a lock entry, and every lock entry belongs to a spec. Names are compared exactly, not by
+--    substring: a stray entry such as "cmp" once passed because "blink.cmp" contains it.
 -- Keys that are built at runtime, Ctrl/Alt chords, and Vim built-ins are listed explicitly below.
 -- Exits 1 when any check fails.
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
+vim.opt.rtp:prepend(root)
+local inv = dofile(root .. "/scripts/lib/inventory.lua")
 local failures = {}
 
 local function read(p)
@@ -93,52 +95,40 @@ for line in keymaps:gmatch("[^\n]+") do
   end
 end
 
--- ── 2 and 3. lazy-lock.json and the specs agree ───────────────────────────────
+-- ── 2. lock and specs agree by exact name ─────────────────────────────────────
 
 local lock = vim.json.decode(read(root .. "/lazy-lock.json") or "{}")
-local lock_count = 0
+local want = inv.names()
+local want_count, lock_count = 0, 0
+for name in pairs(want) do
+  want_count = want_count + 1
+  if not lock[name] then
+    failures[#failures + 1] = ("spec declares %s, which has no lazy-lock.json entry"):format(name)
+  end
+end
 for name in pairs(lock) do
   lock_count = lock_count + 1
-  if name ~= "lazy.nvim" and not src:find(name, 1, true) then
-    failures[#failures + 1] = ("lazy-lock.json pins %s, but no spec in lua/ uses it"):format(name)
+  if name ~= "lazy.nvim" and not want[name] then
+    failures[#failures + 1] = ("lazy-lock.json pins %s, which no plugin spec declares"):format(name)
   end
 end
 
-local lower_keys = {}
-for name in pairs(lock) do
-  lower_keys[#lower_keys + 1] = name:lower()
+-- ── 3. the version is stated consistently ─────────────────────────────────────
+
+local version = vim.trim(read(root .. "/VERSION") or "")
+if not version:match("^%d+%.%d+%.%d+$") then
+  failures[#failures + 1] = ("VERSION must hold a semantic version, got '%s'"):format(version)
 end
--- Strings that look like owner/repo but name something else: file paths, labels, LSP methods.
-local NOT_A_REPO = {
-  ["Continue/Start"] = true,
-  ["c/code"] = true,
-  ["cpp/cmake"] = true,
-  ["run/test"] = true,
-  ["gcc/clang"] = true,
-  ["workspace/didChangeConfiguration"] = true,
+local STATED = {
+  { "README.md", "**v" .. version .. "**" },
+  { "KEYMAPS.md", "# Keymaps — v" .. version },
+  { "MANIFEST.md", "| Version | " .. version .. " (" },
+  { "init.lua", "v" .. version .. " entry point" },
 }
-local declared = {}
-for repo in src:gmatch('"([%w_%.%-]+/[%w_%.%-]+)"') do
-  local last = repo:match("/(.+)$")
-  local looks_like_path = repo:find("^%.")
-    or last:find("%.so$")
-    or last:find("%.dll$")
-    or last:find("%.dylib$")
-    or last:find("%.sh$")
-    or last:find("%.rb$")
-  if not declared[repo] and not NOT_A_REPO[repo] and not looks_like_path then
-    declared[repo] = true
-    local l = repo:lower()
-    local pinned = false
-    for _, k in ipairs(lower_keys) do
-      if l:find(k, 1, true) then
-        pinned = true
-        break
-      end
-    end
-    if not pinned then
-      failures[#failures + 1] = ("spec declares %s, which has no lazy-lock.json entry"):format(repo)
-    end
+for _, stated in ipairs(STATED) do
+  local text = read(root .. "/" .. stated[1]) or ""
+  if not text:find(stated[2], 1, true) then
+    failures[#failures + 1] = ("%s does not state version %s (expected '%s')"):format(stated[1], version, stated[2])
   end
 end
 
@@ -153,8 +143,9 @@ if #failures > 0 then
   os.exit(1)
 end
 print(
-  ("check_docs: %d keymap(s) bound, %d locked plugin(s) all in use, every declared repo pinned"):format(
+  ("check_docs: %d keymap(s) bound; %d plugin(s) match lazy-lock.json by name (%d locked)"):format(
     checked,
-    lock_count
+    want_count,
+    lock_count - 1
   )
 )

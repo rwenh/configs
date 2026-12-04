@@ -123,14 +123,6 @@ if plugins_ok then
     pattern = "LazyDone",
     once = true,
     callback = function()
-      -- Naming drift between lspconfig and Mason (logged at DEBUG only)
-      pcall(function()
-        require("core.util.packages").validate()
-      end)
-      pcall(function()
-        require("core.util.packages").validate_dap()
-      end)
-
       -- Flag names, types and defaults live in lua/core/flags.lua
       local ok_flags, flags = pcall(require, "core.flags")
       local flag_issues = ok_flags and flags.type_issues() or {}

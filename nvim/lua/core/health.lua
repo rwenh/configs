@@ -175,6 +175,13 @@ function M.check()
   vim.health.start("nvim-ide config consistency")
 
   do
+    local ok_icons, icons = pcall(require, "core.util.icons")
+    if ok_icons and type(icons.validate) == "function" then
+      icons.validate()
+    end
+  end
+
+  do
     local ok_v1, result1 = pcall(packages.validate)
     if not ok_v1 then
       vim.health.warn("packages.validate() raised an error", { tostring(result1) })

@@ -6,7 +6,7 @@ A modular Neovim IDE: lazy-loaded, LSP-first, 20+ languages.
 
 - [MANIFEST.md](MANIFEST.md): identity, requirements, plugin dependencies, configuration flags
 - [KEYMAPS.md](KEYMAPS.md): every key, by context
-- [CHANGELOG.md](CHANGELOG.md): what changed in each release
+- [CHANGELOG.md](../CHANGELOG.md): what changed in each release
 
 ## What you get
 
@@ -72,11 +72,11 @@ Leader is `Space`. Start with these five:
 | Markdown | — | — | prettier | — | — |
 | Zig | zls | codelldb | zig fmt | — | zig build test |
 | Fortran | fortls | — | fprettify | — | — |
-| COBOL | cobol-language-support² | — | — | — | — |
+| COBOL | —² | — | — | — | — |
 | VHDL | vhdl_ls³ | — | vsg⁴ | — | ghdl |
 
 ¹ Only when a config file is found in the project root.
-² Not provided by a package manager. Compile and run with `cobc` (`<leader>cob`); a `cobol-language-support` binary on `PATH` is used if present.
+² No language server is wired. Compile and run with `cobc` (`<leader>cob`); `<leader>coc` checks syntax.
 ³ Not in Mason: `cargo install vhdl_ls`.
 ⁴ Formats a temporary copy with `vsg --fix -f`.
 
@@ -87,7 +87,8 @@ Leader is `Space`. Start with these five:
 
 init.lua                  entry point and load order
 lua/core/                 bootstrap, options, keymaps, autocmds, commands, theme, focus, highlights, flags, lazy, health
-lua/core/util/            path, runner, term, format, secure, projconf, cache, reload, exec, mason, packages, limits, …
+lua/core/util/            path, runner, format, secure, projconf, cache, reload, exec, mason, packages, limits, …
+lua/lang/                 per-language helpers: cobol, vhdl, jvm, python (core never requires them)
 lua/plugins/specs/        ui, editor, lsp, completion, treesitter, git, dap, test, advanced, hud, workflow
 lua/plugins/specs/lang/   one file per language, plus shared helpers
 lazy-lock.json            pinned plugin commits
@@ -99,20 +100,23 @@ tests/run.lua            unit tests for the pure modules
 
 ## Verify
 
+CI runs this script on every push and pull request (`.github/workflows/nvim.yml`).
+
 `sh scripts/check.sh` runs every check that needs no plugin install and no network:
 
 - StyLua at the version pinned in `.stylua-version`, and luacheck (`.luacheckrc`) for undefined globals and unused variables
 - unit tests for the pure modules (`tests/run.lua`)
-- `scripts/check_graph.lua`: every local require resolves, every spec file is registered, every `vim.g` read is registered
-- `scripts/check_docs.lua`: every KEYMAPS.md key is bound, every lock entry is used, every declared repository is pinned
+- `scripts/check_graph.lua`: every local require resolves, every spec file is registered, every `vim.g` read is registered, and core/ never requires lang/ or plugins/ (lang/ never requires plugins/)
+- `scripts/check_docs.lua`: every KEYMAPS.md key is bound, lazy-lock.json matches the plugin specs by exact name, both ways
 - the generated MANIFEST tables are current
 
 In the editor, `:checkhealth core` reports the tools this config uses. Then open a file in each language you touched and run its build, run and test keys from KEYMAPS.md.
 
 ## Design
 
-- One source per concern: `core/flags.lua` for escape hatches (read them with `flags.get`), `core/util/packages.lua` for the language-server registry (one row per server: lspconfig name, Mason package, binary), `core/util/cache.lua` for every TTL and file-signature cache, `core/util/projconf.lua` for the trust-gated per-project Lua files, `core/util/limits.lua` for size limits, `core/util/exec.lua` for version detection.
+- One source per concern: `core/flags.lua` for escape hatches (read with `flags.get(name)`, write with `flags.set`, never `vim.g` directly), `core/util/packages.lua` for the language-server registry (one row per server: lspconfig name, Mason package, binary), `core/util/cache.lua` for every TTL and file-signature cache, `core/util/projconf.lua` for the trust-gated per-project Lua files, `core/util/limits.lua` for size limits, `core/util/exec.lua` for version detection.
 - Project roots: a primary marker (`mix.exs`, `Cargo.toml`, `pyproject.toml`, `config/application.rb`, …) wins over a nearer `package.json` or `Makefile`. See the header of `core/util/path.lua`.
+- `lua/lang/` holds pure per-language helpers (cobol, vhdl, jvm, python) with no plugin code. `lua/plugins/specs/lang/` holds each language's plugin configuration. Core requires neither; `scripts/check_graph.lua` enforces it.
 - Large files (over 500 KB by default) drop treesitter, folds, syntax, and extra features.
 - DAP adapters register on the first matching filetype.
 

@@ -37,15 +37,6 @@ function M.bin_ok(name)
   return vim.fn.executable(p) == 1
 end
 
----@param rel string
----@return boolean
-function M.script_ok(rel)
-  return vim.fn.filereadable(M.pkg(rel)) == 1
-end
-
-M.bin_exists = M.bin_ok
-M.pkg_exists = M.script_ok
-
 -- ── js-debug-adapter path resolution ──────────────────────────────────────────
 --
 local JS_DEBUG_CANDIDATES = {
@@ -65,50 +56,6 @@ function M.js_debug_script()
     end
   end
   return nil
-end
-
--- ── Version detection ─────────────────────────────────────────────────────────
--- Delegates to core.util.exec: one cache, keyed by resolved path, one clear function.
-
-local VERSION_FLAGS = {
-  stylua = { "--version" },
-  black = { "--version" },
-  prettier = { "--version" },
-  ruff = { "--version" },
-  eslint_d = { "--version" },
-  shfmt = { "--version" },
-  gofumpt = { "--version" },
-  rubocop = { "--version" },
-  ktlint = { "--version" },
-  ["clang-format"] = { "--version" },
-  fprettify = { "--version" },
-  sqlfmt = { "--version" },
-  vsg = { "--version" },
-  isort = { "--version" },
-}
-
----@param name string
----@return string[]  argv with the Mason-resolved binary first
-local function version_argv(name)
-  local bin = M.bin(name)
-  local flags = VERSION_FLAGS[name] or { "--version" }
-  return { bin, unpack(flags) }
-end
-
----@param name string
----@return string|nil
-function M.version(name)
-  return exec.version_argv(version_argv(name))
-end
-
----@param name     string
----@param callback fun(ver: string|nil)
-function M.version_async(name, callback)
-  if type(callback) ~= "function" then
-    return
-  end
-  local argv = version_argv(name)
-  exec.version_async(argv[1], argv, callback)
 end
 
 --- Clear the shared version cache (call after :MasonUpdate or tool upgrades).

@@ -92,10 +92,6 @@ function Cache:memo(key, path, compute, opts)
   return unpack(packed, 1, packed.n)
 end
 
-function Cache:clear(key)
-  self._entries[key] = nil
-end
-
 function Cache:clear_all()
   self._entries = {}
 end

@@ -142,9 +142,9 @@ case("dburl: dialect from the scheme", function()
   eq(dburl.dialect("redis://h"), nil)
 end)
 
--- ── core.util.vhdl (pure parser) ──────────────────────────────────────────────
+-- ── lang.vhdl (pure parser) ──────────────────────────────────────────────
 
-local vhdl = require("core.util.vhdl")
+local vhdl = require("lang.vhdl")
 
 case("vhdl: comment stripping keeps dashes inside strings and character literals", function()
   eq(vhdl.strip_comment("a <= b; -- note"), "a <= b; ")
@@ -225,7 +225,7 @@ case("packages: the real registry is well-formed", function()
   truthy(vim.tbl_contains(packages.get("extras"), "vale"), "extras include vale")
 end)
 
-local jvm = require("core.util.jvm")
+local jvm = require("lang.jvm")
 case("jvm: every Gradle goal has a Maven counterpart", function()
   eq(jvm.validate(), {}, "issues")
 end)
@@ -240,7 +240,7 @@ case("jvm: an empty directory has no build tool and says why", function()
   truthy(type(why) == "string", "reason")
 end)
 
-local cobol = require("core.util.cobol")
+local cobol = require("lang.cobol")
 case("cobol: dialect from a marker file, then from JCL, then the default", function()
   local marked = tmpdir("cob-marker")
   vim.fn.writefile({ "mf" }, marked .. "/.cobol-dialect")
@@ -254,22 +254,69 @@ end)
 -- ── core.util.runner / core.flags ─────────────────────────────────────────────
 
 local runner = require("core.util.runner")
-case("runner: supports() is a pure filetype check", function()
-  eq(runner.supports("python"), true)
-  eq(runner.supports("vhdl"), true)
-  eq(runner.supports("no-such-filetype"), false)
+case("runner: core registers only generic filetypes; language modules register their own", function()
+  eq(runner.supports("lua"), true, "built-in lua")
+  eq(runner.supports("cobol"), false, "cobol is registered by its spec, not by core")
+  eq(runner.supports("vhdl"), false, "vhdl is registered by its spec, not by core")
+  eq(runner.supports("python"), false, "python is registered by its spec, not by core")
 end)
 
-case("runner: vhdl work library lives in the cache, not the project", function()
-  truthy(runner.vhdl_workdir():find("vhdl-work", 1, true), "path")
-  eq(vim.fn.isdirectory(runner.vhdl_workdir()), 1, "created")
+case("runner: a registered filetype runs through its own function", function()
+  runner.register("zz-testlang", {
+    run = function(file)
+      return "run " .. file
+    end,
+  })
+  eq(runner.supports("zz-testlang"), true, "supported")
+  vim.bo.filetype = "zz-testlang"
+  eq(runner.resolve_run("/x/y.zz"), "run /x/y.zz", "resolved through the registration")
+  eq((pcall(runner.register, "zz-bad", {})), false, "a spec without run is rejected")
 end)
 
 local flags = require("core.flags")
-case("flags: defaults come back when unset; the registry is complete", function()
-  eq(flags.get("format_timeout_ms", 3000), 3000)
+case("flags: an unset escape hatch reads as its registry default; a wrong type falls back", function()
+  eq(flags.get("format_timeout_ms"), 3000, "unset")
+  eq(flags.get("disable_tint"), false, "a false default is kept")
+  vim.g.format_timeout_ms = 1500
+  eq(flags.get("format_timeout_ms"), 1500, "a set value is returned")
+  vim.g.format_timeout_ms = "soon"
+  eq(flags.get("format_timeout_ms"), 3000, "a wrong type falls back to the default")
+  vim.g.format_timeout_ms = nil
   truthy(flags.by_name["mason_install_timeout_ms"], "registered")
   eq(flags.type_issues(), {}, "type issues")
+end)
+
+case("flags: every registry default evaluates and has its declared type", function()
+  for _, spec in ipairs(flags.list) do
+    local v = flags.default(spec.name)
+    if v ~= nil then
+      eq(type(v), spec.type, spec.name)
+    end
+  end
+end)
+
+case("flags: set rejects unregistered names and wrong types, and round-trips", function()
+  eq((pcall(flags.set, "no_such_flag", 1)), false, "unregistered")
+  eq((pcall(flags.set, "format_timeout_ms", "x")), false, "wrong type")
+  flags.set("format_timeout_ms", 2000)
+  eq(flags.get("format_timeout_ms"), 2000, "round trip")
+  flags.set("format_timeout_ms", nil)
+  eq(flags.get("format_timeout_ms"), 3000, "cleared back to the default")
+end)
+
+case("flags: at_least keeps numbers at or above the minimum", function()
+  vim.g.path_max_walk_depth = 0
+  eq(flags.at_least("path_max_walk_depth", 1), 20, "below the minimum uses the default")
+  vim.g.path_max_walk_depth = 7
+  eq(flags.at_least("path_max_walk_depth", 1), 7, "above the minimum is kept")
+  vim.g.path_max_walk_depth = nil
+end)
+
+case("flags: is_set tells a user value from the default", function()
+  eq(flags.is_set("octo_timeout_ms"), false, "unset")
+  vim.g.octo_timeout_ms = 5000
+  eq(flags.is_set("octo_timeout_ms"), true, "set")
+  vim.g.octo_timeout_ms = nil
 end)
 
 -- ── core.util.reload (hot-swap safety) ───────────────────────────────────────
@@ -278,6 +325,119 @@ local reload = require("core.util.reload")
 case("reload: a module other modules keep from load time is found by users_of", function()
   truthy(#reload.users_of("core.util.cache") > 0, "cache has load-time users")
   eq(reload.users_of("core.util.runner"), {}, "runner has no load-time users")
+end)
+
+-- ── lang.python and the database wiring ─────────────────────────────────────────
+
+local pylib = require("lang.python")
+case("python: precedence is pinned, active venv, project venv, pyenv, then PATH", function()
+  local present = {
+    ["/pin/python"] = true,
+    ["/act/bin/python"] = true,
+    ["/proj/.venv/bin/python"] = true,
+    ["/pyenv/versions/3.12/bin/python"] = true,
+    ["/usr/bin/python3"] = true,
+  }
+  local env = {
+    pinned = "/pin/python",
+    virtualenv = "/act",
+    root = "/proj",
+    pyenv_root = "/pyenv",
+    pyenv_version = "3.12",
+    windows = false,
+    exepath = function(name)
+      return name == "python3" and "/usr/bin/python3" or ""
+    end,
+    executable = function(p)
+      return present[p] == true
+    end,
+    realpath = function(p)
+      return p
+    end,
+  }
+  local got = {}
+  for _, c in ipairs(pylib.candidates(env)) do
+    got[#got + 1] = c.path
+  end
+  eq(got, {
+    "/pin/python",
+    "/act/bin/python",
+    "/proj/.venv/bin/python",
+    "/pyenv/versions/3.12/bin/python",
+    "/usr/bin/python3",
+  }, "order")
+  eq(pylib.runnable(env), "/pin/python", "runnable is the first candidate")
+end)
+
+case("python: one real interpreter reached by two paths is listed once; missing paths are skipped", function()
+  local env = {
+    virtualenv = "/act",
+    root = "/proj",
+    windows = false,
+    exepath = function(name)
+      return name == "python3" and "/usr/bin/python3" or ""
+    end,
+    executable = function(p)
+      return p == "/act/bin/python" or p == "/usr/bin/python3"
+    end,
+    realpath = function(p)
+      return p == "/act/bin/python" and "/usr/bin/python3" or p
+    end,
+  }
+  local got = {}
+  for _, c in ipairs(pylib.candidates(env)) do
+    got[#got + 1] = c.path
+  end
+  eq(got, { "/act/bin/python" }, "deduplicated by real path")
+end)
+
+case("python: the REPL never resolves a relative name", function()
+  local exists = function()
+    return true
+  end
+  local no_ipython = function(name)
+    return name == "python3" and "/usr/bin/python3" or ""
+  end
+  eq(
+    pylib.repl_command("python3", { executable = exists, exepath = no_ipython }),
+    { "/usr/bin/python3" },
+    "a provisional name falls back to PATH, never ./ipython"
+  )
+  eq(
+    pylib.repl_command("/venv/bin/python", {
+      executable = function(p)
+        return p == "/venv/bin/ipython"
+      end,
+      exepath = no_ipython,
+    }),
+    { "/venv/bin/ipython", "--no-autoindent" },
+    "the verified environment's ipython"
+  )
+  eq(
+    pylib.repl_command("python3", {
+      executable = exists,
+      exepath = function(n)
+        return n == "ipython" and "/opt/ipython" or ""
+      end,
+    }),
+    { "/opt/ipython", "--no-autoindent" },
+    "ipython from PATH"
+  )
+end)
+
+case("database: the connection follows project changes and buffer entry", function()
+  require("plugins.specs.lang.database")
+  local events = {}
+  for _, a in ipairs(vim.api.nvim_get_autocmds({ group = "DbConnectionSync" })) do
+    events[a.event] = true
+  end
+  truthy(events.DirChanged and events.BufEnter, "DirChanged and BufEnter are registered")
+end)
+
+case("vhdl: the ghdl work library lives in the cache", function()
+  local dir = require("lang.vhdl").workdir()
+  truthy(dir:find("vhdl-work", 1, true), "path")
+  eq(vim.fn.isdirectory(dir), 1, "created")
 end)
 
 -- ── report ────────────────────────────────────────────────────────────────────

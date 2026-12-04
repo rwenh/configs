@@ -8,11 +8,12 @@
 --
 -- Escape hatch: vim.g.disable_project_configs = true  (never load project files)
 
+local flags = require("core.flags")
 local M = {}
 
 ---@return boolean
 function M.enabled()
-  return vim.g.disable_project_configs ~= true
+  return flags.get("disable_project_configs") ~= true
 end
 
 --- Load a trusted Lua file and return its result.

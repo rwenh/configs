@@ -106,7 +106,7 @@ function M.register(server, config)
     if type(user_attach) == "function" then
       pcall(user_attach, client, bufnr)
     end
-    local overrides = flags.get("lsp_on_attach_overrides", nil)
+    local overrides = flags.get("lsp_on_attach_overrides")
     local fn = type(overrides) == "table" and overrides[server] or nil
     if type(fn) == "function" then
       pcall(fn, client, bufnr)

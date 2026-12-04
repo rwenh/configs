@@ -8,42 +8,31 @@
 
 local bkm = require("core.util.buf_keymap")
 local flags = require("core.flags")
+local pylib = require("lang.python")
 
 local PROBE_SRC = "import debugpy, sys; sys.stdout.write(debugpy.__version__)"
-local VENV_DIRNAMES = { ".venv", "venv", "env", ".env" }
 local PROVISIONAL = "python3"
 local DOCSTRING_STYLES = { google_docstrings = true, numpydoc = true, reST = true }
-local DEFAULT_PROBE_TIMEOUT_MS = 4000
 local DEFAULT_PROBE_TTL_S = 120
 
 -- ── Settings ──────────────────────────────────────────────────────────────────
 
----@param name    string   vim.g flag
----@param default integer
----@param min     integer
+---@param name string
+---@param min  integer
 ---@return integer
-local function int_flag(name, default, min)
-  local v = flags.get(name, default)
-  if type(v) == "number" and v >= min then
-    return math.floor(v)
-  end
-  return default
+local function int_flag(name, min)
+  return math.floor(flags.at_least(name, min))
 end
 
----@param name    string
----@param default boolean
+---@param name string
 ---@return boolean
-local function bool_flag(name, default)
-  local v = flags.get(name, default)
-  if type(v) == "boolean" then
-    return v
-  end
-  return default
+local function bool_flag(name)
+  return flags.get(name)
 end
 
 ---@return string
 local function docstring_style()
-  local v = vim.g.python_docstring_style
+  local v = flags.get("python_docstring_style")
   if v == nil or DOCSTRING_STYLES[v] then
     return v or "google_docstrings"
   end
@@ -81,14 +70,9 @@ end
 
 -- ── Interpreter discovery ─────────────────────────────────────────────────────
 
----@param dir string  a virtualenv / prefix directory
----@return string
-local function venv_python(dir)
-  if vim.fn.has("win32") == 1 then
-    return dir .. "\\Scripts\\python.exe"
-  end
-  return dir .. "/bin/python"
-end
+---@class PyCandidate
+---@field path string  interpreter to probe
+---@field why  string  label shown in messages
 
 ---@return string
 local function project_root()
@@ -96,54 +80,42 @@ local function project_root()
   return (ok and path.find_root()) or vim.fn.getcwd()
 end
 
----@class PyCandidate
----@field path string  interpreter to probe
----@field why  string  label shown in messages
-
+--- What the interpreter lookup can see on this machine for `root`. Every system read goes through here; the
+--- ordering itself lives in lua/lang/python.lua and is tested there.
 ---@param root string
----@return PyCandidate[]  de-duplicated by real path, in priority order
-local function candidates(root)
-  local out, seen = {}, {}
-  local function add(path, why)
-    if type(path) ~= "string" or path == "" or vim.fn.executable(path) ~= 1 then
-      return
-    end
-    local real = vim.uv.fs_realpath(path) or path
-    if seen[real] then
-      return
-    end
-    seen[real] = true
-    out[#out + 1] = { path = path, why = why }
-  end
-
-  local pinned = vim.g.debugpy_python
-  if type(pinned) == "string" and pinned ~= "" then
-    add(vim.fn.expand(pinned), "vim.g.debugpy_python")
-  end
-
-  local active = vim.env.VIRTUAL_ENV
-  if active and active ~= "" then
-    add(venv_python(active), "$VIRTUAL_ENV")
-  end
-
-  for _, name in ipairs(VENV_DIRNAMES) do
-    add(venv_python(root .. "/" .. name), "./" .. name)
-  end
-
-  local pyenv = vim.env.PYENV_ROOT
-  if pyenv and pyenv ~= "" then
+---@return table
+local function system_env(root)
+  local pinned = flags.get("debugpy_python")
+  local pyenv_root = vim.env.PYENV_ROOT
+  local pyenv_version
+  if pyenv_root and pyenv_root ~= "" then
     local pinfile = vim.fn.findfile(".python-version", root .. ";")
     if pinfile ~= "" then
-      local ver = vim.trim(vim.fn.readfile(pinfile)[1] or "")
-      if ver ~= "" then
-        add(pyenv .. "/versions/" .. ver .. "/bin/python", "pyenv " .. ver)
-      end
+      local ok, lines = pcall(vim.fn.readfile, pinfile)
+      pyenv_version = ok and vim.trim(lines[1] or "") or nil
     end
   end
+  return {
+    pinned = pinned and vim.fn.expand(pinned) or nil,
+    virtualenv = vim.env.VIRTUAL_ENV,
+    root = root,
+    pyenv_root = pyenv_root,
+    pyenv_version = (pyenv_version and pyenv_version ~= "") and pyenv_version or nil,
+    windows = vim.fn.has("win32") == 1,
+    exepath = vim.fn.exepath,
+    executable = function(p)
+      return vim.fn.executable(p) == 1
+    end,
+    realpath = function(p)
+      return vim.uv.fs_realpath(p)
+    end,
+  }
+end
 
-  add(vim.fn.exepath("python3"), "PATH python3")
-  add(vim.fn.exepath("python"), "PATH python")
-  return out
+---@param root string
+---@return PyCandidate[]
+local function candidates(root)
+  return pylib.candidates(system_env(root))
 end
 
 --- Import debugpy in `path` and report its version. Always answers, and never synchronously.
@@ -210,7 +182,7 @@ local function resolve(root, done)
   _inflight[key] = { done }
 
   local function finish(hit, tried)
-    _verdicts:set(key, { hit = hit, tried = tried }, nil, int_flag("python_probe_ttl", DEFAULT_PROBE_TTL_S, 1))
+    _verdicts:set(key, { hit = hit, tried = tried }, nil, int_flag("python_probe_ttl", 1))
     local waiters = _inflight[key] or {}
     _inflight[key] = nil
     for _, w in ipairs(waiters) do
@@ -218,7 +190,7 @@ local function resolve(root, done)
     end
   end
 
-  local timeout = int_flag("python_probe_timeout_ms", DEFAULT_PROBE_TIMEOUT_MS, 100)
+  local timeout = int_flag("python_probe_timeout_ms", 100)
   local list, tried = candidates(root), {}
   local function step(i)
     if i > #list then
@@ -364,8 +336,8 @@ local function doctor()
     "probe",
     string.format(
       "timeout %dms, cache TTL %ds",
-      int_flag("python_probe_timeout_ms", DEFAULT_PROBE_TIMEOUT_MS, 100),
-      int_flag("python_probe_ttl", DEFAULT_PROBE_TTL_S, 1)
+      int_flag("python_probe_timeout_ms", 100),
+      int_flag("python_probe_ttl", 1)
     )
   )
 
@@ -390,6 +362,28 @@ vim.api.nvim_create_user_command("PythonDebugDoctor", doctor, {
 })
 
 -- ── Keymaps ───────────────────────────────────────────────────────────────────
+
+-- Runner entries. Same precedence as the debugger, without the debugpy probe (lua/lang/python.lua).
+local sq = vim.fn.shellescape
+local function no_python()
+  return "no Python interpreter found\n  install: " .. require("core.util.platform").install_hint("python3")
+end
+require("core.util.runner").register("python", {
+  run = function(file)
+    local py = pylib.runnable(system_env(project_root()))
+    if not py then
+      return nil, no_python()
+    end
+    return sq(py) .. " " .. sq(file)
+  end,
+  selection = function()
+    local py = pylib.runnable(system_env(project_root()))
+    if not py then
+      return nil, no_python()
+    end
+    return sq(py)
+  end,
+})
 
 local DAP_MAPS = {
   { "n", "<leader>pydm", guarded("dap-python", function(d)
@@ -431,20 +425,16 @@ end
 
 -- ── REPL (iron.nvim) ──────────────────────────────────────────────────────────
 
----Interpreter command for the REPL: the verified environment's ipython, else any ipython, else python.
+---Interpreter command for the REPL: the verified environment's ipython, else PATH. Never a relative name.
 ---@return string[]
 local function repl_command()
-  local py = _wired.entry and _wired.entry.path
-  if py then
-    local ipy = vim.fn.fnamemodify(py, ":h") .. "/ipython"
-    if vim.fn.executable(ipy) == 1 then
-      return { ipy, "--no-autoindent" }
-    end
-  end
-  if vim.fn.executable("ipython") == 1 then
-    return { "ipython", "--no-autoindent" }
-  end
-  return { py or "python3" }
+  local verified = _wired.entry and _wired.entry.path or nil
+  return pylib.repl_command(verified, {
+    executable = function(p)
+      return vim.fn.executable(p) == 1
+    end,
+    exepath = vim.fn.exepath,
+  })
 end
 
 local function setup_iron()
@@ -541,7 +531,7 @@ return {
     cmd = "VenvSelect",
     opts = {
       options = {
-        cached_venv_automatic_activation = bool_flag("python_venv_auto_refresh", true),
+        cached_venv_automatic_activation = bool_flag("python_venv_auto_refresh"),
       },
     },
     keys = {
