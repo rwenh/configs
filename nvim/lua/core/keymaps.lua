@@ -1,6 +1,7 @@
 -- lua/core/keymaps.lua — global keymaps
 --
 
+local send_notice = require("util.notify").send
 local flags = require("core.flags")
 local function lazy(mod, tag)
   return function(fn)
@@ -109,7 +110,7 @@ vim.api.nvim_create_user_command("KeymapHealth", function()
     end
   end
   if #lines == 0 then
-    vim.notify("[keymaps] No conflicts: every core keymap is still the one this config set.", vim.log.levels.INFO)
+    send_notice("keymaps", "No conflicts: every core keymap is still the one this config set.", vim.log.levels.INFO)
     return
   end
   vim.notify(table.concat(lines, "\n"), vim.log.levels.WARN)
@@ -122,7 +123,11 @@ vim.api.nvim_create_autocmd("User", {
   callback = function()
     local n = #overwritten()
     if n > 0 then
-      vim.notify(("[keymaps] %d core keymap(s) replaced by plugins; run :KeymapHealth"):format(n), vim.log.levels.WARN)
+      send_notice(
+        "keymaps",
+        ("%d core keymap(s) replaced by plugins; run :KeymapHealth"):format(n),
+        vim.log.levels.WARN
+      )
     end
   end,
   desc = "Report core keymaps that a plugin replaced",
@@ -199,7 +204,7 @@ for _, spec in ipairs(telescope_maps) do
     if ok then
       pcall(tb[picker])
     else
-      vim.notify("[telescope] not loaded", vim.log.levels.WARN)
+      send_notice("telescope", "not loaded", vim.log.levels.WARN)
     end
   end, { desc = desc })
 end
@@ -273,7 +278,7 @@ end
 -- ── Run & test ────────────────────────────────────────────────────────────────
 map("n", "<leader>'r", function()
   pcall(function()
-    require("core.util.runner").run_file()
+    require("util.runner").run_file()
   end)
 end, { desc = "Run file" })
 map("x", "<leader>'s", function()
@@ -283,7 +288,7 @@ map("x", "<leader>'s", function()
   end
   vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
   pcall(function()
-    require("core.util.runner").run_selection(s, e)
+    require("util.runner").run_selection(s, e)
   end)
 end, { desc = "Run selection" })
 
@@ -434,7 +439,7 @@ map("n", "<leader>xe", function()
   local file = vim.api.nvim_buf_get_name(0)
   local stat = file ~= "" and vim.uv.fs_stat(file) or nil
   if not stat then
-    vim.notify("[xe] buffer has no file on disk", vim.log.levels.WARN)
+    send_notice("xe", "buffer has no file on disk", vim.log.levels.WARN)
     return
   end
   local ok, err = vim.uv.fs_chmod(file, bit.bor(stat.mode, 73))

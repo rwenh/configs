@@ -41,9 +41,9 @@ local function touch(path)
   vim.fn.writefile({ "x" }, path)
 end
 
--- ── core.util.cache ───────────────────────────────────────────────────────────
+-- ── util.cache ───────────────────────────────────────────────────────────
 
-local cache = require("core.util.cache")
+local cache = require("util.cache")
 
 case("cache: a stored nil is a hit", function()
   local c = cache.new({ ttl = 60 })
@@ -88,9 +88,9 @@ case("cache: clear_all empties the store", function()
   eq((c:lookup("a")), false, "after clear")
 end)
 
--- ── core.util.path ────────────────────────────────────────────────────────────
+-- ── util.path ────────────────────────────────────────────────────────────
 
-local path = require("core.util.path")
+local path = require("util.path")
 
 case("path: a repository bounds the walk; a stray primary marker above it is ignored", function()
   local base = tmpdir("bound")
@@ -116,9 +116,9 @@ case("path: nested primary below the repository root is the project", function()
   eq(path.find_root(base .. "/repo/services/api/src"), base .. "/repo/services/api", "root")
 end)
 
--- ── core.util.dburl (pure helpers) ────────────────────────────────────────────
+-- ── util.dburl (pure helpers) ────────────────────────────────────────────
 
-local dburl = require("core.util.dburl")
+local dburl = require("util.dburl")
 
 case("dburl: dotenv lines: plain, export, quoted, comment, unclosed quote", function()
   eq({ dburl.parse_dotenv_line("DATABASE_URL=postgres://h/db") }, { "DATABASE_URL", "postgres://h/db" })
@@ -183,9 +183,9 @@ case("vhdl: an unknown generic type leaves a <value> marker and is reported", fu
   eq(unresolved, { "CFG" })
 end)
 
--- ── core.util.jsonc ───────────────────────────────────────────────────────────
+-- ── util.jsonc ───────────────────────────────────────────────────────────
 
-local jsonc = require("core.util.jsonc")
+local jsonc = require("util.jsonc")
 
 case("jsonc: comments and trailing commas removed; // inside strings kept", function()
   local obj, err = jsonc.decode('{"url":"http://x", // c\n "a":[1,2,], /* b */ "k": 1,}')
@@ -195,9 +195,9 @@ case("jsonc: comments and trailing commas removed; // inside strings kept", func
   eq(obj.k, 1, "k")
 end)
 
--- ── core.util.exec ────────────────────────────────────────────────────────────
+-- ── util.exec ────────────────────────────────────────────────────────────
 
-local exec = require("core.util.exec")
+local exec = require("util.exec")
 
 case("exec: build flags are cut to the allow-list and reported as changed", function()
   local clean, changed = exec.sanitize_build_flags('-Wall $(rm) "x"')
@@ -211,14 +211,14 @@ case("exec: clean build flags pass through unchanged", function()
   eq(changed, false, "changed")
 end)
 
--- ── core.util.platform / packages / jvm / cobol ───────────────────────────────
+-- ── util.platform / packages / jvm / cobol ───────────────────────────────
 
-local platform = require("core.util.platform")
+local platform = require("util.platform")
 case("platform: an unknown tool gets the generic install hint", function()
   eq(platform.install_hint("definitely-not-a-tool"), "install definitely-not-a-tool")
 end)
 
-local packages = require("core.util.packages")
+local packages = require("util.packages")
 case("packages: the real registry is well-formed", function()
   eq(packages.validate().ok, true, "validate")
   eq(packages.bin("clangd"), "clangd", "bin")
@@ -251,14 +251,65 @@ case("cobol: dialect from a marker file, then from JCL, then the default", funct
   eq({ cobol.detect_dialect(tmpdir("cob-none")) }, { "default", "default" })
 end)
 
--- ── core.util.runner / core.flags ─────────────────────────────────────────────
+-- ── util.runner / core.flags ─────────────────────────────────────────────
 
-local runner = require("core.util.runner")
-case("runner: core registers only generic filetypes; language modules register their own", function()
-  eq(runner.supports("lua"), true, "built-in lua")
-  eq(runner.supports("cobol"), false, "cobol is registered by its spec, not by core")
-  eq(runner.supports("vhdl"), false, "vhdl is registered by its spec, not by core")
-  eq(runner.supports("python"), false, "python is registered by its spec, not by core")
+local runner = require("util.runner")
+case("runner: core registers no language; each language spec registers its own", function()
+  eq(runner.supports("lua"), false, "lua is registered by plugins/lang_lua.lua, not by core")
+  eq(runner.supports("cobol"), false, "cobol is registered by its spec")
+  require("plugins.lang_lua")
+  eq(runner.supports("lua"), true, "lang_lua registers lua")
+end)
+
+case("runner: every language filetype is registered by its own spec", function()
+  for _, m in ipairs({
+    "lang_shell",
+    "lang_javascript",
+    "lang_typescript",
+    "lang_go",
+    "lang_rust",
+    "lang_c",
+    "lang_cpp",
+    "lang_java",
+    "lang_kotlin",
+    "lang_ruby",
+    "lang_elixir",
+    "lang_julia",
+    "lang_zig",
+    "lang_nim",
+    "lang_fortran",
+    "lang_python",
+    "lang_cobol",
+    "lang_vhdl",
+  }) do
+    require("plugins." .. m)
+  end
+  for _, ft in ipairs({
+    "lua",
+    "sh",
+    "bash",
+    "javascript",
+    "javascriptreact",
+    "typescript",
+    "typescriptreact",
+    "go",
+    "rust",
+    "c",
+    "cpp",
+    "java",
+    "kotlin",
+    "ruby",
+    "elixir",
+    "julia",
+    "zig",
+    "nim",
+    "fortran",
+    "python",
+    "cobol",
+    "vhdl",
+  }) do
+    eq(runner.supports(ft), true, ft)
+  end
 end)
 
 case("runner: a registered filetype runs through its own function", function()
@@ -319,12 +370,163 @@ case("flags: is_set tells a user value from the default", function()
   vim.g.octo_timeout_ms = nil
 end)
 
--- ── core.util.reload (hot-swap safety) ───────────────────────────────────────
+-- ── util.reload (hot-swap safety) ───────────────────────────────────────
 
-local reload = require("core.util.reload")
+local reload = require("util.reload")
 case("reload: a module other modules keep from load time is found by users_of", function()
-  truthy(#reload.users_of("core.util.cache") > 0, "cache has load-time users")
-  eq(reload.users_of("core.util.runner"), {}, "runner has no load-time users")
+  truthy(#reload.users_of("util.cache") > 0, "cache has load-time users")
+  truthy(#reload.users_of("util.runner") > 0, "language specs hold the runner, so :Reload refuses it")
+end)
+
+case("flags: a wrong-typed value names the flag, the value, the expected type and the default", function()
+  vim.g.format_timeout_ms = "soon"
+  local issues = flags.type_issues()
+  eq(#issues, 1, "one issue")
+  truthy(issues[1]:find("format_timeout_ms", 1, true), "names the flag")
+  truthy(issues[1]:find('"soon"', 1, true), "shows the invalid value")
+  truthy(issues[1]:find("expected number", 1, true), "states the expected type")
+  truthy(issues[1]:find("Using the default: 3000", 1, true), "states the default in use")
+  vim.g.format_timeout_ms = nil
+end)
+
+case("flags: report() shows one startup warning and names every bad flag", function()
+  local shown = {}
+  local orig = vim.notify
+  vim.notify = function(msg, level)
+    shown[#shown + 1] = { msg = msg, level = level }
+  end
+  vim.g.format_timeout_ms = true
+  vim.g.disable_tint = "yes"
+  local lines = flags.report()
+  vim.notify = orig
+  vim.g.format_timeout_ms = nil
+  vim.g.disable_tint = nil
+  eq(#lines, 2, "two issues returned")
+  eq(#shown, 1, "one notice")
+  eq(shown[1].level, vim.log.levels.WARN, "warning level")
+  truthy(
+    shown[1].msg:find("format_timeout_ms", 1, true) and shown[1].msg:find("disable_tint", 1, true),
+    "names both flags"
+  )
+end)
+
+case("flags: a clean configuration shows no startup notice", function()
+  local shown = 0
+  local orig = vim.notify
+  vim.notify = function()
+    shown = shown + 1
+  end
+  flags.report()
+  vim.notify = orig
+  eq(shown, 0, "no notice")
+end)
+
+case("flags: a wrong-typed read falls back to the default and warns once for the same bad value", function()
+  local shown = {}
+  local orig = vim.notify
+  vim.notify = function(msg)
+    shown[#shown + 1] = msg
+  end
+  local function mine()
+    local n = 0
+    for _, m in ipairs(shown) do
+      if m:find("unique-marker-7", 1, true) then
+        n = n + 1
+      end
+    end
+    return n
+  end
+  vim.g.format_timeout_ms = "unique-marker-7"
+  eq(flags.get("format_timeout_ms"), 3000, "fallback")
+  eq(flags.get("format_timeout_ms"), 3000, "fallback again")
+  vim.wait(500, function()
+    return mine() > 0
+  end, 10)
+  vim.notify = orig
+  vim.g.format_timeout_ms = nil
+  eq(mine(), 1, "one warning for the same bad value")
+end)
+
+case("notify: every notice carries its tag and level", function()
+  local notify = require("util.notify")
+  local seen = {}
+  local orig = vim.notify
+  vim.notify = function(msg, level)
+    seen[#seen + 1] = { msg = msg, level = level }
+  end
+  notify.send("java", "organise", vim.log.levels.WARN)
+  notify.for_tag("rest", vim.log.levels.ERROR)("bad request")
+  vim.notify = orig
+  eq(seen[1].msg, "[java] organise", "tag and text")
+  eq(seen[1].level, vim.log.levels.WARN, "level")
+  eq(seen[2].msg, "[rest] bad request", "bound tag")
+  eq(seen[2].level, vim.log.levels.ERROR, "bound default level")
+end)
+
+case("diagnostics: the configuration applies at setup, before any server attaches", function()
+  require("core.diagnostics").setup()
+  local cfg = vim.diagnostic.config()
+  eq(cfg.virtual_text.prefix, "●", "virtual text prefix")
+  eq(cfg.float.border, "rounded", "float border")
+  eq(cfg.severity_sort, true, "severity sort")
+end)
+
+case("buf_keymap: language keys are buffer-local to their filetype", function()
+  require("plugins.lang_c")
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(buf)
+  vim.bo[buf].filetype = "c"
+  eq(vim.fn.maparg("<leader>cb", "n", false, true).buffer, 1, "the C run key is set in the C buffer")
+  vim.api.nvim_buf_delete(buf, { force = true })
+end)
+
+case(
+  "dap overlay: applying and clearing restores each filetype, including one registered outside the defaults",
+  function()
+    local overlay = require("util.dap_overlay")
+    local dap = { configurations = {} }
+    local ov = overlay.new(dap)
+    local py = { { name = "py" } }
+    local zig = { { name = "registered-by-zig-spec" } }
+    ov.set_default("python", py)
+    dap.configurations.zig = zig
+    local names = ov.apply({ python = { { name = "project-py" } }, zig = { { name = "project-zig" } }, junk = "x" })
+    eq(names, { "python", "zig" }, "both replaced, the non-table ignored")
+    eq(dap.configurations.python[1].name, "project-py", "the overlay is shown")
+    ov.clear()
+    eq(dap.configurations.python, py, "the python default comes back")
+    eq(dap.configurations.zig, zig, "the zig registration comes back")
+  end
+)
+
+local function trust_file(file)
+  local buf = vim.fn.bufadd(file)
+  vim.fn.bufload(buf)
+  vim.secure.trust({ action = "allow", bufnr = buf })
+  vim.api.nvim_buf_delete(buf, { force = true })
+end
+
+case("project templates: a template removed from .overseer.lua disappears; only a trusted file is read", function()
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, "p")
+  local file = dir .. "/.overseer.lua"
+  vim.fn.writefile({
+    'return { { name = "build-x", builder = function() return {} end }, { name = "test-x", builder = function() return {} end } }',
+  }, file)
+  trust_file(file)
+  local templates = require("util.project_templates")
+  local function names()
+    local out = {}
+    for _, t in ipairs(templates.for_root(dir)) do
+      out[#out + 1] = t.name
+    end
+    return out
+  end
+  eq(names(), { "build-x", "test-x" }, "both templates while the file says so")
+  vim.fn.writefile({ 'return { { name = "build-x", builder = function() return {} end } }' }, file)
+  trust_file(file) -- trust follows the content: an edit is trusted again
+  eq(names(), { "build-x" }, "the removed template is gone")
+  eq(#templates.provider().generator(), 0, "outside a project the provider offers nothing")
 end)
 
 -- ── lang.python and the database wiring ─────────────────────────────────────────
@@ -426,7 +628,7 @@ case("python: the REPL never resolves a relative name", function()
 end)
 
 case("database: the connection follows project changes and buffer entry", function()
-  require("plugins.specs.lang.database")
+  require("plugins.lang_database")
   local events = {}
   for _, a in ipairs(vim.api.nvim_get_autocmds({ group = "DbConnectionSync" })) do
     events[a.event] = true

@@ -15,7 +15,7 @@ end
 --- Every module the plugin registry imports, in registry order.
 ---@return string[]
 function M.spec_modules()
-  local ok, registry = pcall(require, "plugins.specs")
+  local ok, registry = pcall(require, "plugins.registry")
   if not ok then
     error("cannot load the spec registry: " .. tostring(registry), 0)
   end
@@ -36,8 +36,8 @@ end
 function M.collect()
   local top, dep_repo = {}, {}
   for _, m in ipairs(M.spec_modules()) do
-    local phase = m:match("^plugins%.specs%.lang%.") and "lang" or "core"
-    local label = m:gsub("^plugins%.specs%.", ""):gsub("%.", "/")
+    local phase = m:match("^plugins%.lang_") and "lang" or "core"
+    local label = m:gsub("^plugins%.", ""):gsub("%.", "/")
     local ok, entries = pcall(require, m)
     if not ok then
       error("cannot load " .. m .. ": " .. tostring(entries), 0)

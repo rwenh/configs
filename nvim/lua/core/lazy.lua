@@ -3,7 +3,7 @@
 -- Why this lives under core.lazy: the module name `plugins` is a require-cycle and poisoned-require
 -- magnet. This module builds the spec list; lua/plugins/ holds only spec files, imported by name.
 --
--- The spec list is plugins/specs/init.lua, the registry. A language spec file the registry does not
+-- The spec list is plugins/registry.lua, the registry. A language spec file the registry does not
 -- import is never loaded. scripts/check_graph.lua reports such orphans, and scripts/gen_docs.lua reads
 -- the same registry without calling lazy.nvim.
 --
@@ -18,15 +18,15 @@ vim.opt.rtp:prepend(lazypath)
 
 local M = {}
 
---- The complete spec list: the plugin registry (plugins/specs/init.lua). A registry that fails to load is
+--- The complete spec list: the plugin registry (plugins/registry.lua). A registry that fails to load is
 --- fatal. Failures inside individual language files are reported by lazy.nvim when it imports them.
 local function collect_specs()
-  local ok, registry = pcall(require, "plugins.specs")
+  local ok, registry = pcall(require, "plugins.registry")
   if not ok then
-    error("cannot load the plugin registry (plugins.specs): " .. tostring(registry), 0)
+    error("cannot load the plugin registry (plugins.registry): " .. tostring(registry), 0)
   end
   if type(registry) ~= "table" then
-    error("plugins.specs returned " .. type(registry) .. " (expected a table)", 0)
+    error("plugins.registry returned " .. type(registry) .. " (expected a table)", 0)
   end
   return registry
 end

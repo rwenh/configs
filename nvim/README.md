@@ -48,7 +48,7 @@ Leader is `Space`. Start with these five:
 | `<leader>.g` | LazyGit |
 | `F5` | debug, in a supported filetype |
 
-- Commands: `:Health`, `:Format`, `:Reload core.util.runner`, `:ThemeAuto`, `:MasonInstallAll dry-run`, `:KeymapHealth`.
+- Commands: `:Health`, `:Format`, `:Reload util.runner`, `:ThemeAuto`, `:MasonInstallAll dry-run`, `:KeymapHealth`.
 - Theme: `lua/core/theme.lua`; `<leader>ut` toggles dark and light.
 - Per-project overrides: `.lspconfig.lua`, `.nvim-dap.lua`, `.overseer.lua`. They load after `:trust`.
 
@@ -86,11 +86,11 @@ Leader is `Space`. Start with these five:
 ```
 
 init.lua                  entry point and load order
-lua/core/                 bootstrap, options, keymaps, autocmds, commands, theme, focus, highlights, flags, lazy, health
-lua/core/util/            path, runner, format, secure, projconf, cache, reload, exec, mason, packages, limits, …
+lua/core/                 bootstrap, options, keymaps, autocmds, commands, theme, focus, highlights, flags, lazy, health, diagnostics, dashboard
+lua/util/            path, runner, format, secure, projconf, cache, reload, exec, mason, packages, limits, …
 lua/lang/                 per-language helpers: cobol, vhdl, jvm, python (core never requires them)
-lua/plugins/specs/        ui, editor, lsp, completion, treesitter, git, dap, test, advanced, hud, workflow
-lua/plugins/specs/lang/   one file per language, plus shared helpers
+lua/plugins/              ui, editor, lsp, completion, treesitter, git, dap, test, advanced, hud, workflow; registry.lua imports them
+lua/plugins/              lang_<language>.lua, one per language, plus lang_shared.lua
 lazy-lock.json            pinned plugin commits
 scripts/gen_docs.lua      regenerates the flags and plugins tables in MANIFEST.md from the sources
 scripts/check.sh          runs every repository check; check_graph.lua and check_docs.lua hold the structure and docs checks
@@ -110,13 +110,18 @@ CI runs this script on every push and pull request (`.github/workflows/nvim.yml`
 - `scripts/check_docs.lua`: every KEYMAPS.md key is bound, lazy-lock.json matches the plugin specs by exact name, both ways
 - the generated MANIFEST tables are current
 
+Startup smoke, which needs network for the first run: `nvim --headless -u scripts/startup_smoke.lua`. It starts the real `init.lua` with every plugin spec registered and nothing installed. `WRONG_FLAG=1` checks the wrong-type notice.
+
 In the editor, `:checkhealth core` reports the tools this config uses. Then open a file in each language you touched and run its build, run and test keys from KEYMAPS.md.
 
 ## Design
 
-- One source per concern: `core/flags.lua` for escape hatches (read with `flags.get(name)`, write with `flags.set`, never `vim.g` directly), `core/util/packages.lua` for the language-server registry (one row per server: lspconfig name, Mason package, binary), `core/util/cache.lua` for every TTL and file-signature cache, `core/util/projconf.lua` for the trust-gated per-project Lua files, `core/util/limits.lua` for size limits, `core/util/exec.lua` for version detection.
-- Project roots: a primary marker (`mix.exs`, `Cargo.toml`, `pyproject.toml`, `config/application.rb`, …) wins over a nearer `package.json` or `Makefile`. See the header of `core/util/path.lua`.
-- `lua/lang/` holds pure per-language helpers (cobol, vhdl, jvm, python) with no plugin code. `lua/plugins/specs/lang/` holds each language's plugin configuration. Core requires neither; `scripts/check_graph.lua` enforces it.
+- One source per concern: `core/flags.lua` for escape hatches (read with `flags.get(name)`, write with `flags.set`, never `vim.g` directly), `util/packages.lua` for the language-server registry (one row per server: lspconfig name, Mason package, binary), `util/cache.lua` for every TTL and file-signature cache, `util/projconf.lua` for the trust-gated per-project Lua files, `util/limits.lua` for size limits, `util/exec.lua` for version detection.
+- Project roots: a primary marker (`mix.exs`, `Cargo.toml`, `pyproject.toml`, `config/application.rb`, …) wins over a nearer `package.json` or `Makefile`. See the header of `util/path.lua`.
+- `lua/lang/` holds pure per-language helpers (cobol, vhdl, jvm, python) with no plugin code. `lua/plugins/lang_<language>.lua` holds each language's plugin configuration. Core requires neither; `scripts/check_graph.lua` enforces it.
+- Notices go through `util/notify.lua` and carry a `[tag]` prefix, so a message names the module that raised it.
+- Language keymaps are buffer-local, declared with `util/buf_keymap.lua` `keys()` in the language spec.
+- Overseer templates come from the current project only, read through `util/project_templates.lua`.
 - Large files (over 500 KB by default) drop treesitter, folds, syntax, and extra features.
 - DAP adapters register on the first matching filetype.
 

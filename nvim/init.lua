@@ -77,6 +77,16 @@ step("core.autocmds")
 step("core.keymaps")
 step("core.commands")
 
+-- Diagnostics look the same from the first buffer on, before any language server attaches (lua/core/diagnostics.lua).
+step("core.diagnostics")
+
+-- Wrong-typed escape hatches are named at startup, whether or not any plugin loads (lua/core/flags.lua).
+vim.schedule(function()
+  pcall(function()
+    require("core.flags").report()
+  end)
+end)
+
 -- 6. Plugin manager and every plugin spec (core.lazy)
 local plugins_ok = step("core.lazy", { "core.lazy", "plugins" })
 if plugins_ok then
@@ -123,16 +133,10 @@ if plugins_ok then
     pattern = "LazyDone",
     once = true,
     callback = function()
-      -- Flag names, types and defaults live in lua/core/flags.lua
-      local ok_flags, flags = pcall(require, "core.flags")
-      local flag_issues = ok_flags and flags.type_issues() or {}
-      if #flag_issues > 0 then
-        vim.notify(
-          "[init] Escape hatch type mismatch — these flags will silently use defaults:\n"
-            .. table.concat(flag_issues, "\n"),
-          vim.log.levels.WARN
-        )
-      end
+      -- Flag names, types and defaults live in lua/core/flags.lua, which also shows the wrong-type notice.
+      pcall(function()
+        require("core.flags").report()
+      end)
 
       local ok_lazy, lazy = pcall(require, "lazy")
       if ok_lazy then

@@ -4,6 +4,7 @@
 -- theme's plugin first (lazy themes are off the runtime path until loaded), sets vim.o.background,
 -- then applies the colorscheme for that background.
 
+local send_notice = require("util.notify").send
 local flags = require("core.flags")
 local M = {}
 
@@ -14,7 +15,7 @@ M.config = {
   fallback = "default",
 }
 
--- plugin: the lazy.nvim name (the `name` field in plugins/specs/ui.lua).
+-- plugin: the lazy.nvim name (the `name` field in plugins/ui.lua).
 -- dark / light: the colorscheme applied for each background.
 M.themes = {
   tokyonight = { plugin = "tokyonight", dark = "tokyonight-moon", light = "tokyonight-day" },
@@ -59,7 +60,7 @@ local function set_override(v)
   vim.g[OVERRIDE_KEY] = v
 end
 
-local _bg = require("core.util.cache").new({ name = "theme.background", ttl = 60 })
+local _bg = require("util.cache").new({ name = "theme.background", ttl = 60 })
 
 local function resolve_background()
   local o = get_override()
@@ -93,7 +94,7 @@ end
 local function apply(bg)
   local spec = M.themes[M.config.theme]
   if not spec then
-    vim.notify(string.format("[theme] '%s' is not in M.themes", tostring(M.config.theme)), vim.log.levels.WARN)
+    send_notice("theme", string.format("'%s' is not in M.themes", tostring(M.config.theme)), vim.log.levels.WARN)
     pcall(vim.cmd.colorscheme, M.config.fallback)
     return
   end
@@ -157,7 +158,7 @@ end
 
 function M.setup()
   if not M.themes[M.config.theme] then
-    vim.notify(string.format("[theme] config.theme '%s' is not in M.themes", M.config.theme), vim.log.levels.WARN)
+    send_notice("theme", string.format("config.theme '%s' is not in M.themes", M.config.theme), vim.log.levels.WARN)
   end
   set_override(nil)
   _bg:clear_all()
@@ -168,7 +169,7 @@ end
 
 function M.toggle()
   if not vim.g[READY_KEY] then
-    vim.notify("[theme] toggle() called before setup()", vim.log.levels.WARN)
+    send_notice("theme", "toggle() called before setup()", vim.log.levels.WARN)
   end
   local next_bg = vim.o.background == "dark" and "light" or "dark"
   set_override(next_bg)
@@ -185,24 +186,24 @@ function M.auto()
   _bg:clear_all()
   local bg = resolve_background()
   apply(bg)
-  vim.notify(string.format("[theme] %s › %s (auto)", M.config.theme, bg), vim.log.levels.INFO)
+  send_notice("theme", string.format("%s › %s (auto)", M.config.theme, bg), vim.log.levels.INFO)
 end
 
 ---@param name string
 function M.switch(name)
   if not name or name == "" then
-    vim.notify("[theme] theme name cannot be empty", vim.log.levels.ERROR)
+    send_notice("theme", "theme name cannot be empty", vim.log.levels.ERROR)
     return
   end
   if not M.themes[name] then
-    vim.notify(string.format("[theme] '%s' not in: %s", name, table.concat(M.available, ", ")), vim.log.levels.ERROR)
+    send_notice("theme", string.format("'%s' not in: %s", name, table.concat(M.available, ", ")), vim.log.levels.ERROR)
     return
   end
   M.config.theme = name
   vim.g._nvim_active_theme = name
   _bg:clear_all()
   apply(resolve_background())
-  vim.notify(string.format("[theme] switched to %s", name), vim.log.levels.INFO)
+  send_notice("theme", string.format("switched to %s", name), vim.log.levels.INFO)
 end
 
 ---@return string

@@ -1,10 +1,10 @@
 -- lua/core/health.lua — :checkhealth core
 --
--- Install hints come from core.util.platform (which reads core.util.system_pkgs), so this file names
+-- Install hints come from util.platform (which reads util.system_pkgs), so this file names
 -- no distribution's packages. A tool with an alternative binary name lists both.
 
-local platform = require("core.util.platform")
-local packages = require("core.util.packages")
+local platform = require("util.platform")
+local packages = require("util.packages")
 
 local M = {}
 
@@ -69,7 +69,7 @@ local function adapter(label, bin, mason_pkg)
   end
 end
 
---- An LSP row from core.util.packages: found as a binary, or installed through Mason.
+--- An LSP row from util.packages: found as a binary, or installed through Mason.
 local function lsp_row(row)
   if find({ row.bin }) or (row.mason and mason_installed(row.mason)) then
     vim.health.ok(row.server)
@@ -155,7 +155,7 @@ function M.check()
   end
 
   do
-    local ok_icons, icons = pcall(require, "core.util.icons")
+    local ok_icons, icons = pcall(require, "util.icons")
     if ok_icons and type(icons.check_nerd_font) == "function" then
       local font_ok, font = icons.check_nerd_font()
       if font_ok == nil then
@@ -175,7 +175,7 @@ function M.check()
   vim.health.start("nvim-ide config consistency")
 
   do
-    local ok_icons, icons = pcall(require, "core.util.icons")
+    local ok_icons, icons = pcall(require, "util.icons")
     if ok_icons and type(icons.validate) == "function" then
       icons.validate()
     end
@@ -253,7 +253,7 @@ function M.check()
   adapter("Go (delve)", "dlv", "delve")
 
   do
-    local ok_mason, mason = pcall(require, "core.util.mason")
+    local ok_mason, mason = pcall(require, "util.mason")
     if ok_mason and mason.js_debug_script() ~= nil then
       vim.health.ok("JS/TS (js-debug-adapter)")
     else

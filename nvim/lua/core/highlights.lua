@@ -6,6 +6,7 @@
 --
 -- An override entry may be a table OR a function(palette, bg) → table.
 
+local send_notice = require("util.notify").send
 local flags = require("core.flags")
 local M = {}
 
@@ -184,8 +185,9 @@ local _user_overrides = {}
 ---@param groups table|function  groups, or function(palette, bg) → groups
 function M.register(theme, groups)
   if type(theme) ~= "string" or (type(groups) ~= "table" and type(groups) ~= "function") then
-    vim.notify(
-      "[highlights] register(): expected (string, table|function), got (" .. type(theme) .. ", " .. type(groups) .. ")",
+    send_notice(
+      "highlights",
+      "register(): expected (string, table|function), got (" .. type(theme) .. ", " .. type(groups) .. ")",
       vim.log.levels.WARN
     )
     return

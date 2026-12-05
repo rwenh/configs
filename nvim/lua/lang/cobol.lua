@@ -1,12 +1,12 @@
 -- lua/lang/cobol.lua — GnuCOBOL command construction
 --
--- Registered with core.util.runner by plugins/specs/lang/cobol.lua (run and syntax check). Reads the dialect from
+-- Registered with util.runner by plugins/lang_cobol.lua (run and syntax check). Reads the dialect from
 -- .cobol-dialect (or infers it from JCL files), copybook directories from the usual names and
 -- .cobol-copypath, and the form from vim.g.cobol_format. Functions return a command; none launch one.
 
 local flags = require("core.flags")
-local path = require("core.util.path")
-local platform = require("core.util.platform")
+local path = require("util.path")
+local platform = require("util.platform")
 
 local M = {}
 local sq = vim.fn.shellescape
@@ -27,9 +27,7 @@ local DIALECT_STD = {
 
 local COPYBOOK_DIRS = { "copy", "copybook", "copybooks", "COPY", "COPYBOOK", "lib", "include", "cpy" }
 
-local function notify(msg, level)
-  vim.notify("[cobol] " .. msg, level or vim.log.levels.WARN)
-end
+local notify = require("util.notify").for_tag("cobol", vim.log.levels.WARN)
 
 local function is_file(p)
   return vim.fn.filereadable(p) == 1

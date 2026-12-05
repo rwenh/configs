@@ -284,7 +284,7 @@ local function ghdl_bin()
 end
 
 local function ghdl_missing()
-  return nil, "'ghdl' not found on PATH\n  install: " .. require("core.util.platform").install_hint("ghdl")
+  return nil, "'ghdl' not found on PATH\n  install: " .. require("util.platform").install_hint("ghdl")
 end
 
 --- Analyse, elaborate and run the entity in `file`; gtkwave opens the waves when present. A file with no

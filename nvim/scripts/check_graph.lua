@@ -3,7 +3,7 @@
 --   nvim --headless -u NONE -l scripts/check_graph.lua
 --
 -- 1. Every require of a local module (core.*, plugins.*, lang.*) resolves to a file.
--- 2. Every spec file under lua/plugins/specs is imported by the plugin registry, and every registry import exists.
+-- 2. Every spec file under lua/plugins is imported by the plugin registry (registry.lua), and every registry import exists.
 --    An unregistered language file is never loaded, so nothing else would notice.
 -- 3. Escape hatches go through core/flags.lua. Code under lua/ never reads or writes vim.g.<flag> directly, never
 --    aliases vim.g, and flags.get takes a name only. Comments and strings are not code, so they may name a flag.
@@ -105,7 +105,7 @@ for _, p in ipairs(vim.fn.globpath(root, "**/*.lua", false, true)) do
   end
 end
 
-local LOCAL = { core = true, plugins = true, lang = true }
+local LOCAL = { core = true, util = true, plugins = true, lang = true }
 
 local function module_file(mod)
   local stem = root .. "/lua/" .. mod:gsub("%.", "/")
@@ -123,8 +123,8 @@ end
 for _, f in ipairs(files) do
   for mod in f.text:gmatch("require%s*[%(,]?%s*[\"']([%w_%.%-]+)[\"']") do
     local first = mod:match("^([^%.]+)")
-    -- A trailing dot is a computed name, as in require("plugins.specs.lang." .. stem); it cannot be checked here.
-    if LOCAL[first] and mod:sub(-1) ~= "." and not module_file(mod) then
+    -- A name ending in "." or "_" is built at run time (a prefix plus a computed name), so it cannot be checked here.
+    if LOCAL[first] and mod:sub(-1) ~= "." and mod:sub(-1) ~= "_" and not module_file(mod) then
       fail(("require(%q) in %s does not resolve to a file"):format(mod, rel(f.path)))
     end
   end
@@ -132,7 +132,7 @@ end
 
 -- ── 2. spec files and the registry agree ──────────────────────────────────────
 
-local registry = read(root .. "/lua/plugins/specs/init.lua") or ""
+local registry = read(root .. "/lua/plugins/registry.lua") or ""
 local imported = {}
 for m in registry:gmatch('import%s*=%s*"([%w_%.]+)"') do
   imported[m] = true
@@ -141,10 +141,10 @@ for m in registry:gmatch('import%s*=%s*"([%w_%.]+)"') do
   end
 end
 
-for _, p in ipairs(vim.fn.globpath(root .. "/lua/plugins/specs", "**/*.lua", false, true)) do
+for _, p in ipairs(vim.fn.globpath(root .. "/lua/plugins", "**/*.lua", false, true)) do
   local mod = rel(p):gsub("^lua/", ""):gsub("%.lua$", ""):gsub("/", ".")
-  if mod ~= "plugins.specs.init" and mod ~= "plugins.specs.lang.shared" and not imported[mod] then
-    fail(("%s is never imported by plugins/specs/init.lua, so it is never loaded"):format(rel(p)))
+  if mod ~= "plugins.registry" and mod ~= "plugins.lang_shared" and not imported[mod] then
+    fail(("%s is never imported by plugins/registry.lua, so it is never loaded"):format(rel(p)))
   end
 end
 
@@ -234,6 +234,7 @@ end
 -- and may use core/ only. core/lazy.lua is the one core file that loads the registry: the composition point.
 local DIRECTION = {
   { from = "lua/core/", forbid = { "^lang%.", "^plugins%." }, except = { ["lua/core/lazy.lua"] = true } },
+  { from = "lua/util/", forbid = { "^lang%.", "^plugins%." } },
   { from = "lua/lang/", forbid = { "^plugins%." } },
 }
 for _, f in ipairs(files) do

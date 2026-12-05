@@ -1,9 +1,10 @@
 -- lua/core/autocmds.lua — autocommands
 --
 
+local send_notice = require("util.notify").send
 local au = vim.api.nvim_create_autocmd
 local flags = require("core.flags")
-local limits = require("core.util.limits")
+local limits = require("util.limits")
 local ag = vim.api.nvim_create_augroup
 
 local function is_real_buf(buf)
@@ -143,8 +144,9 @@ au({ "FocusGained", "TermClose", "TermLeave" }, {
     end
 
     if vim.bo[buf].modified then
-      vim.notify(
-        "[autocmds] Skipped automatic checktime — buffer has unsaved changes.\n"
+      send_notice(
+        "autocmds",
+        "Skipped automatic checktime — buffer has unsaved changes.\n"
           .. "Run :checktime manually when you are ready to reload.",
         vim.log.levels.DEBUG
       )
@@ -181,7 +183,7 @@ au("BufEnter", {
     if name == "" then
       return
     end
-    local ok, path_util = pcall(require, "core.util.path")
+    local ok, path_util = pcall(require, "util.path")
     if not ok then
       return
     end

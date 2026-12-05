@@ -9,6 +9,7 @@
 --   * state lives in vim.g, so `:Reload core.focus` while active is safe
 --   * apply is transactional: any failure rolls back what was already set
 
+local send_notice = require("util.notify").send
 local M = {}
 
 local STATE_KEY = "_nvim_focus_state"
@@ -143,7 +144,7 @@ end
 local function set_twilight(want_on)
   local ok, err = pcall(vim.cmd, want_on and "TwilightEnable" or "TwilightDisable")
   if not ok then
-    vim.notify("[focus] Twilight toggle failed: " .. tostring(err), vim.log.levels.DEBUG)
+    send_notice("focus", "Twilight toggle failed: " .. tostring(err), vim.log.levels.DEBUG)
   end
 end
 
@@ -162,7 +163,7 @@ function M.set(active)
     local s = snapshot(vim.api.nvim_get_current_win())
     local ok, err = apply(s)
     if not ok then
-      vim.notify("[focus] aborted, state unchanged — " .. tostring(err), vim.log.levels.WARN)
+      send_notice("focus", "aborted, state unchanged — " .. tostring(err), vim.log.levels.WARN)
       return
     end
     save_state(s)

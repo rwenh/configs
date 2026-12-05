@@ -4,10 +4,10 @@ Each file has one job. Other files link to it instead of repeating it. README, K
 
 | File | Job | Source of truth |
 |------|-----|-----------------|
-| MANIFEST.md | identity, external tools, pinning, project files; the flags and plugins tables are generated | `lazy-lock.json` (versions), `lua/core/flags.lua` (flags), `lua/plugins/specs/` (plugins) |
+| MANIFEST.md | identity, external tools, pinning, project files; the flags and plugins tables are generated | `lazy-lock.json` (versions), `lua/core/flags.lua` (flags), `lua/plugins/` (plugins) |
 | README.md | what it is, install, first use, layout, verification, design, troubleshooting | the code |
 | CHANGELOG.md | releases, newest first; Unreleased at the top; behaviour changes called out | the code and `lazy-lock.json` |
-| KEYMAPS.md | every key, by context | `lua/core/keymaps.lua` and `lua/plugins/specs/` |
+| KEYMAPS.md | every key, by context | `lua/core/keymaps.lua` and `lua/plugins/` |
 
 ## Generated tables
 

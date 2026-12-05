@@ -1,10 +1,11 @@
 -- lua/core/commands.lua — user commands
 --
 
+local send_notice = require("util.notify").send
 local cmd = vim.api.nvim_create_user_command
 
 local flags = require("core.flags")
-local MASON_PACKAGES = require("core.util.packages")
+local MASON_PACKAGES = require("util.packages")
 
 local function copy_path(expand_fmt, label)
   return function()
@@ -61,7 +62,7 @@ end, { desc = "Show health status (full: :checkhealth core)" })
 -- ── :Format ───────────────────────────────────────────────────────────────────
 --
 cmd("Format", function(opts)
-  local fmt = require("core.util.format")
+  local fmt = require("util.format")
   if opts.range > 0 then
     fmt.run({ line1 = opts.line1, line2 = opts.line2 })
   else
@@ -73,19 +74,19 @@ end, { range = true, desc = "Format file or range" })
 -- Real module hot-swap (clears package.loaded, re-requires, atomic rollback).
 -- :luafile does NOT do this — it discards the module's return value.
 cmd("Reload", function(opts)
-  require("core.util.reload").reload(opts.args, opts.bang)
+  require("util.reload").reload(opts.args, opts.bang)
 end, {
   nargs = 1,
   bang = true,
   complete = function(lead)
-    return require("core.util.reload").complete(lead)
+    return require("util.reload").complete(lead)
   end,
-  desc = "Hot-swap a module: :Reload core.util.runner | :Reload core.util.*",
+  desc = "Hot-swap a module: :Reload util.runner | :Reload util.*",
 })
 
 -- ── :ProjectRoot ──────────────────────────────────────────────────────────────
 cmd("ProjectRoot", function()
-  local ok, path_util = pcall(require, "core.util.path")
+  local ok, path_util = pcall(require, "util.path")
   if not ok then
     vim.notify("path.lua not available", vim.log.levels.ERROR)
     return
@@ -106,9 +107,9 @@ cmd("CopyRelPath", copy_path("%:.", "CopyRelPath"), { desc = "Copy relative file
 
 -- ── :ProjConfRecheck ──────────────────────────────────────────────────────────
 cmd("ProjConfRecheck", function()
-  require("core.util.projconf").recheck()
-  require("core.util.dburl").recheck()
-  vim.notify("[projconf] project files will be checked again on next use (run :trust first if you changed one)")
+  require("util.projconf").recheck()
+  require("util.dburl").recheck()
+  send_notice("projconf", "project files will be checked again on next use (run :trust first if you changed one)")
 end, { desc = "Re-check declined project files (after :trust)" })
 
 -- ── :BufOnly ──────────────────────────────────────────────────────────────────
@@ -137,7 +138,7 @@ local function bufonly_one(buf)
       vim.cmd("write")
     end)
     if not save_ok then
-      vim.notify("[BufOnly] Could not save '" .. label .. "': " .. tostring(save_err), vim.log.levels.WARN)
+      send_notice("BufOnly", "Could not save '" .. label .. "': " .. tostring(save_err), vim.log.levels.WARN)
       return "skipped"
     end
     pcall(vim.api.nvim_buf_delete, buf, { force = false })
@@ -166,7 +167,7 @@ cmd("BufOnly", function()
     if buf ~= current and vim.api.nvim_buf_is_loaded(buf) then
       local result = bufonly_one(buf)
       if result == "cancel" then
-        vim.notify(string.format("[BufOnly] Cancelled. %d buffer(s) deleted so far.", deleted))
+        send_notice("BufOnly", string.format("Cancelled. %d buffer(s) deleted so far.", deleted))
         return
       end
       if result == "deleted" then
@@ -175,7 +176,7 @@ cmd("BufOnly", function()
     end
   end
 
-  vim.notify(string.format("[BufOnly] Deleted %d buffer(s).", deleted))
+  send_notice("BufOnly", string.format("Deleted %d buffer(s).", deleted))
 end, { desc = "Delete all other buffers (prompts for unsaved)" })
 
 cmd("CleanUp", function()
