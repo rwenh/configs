@@ -36,7 +36,7 @@ end
 function M.collect()
   local top, dep_repo = {}, {}
   for _, m in ipairs(M.spec_modules()) do
-    local phase = m:match("^plugins%.lang_") and "lang" or "core"
+    local phase = m:match("^lang%.") and "lang" or "core"
     local label = m:gsub("^plugins%.", ""):gsub("%.", "/")
     local ok, entries = pcall(require, m)
     if not ok then

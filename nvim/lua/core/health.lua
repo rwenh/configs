@@ -3,8 +3,8 @@
 -- Install hints come from util.platform (which reads util.system_pkgs), so this file names
 -- no distribution's packages. A tool with an alternative binary name lists both.
 
-local platform = require("util.platform")
-local packages = require("util.packages")
+local platform = require("toolchain.platform")
+local packages = require("toolchain.packages")
 
 local M = {}
 
@@ -253,7 +253,7 @@ function M.check()
   adapter("Go (delve)", "dlv", "delve")
 
   do
-    local ok_mason, mason = pcall(require, "util.mason")
+    local ok_mason, mason = pcall(require, "toolchain.mason")
     if ok_mason and mason.js_debug_script() ~= nil then
       vim.health.ok("JS/TS (js-debug-adapter)")
     else

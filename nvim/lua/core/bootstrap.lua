@@ -43,7 +43,7 @@ vim.g.maplocalleader = " "
 
 -- ── Theme stamp ───────────────────────────────────────────────────────────────
 vim.g._nvim_active_theme = (function()
-  local ok, t = pcall(require, "core.theme")
+  local ok, t = pcall(require, "config.theme")
   return (ok and t.config and t.config.theme) or "tokyonight"
 end)()
 

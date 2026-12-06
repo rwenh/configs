@@ -378,7 +378,7 @@ local plugin_specs = {
           enabled = true,
           width = 66,
           preset = {
-            header = require("core.dashboard").build_header(),
+            header = require("config.dashboard").build_header(),
             keys = {
               { icon = " ", key = "n", desc = "New Buffer", action = ":enew" },
               { icon = " ", key = "f", desc = "Find Files", action = ":Telescope find_files" },
@@ -422,7 +422,7 @@ local plugin_specs = {
 -- ── Theme registration drift check ────────────────────────────────────────────
 --
 do
-  local ok_theme, theme = pcall(require, "core.theme")
+  local ok_theme, theme = pcall(require, "config.theme")
   if ok_theme and type(theme.available) == "table" then
     local missing_from_ui, missing_from_theme = {}, {}
     for _, name in ipairs(theme.available) do

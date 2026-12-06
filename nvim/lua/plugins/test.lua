@@ -158,7 +158,7 @@ return {
     opts = function()
       local function jest_cmd()
         local ok_path, path = pcall(require, "util.path")
-        local ok_runner, runner = pcall(require, "util.runner")
+        local ok_runner, runner = pcall(require, "toolchain.runner")
         if not ok_runner then
           return "npm test --"
         end

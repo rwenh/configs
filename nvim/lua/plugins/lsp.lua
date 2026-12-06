@@ -5,9 +5,9 @@
 
 local send_notice = require("util.notify").send
 local flags = require("core.flags")
-local gates = require("plugins.lang_shared")
-local lspreg = require("util.lspreg")
-local packages = require("util.packages")
+local gates = require("lang.shared")
+local lspreg = require("toolchain.lspreg")
+local packages = require("toolchain.packages")
 
 local function typescript_tools_present()
   if package.loaded["typescript-tools"] then

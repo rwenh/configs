@@ -3,12 +3,12 @@
 --   nvim --headless -u NONE -l scripts/check_graph.lua
 --
 -- 1. Every require of a local module (core.*, plugins.*, lang.*) resolves to a file.
--- 2. Every spec file under lua/plugins is imported by the plugin registry (registry.lua), and every registry import exists.
+-- 2. Every spec file under lua/plugins and lua/lang (helpers excluded) is imported by the plugin registry (registry.lua), and every registry import exists.
 --    An unregistered language file is never loaded, so nothing else would notice.
 -- 3. Escape hatches go through core/flags.lua. Code under lua/ never reads or writes vim.g.<flag> directly, never
 --    aliases vim.g, and flags.get takes a name only. Comments and strings are not code, so they may name a flag.
 -- 4. Every vim.g name used in code is registered (or is a plugin or Neovim name), and every registered flag is read.
--- 5. Dependency direction: core <- lang <- plugins. core/lazy.lua loads the registry and is exempt.
+-- 5. Layer edges and cycles: core, util, lang and plugins may require only the edges declared in scripts/check_graph.lua.
 -- Exits 1 when any check fails.
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
@@ -105,7 +105,7 @@ for _, p in ipairs(vim.fn.globpath(root, "**/*.lua", false, true)) do
   end
 end
 
-local LOCAL = { core = true, util = true, plugins = true, lang = true }
+local LOCAL = { core = true, config = true, toolchain = true, util = true, plugins = true, lang = true }
 
 local function module_file(mod)
   local stem = root .. "/lua/" .. mod:gsub("%.", "/")
@@ -141,9 +141,16 @@ for m in registry:gmatch('import%s*=%s*"([%w_%.]+)"') do
   end
 end
 
-for _, p in ipairs(vim.fn.globpath(root .. "/lua/plugins", "**/*.lua", false, true)) do
+for _, p in
+  ipairs(
+    vim.list_extend(
+      vim.fn.globpath(root .. "/lua/plugins", "**/*.lua", false, true),
+      vim.fn.globpath(root .. "/lua/lang", "**/*.lua", false, true)
+    )
+  )
+do
   local mod = rel(p):gsub("^lua/", ""):gsub("%.lua$", ""):gsub("/", ".")
-  if mod ~= "plugins.registry" and mod ~= "plugins.lang_shared" and not imported[mod] then
+  if mod ~= "plugins.registry" and mod ~= "lang.shared" and not mod:match("_helpers$") and not imported[mod] then
     fail(("%s is never imported by plugins/registry.lua, so it is never loaded"):format(rel(p)))
   end
 end
@@ -229,27 +236,118 @@ for name in pairs(registered) do
   end
 end
 
--- ── 5. dependency direction ───────────────────────────────────────────────────
--- core/ owns shared behaviour and must not know a language or a plugin spec. lang/ holds per-language helpers
--- and may use core/ only. core/lazy.lua is the one core file that loads the registry: the composition point.
-local DIRECTION = {
-  { from = "lua/core/", forbid = { "^lang%.", "^plugins%." }, except = { ["lua/core/lazy.lua"] = true } },
-  { from = "lua/util/", forbid = { "^lang%.", "^plugins%." } },
-  { from = "lua/lang/", forbid = { "^plugins%." } },
+-- ── 5. layer edges and cycles ──────────────────────────────────────────────────
+-- Every module belongs to a layer by its name: core.*, config.*, toolchain.*, util.*, lang.*, plugins.*. A require may
+-- follow only the edges below, and modules may not require each other in a cycle. tests/ and scripts/ are tooling, not
+-- product: they may require anything.
+local LAYER_EDGES = {
+  core = { util = true, toolchain = true, config = "public" },
+  config = { util = true, toolchain = true, core = "public" },
+  toolchain = { util = true, core = "public" },
+  util = { core = "public" },
+  lang = { util = true, toolchain = true, core = "public" },
+  plugins = { util = true, toolchain = true, lang = true, config = "public", core = "public" },
 }
+-- The modules that may be required across layers. flags is a leaf registry, reload is what :Reload runs, and theme and
+-- dashboard are what the bootstrap and plugin specs read. Everything else in core and config is internal to its layer.
+local PUBLIC = { ["core.flags"] = true, ["core.reload"] = true, ["config.theme"] = true, ["config.dashboard"] = true }
+-- Core may load the plugin registry, and that is the only plugin module core may reach: the plugin manager entry point.
+local COMPOSITION = { ["core.lazy"] = { ["plugins.registry"] = true } }
+local LAYERS = { "core", "config", "toolchain", "util", "lang", "plugins" }
+
+local function layer_of(mod)
+  for _, layer in ipairs(LAYERS) do
+    if mod == layer or mod:sub(1, #layer + 1) == layer .. "." then
+      return layer
+    end
+  end
+  return nil
+end
+
+local function allowed(from, to)
+  if COMPOSITION[from] and COMPOSITION[from][to] then
+    return true
+  end
+  local lf, lt = layer_of(from), layer_of(to)
+  if lf == lt then
+    return true
+  end
+  local edge = LAYER_EDGES[lf][lt]
+  if edge == "public" then
+    return PUBLIC[to] == true
+  end
+  return edge == true
+end
+
+local graph, scanned = {}, {}
 for _, f in ipairs(files) do
-  local p = rel(f.path)
-  for _, rule in ipairs(DIRECTION) do
-    if p:sub(1, #rule.from) == rule.from and not (rule.except and rule.except[p]) then
-      for mod in f.text:gmatch("require%s*[%(,]?%s*[\"']([%w_%.%-]+)[\"']") do
-        for _, pat in ipairs(rule.forbid) do
-          if mod:match(pat) then
-            fail(("%s requires %s, which breaks the dependency direction core <- lang <- plugins"):format(p, mod))
-          end
+  local mod = rel(f.path):match("^lua/(.+)%.lua$")
+  if mod then
+    mod = mod:gsub("/", ".")
+    scanned[mod] = true
+    graph[mod] = graph[mod] or {}
+    for to in no_comments(f.text):gmatch("require%s*[%(,]?%s*[\"']([%w_%.%-]+)[\"']") do
+      if layer_of(to) and to:sub(-1) ~= "." then
+        graph[mod][to] = true
+        if not allowed(mod, to) then
+          fail(
+            ("%s requires %s: the %s layer may not depend on the %s layer%s"):format(
+              mod,
+              to,
+              layer_of(mod),
+              layer_of(to),
+              not PUBLIC[to] and " (only PUBLIC modules cross layers)" or ""
+            )
+          )
         end
       end
     end
   end
+end
+
+-- A cycle makes load order depend on which module is reached first, so none are allowed.
+local state, found = {}, nil
+local function visit(m, trail)
+  state[m] = "open"
+  trail[#trail + 1] = m
+  local succ = {}
+  for to in pairs(graph[m] or {}) do
+    if scanned[to] then
+      succ[#succ + 1] = to
+    end
+  end
+  table.sort(succ)
+  for _, to in ipairs(succ) do
+    if state[to] == "open" then
+      found = {}
+      local started = false
+      for _, t in ipairs(trail) do
+        if t == to then
+          started = true
+        end
+        if started then
+          found[#found + 1] = t
+        end
+      end
+      found[#found + 1] = to
+      return
+    elseif not state[to] then
+      visit(to, trail)
+      if found then
+        return
+      end
+    end
+  end
+  state[m] = "done"
+  trail[#trail] = nil
+end
+for m in pairs(scanned) do
+  if not found and not state[m] then
+    visit(m, {})
+  end
+end
+if found then
+  fail("require cycle: " .. table.concat(found, " -> "))
 end
 
 -- ── report ────────────────────────────────────────────────────────────────────
@@ -263,5 +361,5 @@ if #failures > 0 then
   os.exit(1)
 end
 print(
-  "check_graph: requires resolve, registry is complete, escape hatches go through core/flags.lua, dependency direction holds"
+  "check_graph: requires resolve, registry is complete, escape hatches go through core/flags.lua, layer edges and cycles hold"
 )

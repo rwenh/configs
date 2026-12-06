@@ -11,7 +11,7 @@ local function run_shell_command_interactive()
     if not input or vim.trim(input) == "" then
       return
     end
-    local ok_task, task = pcall(require, "util.task")
+    local ok_task, task = pcall(require, "toolchain.task")
     if not ok_task then
       notify.send("workflow", "util.task not loaded", vim.log.levels.WARN)
       return
@@ -100,7 +100,7 @@ return {
         name = "run current file",
         builder = function()
           local file = vim.fn.expand("%:p")
-          local runner = require("util.runner")
+          local runner = require("toolchain.runner")
           local cmd = runner.resolve_run(file)
           return {
             cmd = cmd,
@@ -114,7 +114,7 @@ return {
               return false
             end
             -- Filetype only: no command is resolved here, so listing templates has no side effects.
-            return require("util.runner").supports(vim.bo.filetype)
+            return require("toolchain.runner").supports(vim.bo.filetype)
           end,
         },
       })

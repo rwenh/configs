@@ -23,37 +23,37 @@ return {
 
   -- ── Language specs ─────────────────────────────────────────────────────────
   -- Systems languages
-  { import = "plugins.lang_c" },
-  { import = "plugins.lang_cpp" },
-  { import = "plugins.lang_rust" },
-  { import = "plugins.lang_go" },
-  { import = "plugins.lang_python" },
-  { import = "plugins.lang_java" },
-  { import = "plugins.lang_kotlin" },
+  { import = "lang.compiled.c" },
+  { import = "lang.compiled.cpp" },
+  { import = "lang.compiled.rust" },
+  { import = "lang.compiled.go" },
+  { import = "lang.scripting.python" },
+  { import = "lang.jvm.java" },
+  { import = "lang.jvm.kotlin" },
 
   -- Web / scripted
-  { import = "plugins.lang_javascript" },
-  { import = "plugins.lang_typescript" },
-  { import = "plugins.lang_web" },
-  { import = "plugins.lang_html" },
-  { import = "plugins.lang_css" },
+  { import = "lang.web.javascript" },
+  { import = "lang.web.typescript" },
+  { import = "lang.web.tooling" },
+  { import = "lang.web.html" },
+  { import = "lang.web.css" },
 
   -- Data / markup
-  { import = "plugins.lang_database" },
-  { import = "plugins.lang_markdown" },
-  { import = "plugins.lang_rest" },
+  { import = "lang.data.database" },
+  { import = "lang.docs.markdown" },
+  { import = "lang.data.rest" },
 
   -- Scripted / JVM
-  { import = "plugins.lang_ruby" },
-  { import = "plugins.lang_elixir" },
+  { import = "lang.scripting.ruby" },
+  { import = "lang.scripting.elixir" },
 
   -- Esoteric / domain-specific
-  { import = "plugins.lang_fortran" },
-  { import = "plugins.lang_zig" },
-  { import = "plugins.lang_cobol" },
-  { import = "plugins.lang_vhdl" },
-  { import = "plugins.lang_lua" },
-  { import = "plugins.lang_shell" },
-  { import = "plugins.lang_julia" },
-  { import = "plugins.lang_nim" },
+  { import = "lang.compiled.fortran" },
+  { import = "lang.compiled.zig" },
+  { import = "lang.compiled.cobol" },
+  { import = "lang.hdl.vhdl" },
+  { import = "lang.scripting.lua" },
+  { import = "lang.scripting.shell" },
+  { import = "lang.scripting.julia" },
+  { import = "lang.compiled.nim" },
 }

@@ -144,7 +144,7 @@ end)
 
 -- ── lang.vhdl (pure parser) ──────────────────────────────────────────────
 
-local vhdl = require("lang.vhdl")
+local vhdl = require("lang.hdl.vhdl_helpers")
 
 case("vhdl: comment stripping keeps dashes inside strings and character literals", function()
   eq(vhdl.strip_comment("a <= b; -- note"), "a <= b; ")
@@ -197,7 +197,7 @@ end)
 
 -- ── util.exec ────────────────────────────────────────────────────────────
 
-local exec = require("util.exec")
+local exec = require("toolchain.detect")
 
 case("exec: build flags are cut to the allow-list and reported as changed", function()
   local clean, changed = exec.sanitize_build_flags('-Wall $(rm) "x"')
@@ -213,19 +213,19 @@ end)
 
 -- ── util.platform / packages / jvm / cobol ───────────────────────────────
 
-local platform = require("util.platform")
+local platform = require("toolchain.platform")
 case("platform: an unknown tool gets the generic install hint", function()
   eq(platform.install_hint("definitely-not-a-tool"), "install definitely-not-a-tool")
 end)
 
-local packages = require("util.packages")
+local packages = require("toolchain.packages")
 case("packages: the real registry is well-formed", function()
   eq(packages.validate().ok, true, "validate")
   eq(packages.bin("clangd"), "clangd", "bin")
   truthy(vim.tbl_contains(packages.get("extras"), "vale"), "extras include vale")
 end)
 
-local jvm = require("lang.jvm")
+local jvm = require("lang.jvm.jvm_helpers")
 case("jvm: every Gradle goal has a Maven counterpart", function()
   eq(jvm.validate(), {}, "issues")
 end)
@@ -240,7 +240,7 @@ case("jvm: an empty directory has no build tool and says why", function()
   truthy(type(why) == "string", "reason")
 end)
 
-local cobol = require("lang.cobol")
+local cobol = require("lang.compiled.cobol_helpers")
 case("cobol: dialect from a marker file, then from JCL, then the default", function()
   local marked = tmpdir("cob-marker")
   vim.fn.writefile({ "mf" }, marked .. "/.cobol-dialect")
@@ -253,36 +253,36 @@ end)
 
 -- ── util.runner / core.flags ─────────────────────────────────────────────
 
-local runner = require("util.runner")
+local runner = require("toolchain.runner")
 case("runner: core registers no language; each language spec registers its own", function()
-  eq(runner.supports("lua"), false, "lua is registered by plugins/lang_lua.lua, not by core")
+  eq(runner.supports("lua"), false, "lua is registered by lang/scripting/lua.lua, not by core")
   eq(runner.supports("cobol"), false, "cobol is registered by its spec")
-  require("plugins.lang_lua")
-  eq(runner.supports("lua"), true, "lang_lua registers lua")
+  require("lang.scripting.lua")
+  eq(runner.supports("lua"), true, "lang.scripting.lua registers lua")
 end)
 
 case("runner: every language filetype is registered by its own spec", function()
   for _, m in ipairs({
-    "lang_shell",
-    "lang_javascript",
-    "lang_typescript",
-    "lang_go",
-    "lang_rust",
-    "lang_c",
-    "lang_cpp",
-    "lang_java",
-    "lang_kotlin",
-    "lang_ruby",
-    "lang_elixir",
-    "lang_julia",
-    "lang_zig",
-    "lang_nim",
-    "lang_fortran",
-    "lang_python",
-    "lang_cobol",
-    "lang_vhdl",
+    "lang.scripting.shell",
+    "lang.web.javascript",
+    "lang.web.typescript",
+    "lang.compiled.go",
+    "lang.compiled.rust",
+    "lang.compiled.c",
+    "lang.compiled.cpp",
+    "lang.jvm.java",
+    "lang.jvm.kotlin",
+    "lang.scripting.ruby",
+    "lang.scripting.elixir",
+    "lang.scripting.julia",
+    "lang.compiled.zig",
+    "lang.compiled.nim",
+    "lang.compiled.fortran",
+    "lang.scripting.python",
+    "lang.compiled.cobol",
+    "lang.hdl.vhdl",
   }) do
-    require("plugins." .. m)
+    require(m)
   end
   for _, ft in ipairs({
     "lua",
@@ -372,10 +372,10 @@ end)
 
 -- ── util.reload (hot-swap safety) ───────────────────────────────────────
 
-local reload = require("util.reload")
+local reload = require("core.reload")
 case("reload: a module other modules keep from load time is found by users_of", function()
   truthy(#reload.users_of("util.cache") > 0, "cache has load-time users")
-  truthy(#reload.users_of("util.runner") > 0, "language specs hold the runner, so :Reload refuses it")
+  truthy(#reload.users_of("toolchain.runner") > 0, "language specs hold the runner, so :Reload refuses it")
 end)
 
 case("flags: a wrong-typed value names the flag, the value, the expected type and the default", function()
@@ -464,7 +464,7 @@ case("notify: every notice carries its tag and level", function()
 end)
 
 case("diagnostics: the configuration applies at setup, before any server attaches", function()
-  require("core.diagnostics").setup()
+  require("config.diagnostics").setup()
   local cfg = vim.diagnostic.config()
   eq(cfg.virtual_text.prefix, "●", "virtual text prefix")
   eq(cfg.float.border, "rounded", "float border")
@@ -472,7 +472,7 @@ case("diagnostics: the configuration applies at setup, before any server attache
 end)
 
 case("buf_keymap: language keys are buffer-local to their filetype", function()
-  require("plugins.lang_c")
+  require("lang.compiled.c")
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_set_current_buf(buf)
   vim.bo[buf].filetype = "c"
@@ -531,7 +531,7 @@ end)
 
 -- ── lang.python and the database wiring ─────────────────────────────────────────
 
-local pylib = require("lang.python")
+local pylib = require("lang.scripting.python_helpers")
 case("python: precedence is pinned, active venv, project venv, pyenv, then PATH", function()
   local present = {
     ["/pin/python"] = true,
@@ -628,7 +628,7 @@ case("python: the REPL never resolves a relative name", function()
 end)
 
 case("database: the connection follows project changes and buffer entry", function()
-  require("plugins.lang_database")
+  require("lang.data.database")
   local events = {}
   for _, a in ipairs(vim.api.nvim_get_autocmds({ group = "DbConnectionSync" })) do
     events[a.event] = true
@@ -637,7 +637,7 @@ case("database: the connection follows project changes and buffer entry", functi
 end)
 
 case("vhdl: the ghdl work library lives in the cache", function()
-  local dir = require("lang.vhdl").workdir()
+  local dir = require("lang.hdl.vhdl_helpers").workdir()
   truthy(dir:find("vhdl-work", 1, true), "path")
   eq(vim.fn.isdirectory(dir), 1, "created")
 end)

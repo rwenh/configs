@@ -437,7 +437,7 @@ return {
     config = function()
       local dap = require("dap")
       local dapui = require("dapui")
-      local mason = require("util.mason")
+      local mason = require("toolchain.mason")
 
       -- ── DAP UI ───────────────────────────────────────────────────────────────
       safe.run("dap-ui", function()

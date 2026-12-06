@@ -119,30 +119,30 @@ Plugins are declared in `lua/plugins/` and managed by lazy.nvim. The table below
 
 | Plugin | Repo | Spec | Loads on |
 |--------|------|------|----------|
-| clangd_extensions.nvim | `p00f/clangd_extensions.nvim` | lang_c | ft |
-| cmake-tools.nvim | `Civitasv/cmake-tools.nvim` | lang_cpp | ft+keys |
-| elixir-tools.nvim | `elixir-tools/elixir-tools.nvim` | lang_elixir | ft (gated) |
-| emmet-vim | `mattn/emmet-vim` | lang_web | ft |
-| go.nvim | `ray-x/go.nvim` | lang_go | ft+keys |
-| iron.nvim | `Vigemus/iron.nvim` | lang_python | ft+keys |
-| kulala.nvim | `mistweaverco/kulala.nvim` | lang_rest | ft+keys |
-| markview.nvim | `OXY2DEV/markview.nvim` | lang_markdown | event+ft+keys |
-| nvim-dap-python | `mfussenegger/nvim-dap-python` | lang_python | ft |
-| nvim-jdtls | `mfussenegger/nvim-jdtls` | lang_java | ft |
-| nvim-treesitter-endwise | `RRethy/nvim-treesitter-endwise` | lang_ruby | event |
-| nvim-ts-autotag | `windwp/nvim-ts-autotag` | lang_web | ft |
-| package-info.nvim | `vuki656/package-info.nvim` | lang_javascript | event+keys (gated) |
-| peek.nvim | `toppair/peek.nvim` | lang_markdown | ft+keys |
-| rustaceanvim | `mrcjkb/rustaceanvim` | lang_rust | startup |
-| tailwind-tools.nvim | `luckasRanarison/tailwind-tools.nvim` | lang_css | ft |
-| typescript-tools.nvim | `pmizio/typescript-tools.nvim` | lang_typescript | ft+keys |
-| venv-selector.nvim | `linux-cultist/venv-selector.nvim` | lang_python | cmd+ft+keys |
-| vim-dadbod-completion | `kristijanhusak/vim-dadbod-completion` | lang_database | ft |
-| vim-dadbod-ui | `kristijanhusak/vim-dadbod-ui` | lang_database | cmd+keys |
-| vim-markdown | `preservim/vim-markdown` | lang_markdown | ft |
-| vim-python-pep8-indent | `Vimjas/vim-python-pep8-indent` | lang_python | ft |
-| vim-rails | `tpope/vim-rails` | lang_ruby | ft |
-| vim-table-mode | `dhruvasagar/vim-table-mode` | lang_markdown | cmd+ft+keys |
+| clangd_extensions.nvim | `p00f/clangd_extensions.nvim` | lang/compiled/c | ft |
+| cmake-tools.nvim | `Civitasv/cmake-tools.nvim` | lang/compiled/cpp | ft+keys |
+| elixir-tools.nvim | `elixir-tools/elixir-tools.nvim` | lang/scripting/elixir | ft (gated) |
+| emmet-vim | `mattn/emmet-vim` | lang/web/tooling | ft |
+| go.nvim | `ray-x/go.nvim` | lang/compiled/go | ft+keys |
+| iron.nvim | `Vigemus/iron.nvim` | lang/scripting/python | ft+keys |
+| kulala.nvim | `mistweaverco/kulala.nvim` | lang/data/rest | ft+keys |
+| markview.nvim | `OXY2DEV/markview.nvim` | lang/docs/markdown | event+ft+keys |
+| nvim-dap-python | `mfussenegger/nvim-dap-python` | lang/scripting/python | ft |
+| nvim-jdtls | `mfussenegger/nvim-jdtls` | lang/jvm/java | ft |
+| nvim-treesitter-endwise | `RRethy/nvim-treesitter-endwise` | lang/scripting/ruby | event |
+| nvim-ts-autotag | `windwp/nvim-ts-autotag` | lang/web/tooling | ft |
+| package-info.nvim | `vuki656/package-info.nvim` | lang/web/javascript | event+keys (gated) |
+| peek.nvim | `toppair/peek.nvim` | lang/docs/markdown | ft+keys |
+| rustaceanvim | `mrcjkb/rustaceanvim` | lang/compiled/rust | startup |
+| tailwind-tools.nvim | `luckasRanarison/tailwind-tools.nvim` | lang/web/css | ft |
+| typescript-tools.nvim | `pmizio/typescript-tools.nvim` | lang/web/typescript | ft+keys |
+| venv-selector.nvim | `linux-cultist/venv-selector.nvim` | lang/scripting/python | cmd+ft+keys |
+| vim-dadbod-completion | `kristijanhusak/vim-dadbod-completion` | lang/data/database | ft |
+| vim-dadbod-ui | `kristijanhusak/vim-dadbod-ui` | lang/data/database | cmd+keys |
+| vim-markdown | `preservim/vim-markdown` | lang/docs/markdown | ft |
+| vim-python-pep8-indent | `Vimjas/vim-python-pep8-indent` | lang/scripting/python | ft |
+| vim-rails | `tpope/vim-rails` | lang/scripting/ruby | ft |
+| vim-table-mode | `dhruvasagar/vim-table-mode` | lang/docs/markdown | cmd+ft+keys |
 
 **Dependencies (pulled in by the plugins above)** — 17
 

@@ -72,13 +72,13 @@ end
 
 -- 1–5. Core modules
 step("core.bootstrap")
-step("core.options")
-step("core.autocmds")
-step("core.keymaps")
-step("core.commands")
+step("config.options")
+step("config.autocmds")
+step("config.keymaps")
+step("config.commands")
 
 -- Diagnostics look the same from the first buffer on, before any language server attaches (lua/core/diagnostics.lua).
-step("core.diagnostics")
+step("config.diagnostics")
 
 -- Wrong-typed escape hatches are named at startup, whether or not any plugin loads (lua/core/flags.lua).
 vim.schedule(function()
@@ -109,7 +109,7 @@ end
 
 -- 7. Theme (after plugins, so colorscheme plugins exist)
 local ok_theme, theme_err = pcall(function()
-  require("core.theme").setup()
+  require("config.theme").setup()
 end)
 if not ok_theme then
   vim.notify(
@@ -121,7 +121,7 @@ end
 
 -- 8. Highlight overrides
 local ok_hl, hl_err = pcall(function()
-  require("core.highlights").apply()
+  require("config.highlights").apply()
 end)
 if not ok_hl then
   vim.notify("[init] highlights.apply() failed: " .. tostring(hl_err), vim.log.levels.WARN)
