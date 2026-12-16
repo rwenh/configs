@@ -1,4 +1,4 @@
--- lua/plugins/lang_web.lua — shared web tooling: emmet, tag autoclose, Vite, postcss filetypes
+-- lua/lang/web/tooling.lua — shared web tooling: emmet, tag autoclose, Vite, postcss filetypes
 --
 
 local send_notice = require("util.notify").send

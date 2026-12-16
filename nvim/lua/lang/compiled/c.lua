@@ -1,4 +1,4 @@
--- lua/plugins/lang_c.lua — C language support
+-- lua/lang/compiled/c.lua — C language support
 --
 
 local send_notice = require("util.notify").send

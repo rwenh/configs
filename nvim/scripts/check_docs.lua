@@ -136,9 +136,9 @@ end
 
 if #failures > 0 then
   table.sort(failures)
-  print(("check_docs: %d problem(s)"):format(#failures))
+  io.stdout:write(("check_docs: %d problem(s)\n"):format(#failures))
   for _, msg in ipairs(failures) do
-    print("  " .. msg)
+    io.stdout:write("  " .. msg .. "\n")
   end
   os.exit(1)
 end

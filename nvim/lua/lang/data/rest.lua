@@ -1,4 +1,4 @@
--- lua/plugins/lang_rest.lua — REST client (kulala.nvim)
+-- lua/lang/data/rest.lua — REST client (kulala.nvim)
 --
 
 local flags = require("core.flags")

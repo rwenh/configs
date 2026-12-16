@@ -1,4 +1,4 @@
--- lua/plugins/lang_fortran.lua — Fortran development
+-- lua/lang/compiled/fortran.lua — Fortran development
 --
 
 local shared = require("lang.shared")

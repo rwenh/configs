@@ -1,4 +1,4 @@
--- lua/plugins/lang_javascript.lua — JavaScript development
+-- lua/lang/web/javascript.lua — JavaScript development
 --
 
 local send_notice = require("util.notify").send

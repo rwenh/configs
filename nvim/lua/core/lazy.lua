@@ -1,4 +1,4 @@
--- lua/core/lazy.lua — lazy.nvim spec loader and setup options (was lua/plugins/init.lua)
+-- lua/core/lazy.lua — lazy.nvim spec loader and setup options (formerly plugins/init.lua)
 --
 -- Why this lives under core.lazy: the module name `plugins` is a require-cycle and poisoned-require
 -- magnet. This module builds the spec list; lua/plugins/ holds only spec files, imported by name.

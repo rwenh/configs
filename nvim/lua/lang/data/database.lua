@@ -1,4 +1,4 @@
--- lua/plugins/lang_database.lua — database UI, SQL execution and completion wiring
+-- lua/lang/data/database.lua — database UI, SQL execution and completion wiring
 --
 -- Connection resolution lives in util.dburl. This file wires keymaps, autocmds and the
 -- schema scratch buffer. Depends on vim-dadbod (:DB, b:db/g:db), vim-dadbod-ui (DBUI*) and

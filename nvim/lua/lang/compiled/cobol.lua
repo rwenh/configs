@@ -1,4 +1,4 @@
--- lua/plugins/lang_cobol.lua — COBOL keymaps and snippets (GnuCOBOL)
+-- lua/lang/compiled/cobol.lua — COBOL keymaps and snippets (GnuCOBOL)
 --
 -- Build and check logic lives in lang.cobol and util.runner. This file only binds keys and registers the runner.
 

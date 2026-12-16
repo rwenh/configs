@@ -1,4 +1,4 @@
--- lua/lang/jvm.lua — JVM helpers shared by the Java, Kotlin and runner specs
+-- lua/lang/jvm/jvm_helpers.lua — JVM helpers shared by the Java, Kotlin and runner specs
 --
 
 local M = {}

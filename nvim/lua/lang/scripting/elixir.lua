@@ -1,4 +1,4 @@
--- lua/plugins/lang_elixir.lua — Elixir: mix keymaps, toolchain checks, elixir-tools (NextLS, opt-in)
+-- lua/lang/scripting/elixir.lua — Elixir: mix keymaps, toolchain checks, elixir-tools (NextLS, opt-in)
 --
 
 local send_notice = require("util.notify").send

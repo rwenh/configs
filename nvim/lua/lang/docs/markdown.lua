@@ -1,4 +1,4 @@
--- lua/plugins/lang_markdown.lua — Markdown development
+-- lua/lang/docs/markdown.lua — Markdown development
 --
 
 local icons = require("util.icons")

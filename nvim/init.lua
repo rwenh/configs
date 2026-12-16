@@ -77,7 +77,7 @@ step("config.autocmds")
 step("config.keymaps")
 step("config.commands")
 
--- Diagnostics look the same from the first buffer on, before any language server attaches (lua/core/diagnostics.lua).
+-- Diagnostics look the same from the first buffer on, before any language server attaches (lua/config/diagnostics.lua).
 step("config.diagnostics")
 
 -- Wrong-typed escape hatches are named at startup, whether or not any plugin loads (lua/core/flags.lua).

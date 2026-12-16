@@ -1,4 +1,4 @@
--- lua/plugins/lang_go.lua — Go language support
+-- lua/lang/compiled/go.lua — Go language support
 --
 
 local send_notice = require("util.notify").send

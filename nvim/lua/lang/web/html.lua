@@ -1,4 +1,4 @@
--- lua/plugins/lang_html.lua — HTML development
+-- lua/lang/web/html.lua — HTML development
 --
 
 local shared = require("lang.shared")

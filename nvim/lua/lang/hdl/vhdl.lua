@@ -1,4 +1,4 @@
--- lua/plugins/lang_vhdl.lua — VHDL hardware description language
+-- lua/lang/hdl/vhdl.lua — VHDL hardware description language
 --
 
 local flags = require("core.flags")

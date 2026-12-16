@@ -1,4 +1,4 @@
--- lua/util/packages.lua — the tool registry: language servers, Mason packages and their binaries
+-- lua/toolchain/packages.lua — the tool registry: language servers, Mason packages and their binaries
 --
 -- One row per language server (M.servers). Everything else is derived from it:
 --   M.lspconfig   the names mason-lspconfig and nvim-lspconfig use (rows not managed elsewhere)

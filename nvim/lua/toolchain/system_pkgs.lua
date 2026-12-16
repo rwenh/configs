@@ -1,4 +1,4 @@
--- lua/util/system_pkgs.lua — tool name to package name, per package manager
+-- lua/toolchain/system_pkgs.lua — tool name to package name, per package manager
 --
 -- Keys are binary names, so a caller passes the name it already checks. Columns: apt, dnf, zypper,
 -- pacman, apk, brew (package name). `fallback` is a language package manager, a URL or a manual

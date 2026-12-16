@@ -1,4 +1,4 @@
--- lua/plugins/lang_typescript.lua — TypeScript development (typescript-tools.nvim)
+-- lua/lang/web/typescript.lua — TypeScript development (typescript-tools.nvim)
 --
 
 local flags = require("core.flags")

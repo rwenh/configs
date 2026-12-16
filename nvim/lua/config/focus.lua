@@ -1,4 +1,4 @@
--- lua/core/focus.lua — deep focus mode
+-- lua/config/focus.lua — deep focus mode
 --
 -- Fixes vs v2.5.0:
 --   * window-local options are snapshotted/restored on the ORIGIN window (not

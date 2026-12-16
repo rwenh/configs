@@ -1,4 +1,4 @@
--- lua/lang/vhdl.lua — VHDL entity parsing, testbench generation, ghdl command construction
+-- lua/lang/hdl/vhdl_helpers.lua — VHDL entity parsing, testbench generation, ghdl command construction
 --
 
 local M = {}

@@ -1,4 +1,4 @@
--- lua/util/exec.lua — executable presence guards and version detection
+-- lua/toolchain/detect.lua — executable presence guards and version detection
 --
 -- Version cache keyed by resolved executable path, the async probe, and one clear function.
 

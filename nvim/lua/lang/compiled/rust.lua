@@ -1,4 +1,4 @@
--- lua/plugins/lang_rust.lua — Rust language support
+-- lua/lang/compiled/rust.lua — Rust language support
 --
 
 local send_notice = require("util.notify").send

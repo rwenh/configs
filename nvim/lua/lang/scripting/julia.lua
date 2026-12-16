@@ -1,4 +1,4 @@
--- lua/plugins/lang_julia.lua — Julia: run a file or a selection with the julia interpreter.
+-- lua/lang/scripting/julia.lua — Julia: run a file or a selection with the julia interpreter.
 local rt = require("toolchain.runner")
 local hint = "https://julialang.org/downloads/"
 rt.register(

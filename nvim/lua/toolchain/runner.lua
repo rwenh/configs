@@ -1,4 +1,4 @@
--- lua/util/runner.lua — run and check the current file, or a selection
+-- lua/toolchain/runner.lua — run and check the current file, or a selection
 --
 -- Entry points: run_file, run_selection, syntax_check, resolve_run.
 -- Every command is launched through util.task (overseer.nvim). This module

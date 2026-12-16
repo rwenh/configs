@@ -9,6 +9,8 @@
 --    aliases vim.g, and flags.get takes a name only. Comments and strings are not code, so they may name a flag.
 -- 4. Every vim.g name used in code is registered (or is a plugin or Neovim name), and every registered flag is read.
 -- 5. Layer edges and cycles: core, util, lang and plugins may require only the edges declared in scripts/check_graph.lua.
+-- 6. Paths in headers and docs: every lua/ file names its own path on line 1, and every repo path named in a
+--    comment or a markdown file resolves to a file. Paths outside the local layers belong to other projects.
 -- Exits 1 when any check fails.
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
@@ -156,11 +158,17 @@ do
 end
 
 -- ── 3 and 4. escape hatches go through core/flags.lua ─────────────────────────
-
-local flags_text = read(root .. "/lua/core/flags.lua") or ""
+-- The registry is core/flags.lua plus its parts (core/flags_*.lua). Entries are read from the text of every part.
+local function is_registry_file(r)
+  return r == "lua/core/flags.lua" or r:match("^lua/core/flags_[%w_]+%.lua$") ~= nil
+end
 local registered = {}
-for name in flags_text:gmatch('name%s*=%s*"([%w_]+)"') do
-  registered[name] = true
+for _, f in ipairs(files) do
+  if is_registry_file(rel(f.path)) then
+    for name in f.text:gmatch('name%s*=%s*"([%w_]+)"') do
+      registered[name] = true
+    end
+  end
 end
 
 -- Names owned by plugins, by Neovim, or by this config's internals. They are not escape hatches.
@@ -196,6 +204,8 @@ local read_anywhere = {}
 for _, f in ipairs(files) do
   local r = rel(f.path)
   local is_flags = r == "lua/core/flags.lua"
+    -- A registry part only declares entries; it is not a reader, so its entries do not count as a use of a flag.
+  local is_part = r:match("^lua/core/flags_[%w_]+%.lua$") ~= nil
   if r:sub(1, 4) == "lua/" and not is_flags then
     local code = code_only(f.text)
     for line in code:gmatch("[^\n]+") do
@@ -221,7 +231,7 @@ for _, f in ipairs(files) do
       end
     end
   end
-  if not is_flags then
+  if not is_flags and not is_part then
     for name in pairs(registered) do
       if no_comments(f.text):find('"' .. name .. '"', 1, true) then
         read_anywhere[name] = true
@@ -232,7 +242,7 @@ end
 
 for name in pairs(registered) do
   if not read_anywhere[name] then
-    fail(("flag %s is registered in core/flags.lua but nothing reads it"):format(name))
+    fail(("flag %s is registered in the flag registry but nothing reads it"):format(name))
   end
 end
 
@@ -349,17 +359,54 @@ end
 if found then
   fail("require cycle: " .. table.concat(found, " -> "))
 end
+-- ── 6. paths named in headers and docs ───────────────────────────────────────
+
+-- A path names a file under one of the local layers. Other lua/ paths (lazy.nvim's own lua/lazy/init.lua, a
+-- plugin's runtime path) belong to other projects and are not checked.
+local function local_path(p)
+  local layer = p:match("^lua/([^/]+)/")
+  return layer ~= nil and LOCAL[layer] == true
+end
+
+-- Every lua/ file names its own path on line 1, so a moved file cannot keep announcing its old location.
+for _, f in ipairs(files) do
+  local rp = rel(f.path)
+  if rp:sub(1, 4) == "lua/" then
+    local named = f.text:match("^%-%- (lua/[%w_%-/]+%.lua)")
+    if named and named ~= rp then
+      fail(("%s names %s on line 1, which is not its own path"):format(rp, named))
+    end
+  end
+end
+
+-- Every repo path named in a comment or a markdown file resolves to a file.
+local sources = {}
+for _, f in ipairs(files) do
+  sources[#sources + 1] = { path = rel(f.path), text = f.text }
+end
+for _, p in ipairs(vim.fn.globpath(root, "*.md", false, true)) do
+  sources[#sources + 1] = { path = rel(p), text = read(p) or "" }
+end
+for _, s in ipairs(sources) do
+  for p in s.text:gmatch("lua/[%w_%-/]+%.lua") do
+    if local_path(p) and not exists(root .. "/" .. p) then
+      fail(("%s names %s, which does not exist"):format(s.path, p))
+    end
+  end
+end
 
 -- ── report ────────────────────────────────────────────────────────────────────
 
+-- io.stdout, not print(): headless print() wraps at the 80-column screen and overwrites the wrapped part of a
+-- long message, so a long finding could vanish from the report while the count still include
 if #failures > 0 then
   table.sort(failures)
-  print(("check_graph: %d problem(s)"):format(#failures))
+  io.stdout:write(("check_graph: %d problem(s)\n"):format(#failures))
   for _, msg in ipairs(failures) do
-    print("  " .. msg)
+    io.stdout:write("  " .. msg .. "\n")
   end
   os.exit(1)
 end
-print(
-  "check_graph: requires resolve, registry is complete, escape hatches go through core/flags.lua, layer edges and cycles hold"
+io.stdout:write(
+  "check_graph: requires resolve, registry is complete, escape hatches go through core/flags.lua, layer edges and cycles hold\n"
 )

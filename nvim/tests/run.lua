@@ -642,6 +642,316 @@ case("vhdl: the ghdl work library lives in the cache", function()
   eq(vim.fn.isdirectory(dir), 1, "created")
 end)
 
+-- ── util.secure and util.projconf: the trust gate ───────────────────────────────
+
+local secure = require("util.secure")
+local projconf = require("util.projconf")
+
+-- A stand-in for Neovim's trust prompt, for the duration of fn. Every prompt is counted. A file is trusted only when
+-- the user has allowed its exact content, because trust follows the content: an edit is asked about again.
+-- The real prompt would block a headless run, so only the prompt is replaced; the gate itself runs unchanged.
+local function with_prompt(fn)
+  local orig = vim.secure.read
+  local allowed, prompts = {}, 0
+  vim.secure.read = function(p)
+    prompts = prompts + 1
+    local text = table.concat(vim.fn.readfile(p), "\n")
+    if allowed[text] then
+      return text
+    end
+    return nil
+  end
+  local api = {
+    allow = function(text)
+      allowed[text] = true
+    end,
+    prompts = function()
+      return prompts
+    end,
+  }
+  local ok, err = pcall(fn, api)
+  vim.secure.read = orig
+  if not ok then
+    error(err, 0)
+  end
+end
+
+local function new_project()
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, "p")
+  return dir
+end
+
+local function write_project_file(dir, text)
+  vim.fn.writefile({ text }, dir .. "/.nvim-dap.lua")
+end
+
+case("trust: a project file nobody has allowed is not run, and the reason says so", function()
+  local dir = new_project()
+  write_project_file(dir, "return { python = {} }")
+  with_prompt(function(p)
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.ok, false, "not run")
+    eq(res.absent, false, "present, so not absent")
+    truthy(res.reason:find("not trusted", 1, true), "the reason names the trust gate")
+    eq(p.prompts(), 1, "asked once")
+  end)
+end)
+
+case("trust: an allowed project file is run and its value is used", function()
+  local dir = new_project()
+  local text = 'return { python = { { name = "attach" } } }'
+  write_project_file(dir, text)
+  with_prompt(function(p)
+    p.allow(text)
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.ok, true, "ok")
+    eq(res.value.python[1].name, "attach", "the value")
+  end)
+end)
+
+case("trust: a declined file is asked about once, not on every load", function()
+  local dir = new_project()
+  write_project_file(dir, "return {}")
+  with_prompt(function(p)
+    projconf.load(dir, ".nvim-dap.lua")
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.ok, false, "still not run")
+    eq(p.prompts(), 1, "the decision is kept")
+  end)
+end)
+
+case("trust: a trusted file's value stays cached until the file changes", function()
+  local dir = new_project()
+  local text = "return { go = {} }"
+  write_project_file(dir, text)
+  with_prompt(function(p)
+    p.allow(text)
+    projconf.load(dir, ".nvim-dap.lua")
+    projconf.load(dir, ".nvim-dap.lua")
+    eq(p.prompts(), 1, "one prompt for two loads")
+  end)
+end)
+
+case("trust: an edited file is asked about again, and the old approval does not carry over", function()
+  local dir = new_project()
+  local first = "return { python = {} }"
+  write_project_file(dir, first)
+  with_prompt(function(p)
+    p.allow(first)
+    eq(projconf.load(dir, ".nvim-dap.lua").ok, true, "trusted as written")
+    write_project_file(dir, "return { python = {}, java = {} }")
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.ok, false, "the edit is not trusted")
+    eq(p.prompts(), 2, "asked again after the change")
+  end)
+end)
+
+case("trust: recheck asks again about a declined file", function()
+  local dir = new_project()
+  write_project_file(dir, "return {}")
+  with_prompt(function(p)
+    projconf.load(dir, ".nvim-dap.lua")
+    projconf.recheck()
+    projconf.load(dir, ".nvim-dap.lua")
+    eq(p.prompts(), 2, "asked again after recheck")
+  end)
+end)
+
+case(
+  "trust: each project file is decided on its own, so identical files in two projects are both asked about",
+  function()
+    local a, b = new_project(), new_project()
+    write_project_file(a, "return {}")
+    write_project_file(b, "return {}")
+    with_prompt(function(p)
+      projconf.load(a, ".nvim-dap.lua")
+      projconf.load(b, ".nvim-dap.lua")
+      eq(p.prompts(), 2, "one prompt per project")
+    end)
+  end
+)
+
+case("trust: a project with no overlay file is absent, and nothing is prompted", function()
+  local dir = new_project()
+  with_prompt(function(p)
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.absent, true, "absent")
+    eq(p.prompts(), 0, "never prompted")
+  end)
+end)
+
+case("trust: a project root that does not exist is absent", function()
+  local res = projconf.load(vim.fn.tempname() .. "-missing", ".nvim-dap.lua")
+  eq(res.absent, true, "absent")
+end)
+
+case("trust: project configs are enabled by default and off when the flag says so", function()
+  eq(secure.enabled(), true, "enabled by default")
+  vim.g.disable_project_configs = true
+  local off = secure.enabled()
+  vim.g.disable_project_configs = nil
+  eq(off, false, "off with the flag")
+end)
+
+case("trust: with vim.g.disable_project_configs set, the file is not read and not prompted", function()
+  local dir = new_project()
+  write_project_file(dir, "return {}")
+  vim.g.disable_project_configs = true
+  local ok, err = pcall(with_prompt, function(p)
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.absent, true, "treated as absent")
+    eq(p.prompts(), 0, "the file is not read")
+  end)
+  vim.g.disable_project_configs = nil
+  if not ok then
+    error(err, 0)
+  end
+end)
+
+case("projconf: a file that returns something other than a table is rejected by name", function()
+  local dir = new_project()
+  local text = 'return "nope"'
+  write_project_file(dir, text)
+  with_prompt(function(p)
+    p.allow(text)
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.ok, false, "rejected")
+    eq(res.reason, "returns string instead of a table", "the reason")
+  end)
+end)
+
+case("projconf: a caller's validator decides what shape is acceptable", function()
+  local dir = new_project()
+  local text = "return {}"
+  write_project_file(dir, text)
+  local function needs_name(v)
+    if v.name then
+      return true
+    end
+    return false, "needs a name"
+  end
+  with_prompt(function(p)
+    p.allow(text)
+    local res = projconf.load(dir, ".nvim-dap.lua", needs_name)
+    eq(res.ok, false, "rejected")
+    eq(res.reason, "needs a name", "the validator's reason")
+  end)
+end)
+
+case("projconf: a syntax error is reported as a parse error, not raised", function()
+  local dir = new_project()
+  local text = "return {"
+  write_project_file(dir, text)
+  with_prompt(function(p)
+    p.allow(text)
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.ok, false, "not ok")
+    truthy(res.reason:find("parse error", 1, true), "named as a parse error")
+  end)
+end)
+
+case("projconf: an error raised inside the file is reported with its message, not raised", function()
+  local dir = new_project()
+  local text = 'error("boom")'
+  write_project_file(dir, text)
+  with_prompt(function(p)
+    p.allow(text)
+    local res = projconf.load(dir, ".nvim-dap.lua")
+    eq(res.ok, false, "not ok")
+    truthy(res.reason:find("boom", 1, true), "the message is kept")
+  end)
+end)
+
+-- ── dap overlay: when a project's configurations apply and clear ─────────────────
+
+local dap_overlay = require("util.dap_overlay")
+
+case("dap sync: applying a project's overlay replaces the defaults, and leaving the project restores them", function()
+  local dap = { configurations = {} }
+  local ov = dap_overlay.new(dap)
+  local py = { { name = "launch" } }
+  ov.set_default("python", py)
+  local function load()
+    return { ok = true, absent = false, value = { python = { { name = "project" } } } }
+  end
+  local status, names = ov.sync("/work/a", "sig-1", load)
+  eq(status, "applied", "applied")
+  eq(names, { "python" }, "named")
+  eq(dap.configurations.python[1].name, "project", "the project's configuration shows")
+  local left = ov.sync(nil, nil, load)
+  eq(left, "cleared", "leaving the project clears")
+  eq(dap.configurations.python, py, "the default is back")
+end)
+
+case("dap sync: an unchanged project file is not loaded again, and a changed one is", function()
+  local dap = { configurations = {} }
+  local ov = dap_overlay.new(dap)
+  local loads = 0
+  local function load()
+    loads = loads + 1
+    return { ok = true, absent = false, value = { go = {} } }
+  end
+  ov.sync("/work/a", "sig-1", load)
+  local again = ov.sync("/work/a", "sig-1", load)
+  eq(again, "unchanged", "nothing to do")
+  eq(loads, 1, "loaded once")
+  ov.sync("/work/a", "sig-2", load)
+  eq(loads, 2, "a changed file is loaded again")
+end)
+
+case("dap sync: a rejected overlay leaves the defaults showing and reports why", function()
+  local dap = { configurations = {} }
+  local ov = dap_overlay.new(dap)
+  local py = { { name = "launch" } }
+  ov.set_default("python", py)
+  local status, reason = ov.sync("/work/a", "sig-1", function()
+    return { ok = false, absent = false, reason = "not trusted — run `:trust` on that file to allow it" }
+  end)
+  eq(status, "rejected", "rejected")
+  truthy(reason:find("not trusted", 1, true), "the reason is passed on")
+  eq(dap.configurations.python, py, "the defaults still show")
+end)
+
+case("dap sync: a project with no overlay file is cleared without a message", function()
+  local dap = { configurations = {} }
+  local ov = dap_overlay.new(dap)
+  local status = ov.sync("/work/a", "absent", function()
+    return { ok = false, absent = true }
+  end)
+  eq(status, "cleared", "cleared, not rejected")
+end)
+
+case("dap sync: switching projects clears the previous overlay before the next applies", function()
+  local dap = { configurations = {} }
+  local ov = dap_overlay.new(dap)
+  local py = { { name = "launch" } }
+  ov.set_default("python", py)
+  local function project(configs)
+    return function()
+      return { ok = true, absent = false, value = configs }
+    end
+  end
+  ov.sync("/work/a", "sig-a", project({ python = { { name = "a-attach" } } }))
+  ov.sync("/work/b", "sig-b", project({ zig = { { name = "b-build" } } }))
+  eq(dap.configurations.python, py, "project a's python is gone and the default is back")
+  eq(dap.configurations.zig[1].name, "b-build", "project b's zig shows")
+end)
+
+case("dap sync: a default recorded while a project is open shows once the project is left", function()
+  local dap = { configurations = {} }
+  local ov = dap_overlay.new(dap)
+  ov.set_default("python", { { name = "old" } })
+  ov.sync("/work/a", "sig-a", function()
+    return { ok = true, absent = false, value = { python = { { name = "project" } } } }
+  end)
+  local newer = { { name = "new" } }
+  ov.set_default("python", newer)
+  eq(dap.configurations.python[1].name, "project", "the project still shows")
+  ov.sync(nil, nil, function() end)
+  eq(dap.configurations.python, newer, "the newer default shows after leaving")
+end)
+
 -- ── report ────────────────────────────────────────────────────────────────────
 
 print(("tests: %d passed, %d failed"):format(results.passed, #results.failed))

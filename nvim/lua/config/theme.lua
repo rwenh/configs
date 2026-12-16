@@ -1,4 +1,4 @@
--- lua/core/theme.lua — theme management with auto dark/light switching
+-- lua/config/theme.lua — theme management with auto dark/light switching
 --
 -- M.themes maps each theme to the colorscheme it uses for each background. A switch loads the
 -- theme's plugin first (lazy themes are off the runtime path until loaded), sets vim.o.background,

@@ -1,4 +1,4 @@
--- lua/core/autocmds.lua — autocommands
+-- lua/config/autocmds.lua — autocommands
 --
 
 local send_notice = require("util.notify").send

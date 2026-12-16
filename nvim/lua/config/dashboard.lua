@@ -1,4 +1,4 @@
--- lua/core/dashboard.lua — the start screen: its header, its quote, and :DashboardReload.
+-- lua/config/dashboard.lua — the start screen: its header, its quote, and :DashboardReload.
 --
 -- The snacks.nvim spec (plugins/ui.lua) calls build_header(); this module owns the rest.
 

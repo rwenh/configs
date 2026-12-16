@@ -1,4 +1,4 @@
--- lua/plugins/lang_kotlin.lua — Kotlin development
+-- lua/lang/jvm/kotlin.lua — Kotlin development
 --
 -- Owns: Kotlin build, run, test and Spring Boot keymaps, KDoc through Neogen, and :KotlinDoctor.
 -- The language server and debug adapter are wired in lsp.lua and dap.lua.

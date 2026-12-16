@@ -1,4 +1,4 @@
--- lua/plugins/lang_shared.lua — filetype lists, spec helpers, project-config detection,
+-- lua/lang/shared.lua — filetype lists, spec helpers, project-config detection,
 -- per-project linter gates and build helpers
 --
 

@@ -1,4 +1,4 @@
--- lua/core/commands.lua — user commands
+-- lua/config/commands.lua — user commands
 --
 
 local send_notice = require("util.notify").send

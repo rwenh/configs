@@ -1,4 +1,4 @@
--- lua/plugins/lang_cpp.lua — C++ / CMake development
+-- lua/lang/compiled/cpp.lua — C++ / CMake development
 --
 
 local send_notice = require("util.notify").send

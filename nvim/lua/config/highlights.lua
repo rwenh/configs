@@ -1,4 +1,4 @@
--- lua/core/highlights.lua — theme- and background-aware highlight overrides
+-- lua/config/highlights.lua — theme- and background-aware highlight overrides
 --
 -- Fixes vs v2.5.0: the tokyonight overrides hard-coded DARK hex values and were
 -- applied even when background=light (day mode is the default 07:00–19:00), giving

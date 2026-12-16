@@ -1,1205 +1,781 @@
 " =============================================================================
-" VIMSPIRE
+"  VIMSPIRE  ·  ~/.vimrc
+"  Your editor, engineered.
+"
+"  Vim 8.2+ (9.0+ recommended) on Linux, WSL or macOS. Optional tools are
+"  detected, never required: each feature is wired only when its tool exists.
+"
+"  Sections (each has a banner; this file is written in four parts)
+"    0  Flags and first hook      defaults you can override in ~/.vim/local/
+"    1  Core                      reporting, keymap registry, which-key tree
+"    2  Environment               platform, tools, clipboard, theme, databases
+"    3  Options                   Vim's own settings
+"    4  Behaviour                 helpers and editor autocommands
+"    5  Plugin settings           read on load, so they precede plug#end()
+"    6  Plugins                   vim-plug, grouped by domain
+"    7  Filetypes                 indent and format rules, as data
+"    8  Appearance                colourscheme and statusline
+"    9  Language intelligence     coc.nvim: completion, LSP, snippets
+"   10  Keymaps                   every binding, declared once
+"   11  Commands and runners      :Vimspire, F5-F8, legacy aliases
+"   12  Hooks and timing          second hook: ~/.vim/local/after.vim
+"
+"  Principles
+"    Declarative    runners, indents, themes and plugins are data tables
+"    One registry   a mapping is declared once and feeds which-key, the
+"                   :Vimspire keys sheet, and duplicate detection
+"    Gated          no tool, no wiring; nothing errors on a bare machine
+"    Quiet          problems are recorded and shown by :Vimspire doctor
+"    Idempotent     re-sourcing is safe (<leader>vr); augroups reset
+"    Hooks          machine-specific code lives in ~/.vim/local/
+"
+"  First run:  vim  ->  :PlugInstall  ->  restart  ->  :Vimspire doctor
 " =============================================================================
 
+
+" =============================================================================
+" 0. FLAGS AND FIRST HOOK
+" =============================================================================
 set nocompatible
 if has('vim_starting')
   set encoding=utf-8
 endif
 scriptencoding utf-8
 
-let s:boot_time = reltime()
-
-" =============================================================================
-" LAYER 0: STARTUP PROFILING & FEATURE FLAGS
-" =============================================================================
-
-let g:vimide_debug           = 0
-let g:vimide_minimal         = 0
-let g:vimide_diagnostics     = 'coc'
-let g:vimide_lazy_aggressive = 1
-
-" Feature module flags — override in ~/.vimrc.local
-let g:module_git_enabled     = 1
-let g:module_lsp_enabled     = 1
-let g:module_test_enabled    = 1
-let g:module_db_enabled      = 1
-let g:module_rest_enabled    = 1
-let g:module_debug_enabled   = 0   " opt-in; heavy plugin — set 1 in ~/.vimrc.local
-let g:module_ale_enabled     = (g:vimide_diagnostics !=# 'coc')
-
-if g:vimide_minimal
-  let g:module_db_enabled    = 0
-  let g:module_rest_enabled  = 0
-  let g:module_debug_enabled = 0
-endif
-
-" =============================================================================
-" LAYER 1: CORE ABSTRACTION APIs
-" =============================================================================
-
-" --- Logging -----------------------------------------------------------------
-
-function! Log(msg, level) abort
-  let l:prefix = '[vimide] '
-  if a:level ==# 'error'
-    echohl ErrorMsg
-  elseif a:level ==# 'warn'
-    echohl WarningMsg
-  else
-    echohl None
-  endif
-  echom l:prefix . a:msg
-  echohl None
-endfunction
-
-" --- Profiling mark ----------------------------------------------------------
-
-function! s:Mark(label) abort
-  if !g:vimide_debug | return | endif
-  call Log(a:label . ' +' . reltimestr(reltime(s:boot_time)), 'info')
-endfunction
-
-" --- Error boundary ----------------------------------------------------------
-
-function! s:Safe(name, Fn) abort
-  try
-    call call(a:Fn, [])
-    return 1
-  catch
-    call Log(a:name . ' failed: ' . v:exception, 'error')
-    return 0
-  endtry
-endfunction
-
-" --- State store -------------------------------------------------------------
-
-let s:state = {}
-
-function! SetState(key, val) abort
-  let s:state[a:key] = a:val
-endfunction
-
-function! State(key) abort
-  return get(s:state, a:key, '')
-endfunction
-
-function! RequireState(key) abort
-  let l:val = State(a:key)
-  if empty(l:val)
-    throw 'Missing state: ' . a:key
-  endif
-  return l:val
-endfunction
-
-" --- Feature predicate -------------------------------------------------------
-
-function! FeatureEnabled(name) abort
-  return get(g:, 'module_' . a:name . '_enabled', 0)
-endfunction
-
-" --- Which-key registry (single source of truth) -----------------------------
-"
-" FIX: previously every <leader> mapping's description was hand-duplicated
-" into a separate giant g:which_key_map literal in Layer 7, with no link
-" between the two — easy to add/rename a mapping and forget the label, or
-" vice versa. Now Map()/MapGroup() accept an optional 'desc' (and MapGroup
-" accepts a reserved '__name__' opts key for the group label) and write
-" straight into g:which_key_map themselves. The literal table is gone;
-" this dict is the only thing which-key ever reads.
-"
-" Limitation (documented, not hidden): lazy-loaded modules (git/lsp/test/db/
-" rest/ale all use lazy='buf') only register their which-key entries once
-" they actually load on first BufReadPost. In practice that fires before a
-" person reaches for <leader>, but on a no-buffer Startify screen the menu
-" will be momentarily thinner than before. Acceptable trade-off for a menu
-" that can no longer drift from the real mappings.
-
-let g:which_key_map = {}
-
-function! s:WKPath(lhs) abort
-  let l:s = a:lhs
-  if l:s[0:7] ==# '<leader>'
-    let l:s = l:s[8:]
-  elseif l:s[0:12] ==# '<localleader>'
-    let l:s = l:s[13:]
-  else
-    return []
-  endif
-  let l:segments = []
-  let l:i = 0
-  while l:i < len(l:s)
-    if l:s[l:i] ==# '<'
-      let l:close = stridx(l:s, '>', l:i)
-      if l:close >= 0
-        call add(l:segments, l:s[l:i : l:close])
-        let l:i = l:close + 1
-        continue
-      endif
-    endif
-    call add(l:segments, l:s[l:i])
-    let l:i += 1
-  endwhile
-  return l:segments
-endfunction
-
-function! s:WKSetDesc(lhs, desc) abort
-  let l:path = s:WKPath(a:lhs)
-  if empty(l:path) | return | endif
-  let l:node = g:which_key_map
-  for l:seg in l:path[:-2]
-    if !has_key(l:node, l:seg) || type(l:node[l:seg]) != type({})
-      let l:node[l:seg] = {}
-    endif
-    let l:node = l:node[l:seg]
-  endfor
-  let l:node[l:path[-1]] = a:desc
-endfunction
-
-function! s:WKSetGroup(prefix, name) abort
-  let l:path = s:WKPath(a:prefix)
-  let l:node = g:which_key_map
-  for l:seg in l:path
-    if !has_key(l:node, l:seg) || type(l:node[l:seg]) != type({})
-      let l:node[l:seg] = {}
-    endif
-    let l:node = l:node[l:seg]
-  endfor
-  let l:node.name = a:name
-endfunction
-
-" --- Map() -------------------------------------------------------------------
-
-function! Map(mode, lhs, rhs, opts) abort
-  if index(['n','v','i','x','s','o','c','t','!'], a:mode) < 0
-    call Log('Map: invalid mode "' . a:mode . '" for ' . a:lhs, 'error') | return
-  endif
-  let l:silent = get(a:opts, 'silent', 1) ? '<silent>' : ''
-  let l:expr   = get(a:opts, 'expr',   0) ? '<expr>'   : ''
-  let l:buf    = get(a:opts, 'buffer', 0) ? '<buffer>'  : ''
-  let l:nore   = get(a:opts, 'noremap',1) ? 'noremap'  : 'map'
-  let l:flags  = join(filter([l:silent, l:expr, l:buf], '!empty(v:val)'), ' ')
-  execute a:mode . l:nore . ' ' . l:flags . ' ' . a:lhs . ' ' . a:rhs
-  if a:mode ==# 'n' && has_key(a:opts, 'desc')
-    call s:WKSetDesc(a:lhs, a:opts.desc)
-  endif
-endfunction
-
-" --- MapGroup() --------------------------------------------------------------
-
-function! MapGroup(prefix, maps, opts, ...) abort
-  let l:mode = get(a:000, 0, 'n')
-  if has_key(a:opts, '__name__')
-    call s:WKSetGroup(a:prefix, a:opts['__name__'])
-  endif
-  for [l:key, l:rhs] in items(a:maps)
-    call Map(l:mode, a:prefix . l:key, l:rhs, get(a:opts, l:key, {}))
-  endfor
-endfunction
-
-" --- Augroup() ---------------------------------------------------------------
-
-function! Augroup(name, cmds) abort
-  execute 'augroup ' . a:name
-  autocmd!
-  for l:cmd in a:cmds
-    execute 'autocmd ' . l:cmd
-  endfor
-  augroup END
-endfunction
-
-" --- CreateCommand() ---------------------------------------------------------
-
-let s:cmdfns = {}
-
-function! CreateCommand(name, Fn, opts) abort
-  let l:nargs    = get(a:opts, 'nargs',    0)
-  let l:complete = get(a:opts, 'complete', '')
-  let l:nargs_s  = l:nargs > 0 ? ('-nargs=' . l:nargs . ' ') : ''
-  let l:comp_s   = !empty(l:complete) ? ('-complete=' . l:complete . ' ') : ''
-  let s:cmdfns[a:name] = a:Fn
-  let l:invoke = l:nargs > 0
-    \ ? 'call call(s:cmdfns["' . a:name . '"], [<q-args>])'
-    \ : 'call call(s:cmdfns["' . a:name . '"], [])'
-  execute 'command! ' . l:nargs_s . l:comp_s . a:name . ' ' . l:invoke
-endfunction
-
-" --- Runner registry ---------------------------------------------------------
-
-let s:runners = {}
-
-function! RegisterRunner(ft, actions) abort
-  let s:runners[a:ft] = a:actions
-endfunction
-
-" --- Task system -------------------------------------------------------------
-
-let s:tasks = {}
-let s:running = {}
-
-function! RegisterTask(name, config) abort
-  let s:tasks[a:name] = a:config
-endfunction
-
-function! RunTask(name) abort
-  if !has_key(s:tasks, a:name)
-    call Log('Task not found: ' . a:name, 'error') | return
-  endif
-  if has_key(s:running, a:name)
-    call Log('Circular task dependency: ' . a:name, 'error') | return
-  endif
-  let s:running[a:name] = 1
-  let l:task = s:tasks[a:name]
-  for l:dep in get(l:task, 'deps', [])
-    call RunTask(l:dep)
-  endfor
-  if has_key(l:task, 'run')
-    call call(l:task.run, [])
-  endif
-  unlet s:running[a:name]
-  call SetState('last_task', { 'name': a:name, 'time': localtime() })
-endfunction
-
-" --- Module registry ---------------------------------------------------------
-"
-" Contract:
-"   - Every feature is registered exactly once via s:RegisterModule()
-"   - s:LoadModules() is the single dispatch point
-"   - Features load once per session (immutable session model)
-"   - Teardown/reload are debug tools; disabled when g:vimide_debug=0
-"   - <Plug> maps and inoremap definitions persist for the session;
-"     teardown clears augroups only
-"
-" Spec keys:
-"   init     funcref  — required
-"   teardown funcref  — optional; debug use only
-"   deps     list     — module names to load first
-"   lazy     string   — '' (eager) | 'buf' (BufReadPost) | 'cmd' (CmdUndefined)
-
-let s:modules = {}
-" FIX: s:loading is a visited-set for cycle detection in s:LoadModule().
-let s:loading = {}
-
-function! s:ValidateModule(name, spec) abort
-  if !has_key(a:spec, 'init') || get(a:spec, 'init') is v:null
-    throw 'Module ' . a:name . ': init is required'
-  endif
-  if type(get(a:spec, 'init')) != v:t_func
-    throw 'Module ' . a:name . ': init must be a funcref'
-  endif
-  if type(get(a:spec, 'deps', [])) != v:t_list
-    throw 'Module ' . a:name . ': deps must be a list'
-  endif
-  if index(['', 'buf', 'cmd'], get(a:spec, 'lazy', '')) < 0
-    throw 'Module ' . a:name . ': lazy must be "", "buf", or "cmd"'
-  endif
-endfunction
-
-function! s:RegisterModule(name, spec) abort
-  call s:ValidateModule(a:name, a:spec)
-  let s:modules[a:name] = extend({
-    \ 'init':     v:null,
-    \ 'teardown': v:null,
-    \ 'deps':     [],
-    \ 'lazy':     '',
-    \ }, a:spec)
-  let s:modules[a:name].enabled = FeatureEnabled(a:name)
-  let s:modules[a:name].loaded  = 0
-endfunction
-
-function! s:LoadModule(name) abort
-  if !has_key(s:modules, a:name)
-    call Log('Unknown module: ' . a:name, 'error') | return
-  endif
-  let l:m = s:modules[a:name]
-  if !l:m.enabled || l:m.loaded | return | endif
-  if has_key(s:loading, a:name)
-    call Log('Circular dependency: ' . a:name, 'error') | return
-  endif
-  let s:loading[a:name] = 1
-  for l:dep in l:m.deps
-    call s:LoadModule(l:dep)
-  endfor
-  let l:ok = 1
-  if l:m.init isnot v:null
-    call s:Mark(a:name . ' init start')
-    let l:ok = s:Safe(a:name . ':init', l:m.init)
-    call s:Mark(a:name . ' init done')
-  endif
-  unlet s:loading[a:name]
-  if l:ok
-    let s:modules[a:name].loaded = 1
-  endif
-endfunction
-
-function! s:TeardownModule(name) abort
-  if !g:vimide_debug
-    call Log('TeardownModule is a debug-only operation; set g:vimide_debug=1', 'warn') | return
-  endif
-  if !has_key(s:modules, a:name) | return | endif
-  let l:m = s:modules[a:name]
-  if !l:m.loaded | return | endif
-  if l:m.teardown isnot v:null
-    call s:Safe(a:name . ':teardown', l:m.teardown)
-  endif
-  let s:modules[a:name].loaded = 0
-endfunction
-
-function! s:ReloadModule(name) abort
-  if !g:vimide_debug
-    call Log('ReloadModule is a debug-only operation; set g:vimide_debug=1', 'warn') | return
-  endif
-  call s:TeardownModule(a:name)
-  call s:LoadModule(a:name)
-endfunction
-
-function! s:LoadModules() abort
-  call s:Mark('LoadModules start')
-  for l:name in keys(s:modules)
-    let l:m = s:modules[l:name]
-    if !l:m.enabled | continue | endif
-    let l:strategy = g:vimide_lazy_aggressive ? l:m.lazy : ''
-    if l:strategy ==# 'buf'
-      call Augroup('LazyLoad_' . l:name, [
-        \ 'BufReadPost * ++once call s:LoadModule(' . string(l:name) . ')',
-        \ ])
-    elseif l:strategy ==# 'cmd'
-      call Augroup('LazyLoad_' . l:name, [
-        \ 'CmdUndefined * call s:LoadModule(' . string(l:name) . ')',
-        \ ])
-    else
-      call s:LoadModule(l:name)
-    endif
-  endfor
-  call s:Mark('LoadModules done')
-endfunction
-
-" =============================================================================
-" LAYER 2: PERFORMANCE & CORE SETTINGS
-" =============================================================================
-
-set regexpengine=0 synmaxcol=300
-set updatetime=250 redrawtime=1500
-set ttimeoutlen=10 timeoutlen=500
-
-if has('mouse_sgr') | set ttymouse=sgr | endif
-set mouse=a
-
-if has('patch-9.0.0640')
-  set smoothscroll
-endif
-
-filetype plugin indent on
-syntax enable
-
-set fileencodings=ucs-bom,utf-8,latin1
-
-set backspace=indent,eol,start history=5000 undolevels=2000 undoreload=10000
-set nrformats-=octal virtualedit=block nojoinspaces
-
-set number relativenumber cursorline laststatus=2 scrolloff=8 sidescrolloff=5
-set showcmd ruler showmatch matchtime=2 display+=lastline
-set signcolumn=yes pumheight=14 cmdheight=1 noshowmode
-set shortmess+=acIT
-
-set incsearch hlsearch ignorecase smartcase wrapscan
-if executable('rg')
-  set grepprg=rg\ --vimgrep\ --smart-case\ --follow grepformat=%f:%l:%c:%m
-endif
-
-set autoindent expandtab tabstop=4 softtabstop=4 shiftwidth=4 shiftround smarttab
-set hidden switchbuf=useopen,usetab splitbelow splitright winminheight=0 winminwidth=0
-set wildmenu wildmode=longest:full,full
-set wildignore+=*.o,*~,*.pyc,*.class,*.jar,*.lock
-set wildignore+=*/.git/*,*/.hg/*,*/.svn/*,*/node_modules/*,*/bower_components/*
-set wildignore+=*.DS_Store,*.log,*.tmp
-
-set completeopt=menuone,noselect
-
-function! s:EnsureVimDirs() abort
-  for l:d in ['swap', 'backup', 'undo', 'tags', 'sessions', 'fzf-history', 'db_ui']
-    if !isdirectory(expand('~/.vim/' . l:d))
-      call mkdir(expand('~/.vim/' . l:d), 'p', 0700)
-    endif
-  endfor
-endfunction
-call s:EnsureVimDirs()
-
-set swapfile   directory=~/.vim/swap//
-set nobackup   nowritebackup backupdir=~/.vim/backup//
-set autoread
-
-if has('persistent_undo')
-  set undofile undodir=~/.vim/undo
-endif
-
-set foldmethod=manual foldlevelstart=99
-set list listchars=tab:▸\ ,trail:·,extends:→,precedes:←,nbsp:⦸
-set fillchars=vert:│,fold:─
-set spelllang=en_us
-
-if has('termguicolors') && ($COLORTERM =~# 'truecolor\|24bit')
-  set termguicolors
-endif
-
-if has('gui_running')
-  set guifont=JetBrainsMono\ Nerd\ Font\ Mono:h12 guioptions=ac columns=120 lines=35
-endif
-
-set clipboard=unnamed,unnamedplus
-if has('wsl') && executable('clip.exe')
-  let g:clipboard = {
-    \ 'name':  'WSL',
-    \ 'copy':  { '+': 'clip.exe', '*': 'clip.exe' },
-    \ 'paste': { '+': 'powershell.exe -NoProfile -Command "Get-Clipboard"',
-    \            '*': 'powershell.exe -NoProfile -Command "Get-Clipboard"' },
-    \ 'cache_enabled': 0 }
-endif
-
-call Augroup('SensitiveFiles', [
-  \ 'BufNewFile,BufRead .env,.env.*,*.env,*.pem,*.key,*.p12,id_rsa,id_ed25519,*.gpg'
-  \   . ' setlocal noswapfile nobackup noundofile',
-  \ ])
-
-call Augroup('FormatOptions', [
-  \ 'FileType * setlocal formatoptions-=cro',
-  \ 'FileType gitcommit setlocal formatoptions+=cro',
-  \ ])
-
-" =============================================================================
-" LAYER 3: PLUGIN MANAGER (vim-plug)
-" =============================================================================
-
-function! s:EnsureVimPlug() abort
-  let l:path = expand('~/.vim/autoload/plug.vim')
-  if filereadable(l:path) | return 1 | endif
-  try
-    let l:url = 'https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim'
-    if executable('curl')
-      call system('curl -fsSL --tlsv1.2 --create-dirs -o ' . shellescape(l:path) . ' ' . l:url)
-    elseif executable('wget')
-      call system('wget --secure-protocol=TLSv1_2 -O ' . shellescape(l:path) . ' ' . l:url)
-    else
-      throw 'neither curl nor wget found'
-    endif
-    if v:shell_error != 0 | throw 'download failed' | endif
-    return 1
-  catch
-    call Log('vim-plug bootstrap failed: ' . v:exception, 'error')
-    return 0
-  endtry
-endfunction
-
-if !s:EnsureVimPlug() | finish | endif
-
-call plug#begin(expand('~/.vim/plugged'))
-
-" APPEARANCE
-Plug 'catppuccin/vim', { 'as': 'catppuccin' }
-Plug 'morhetz/gruvbox'
-Plug 'joshdick/onedark.vim'
-Plug 'itchyny/lightline.vim'
-Plug 'mengelbrecht/lightline-bufferline'
-Plug 'ryanoasis/vim-devicons'
-
-" FILE EXPLORER
-Plug 'lambdalisue/fern.vim', { 'on': 'Fern' }
-Plug 'lambdalisue/fern-git-status.vim', { 'on': 'Fern' }
-Plug 'lambdalisue/nerdfont.vim', { 'on': 'Fern' }
-Plug 'lambdalisue/fern-renderer-nerdfont.vim', { 'on': 'Fern' }
-Plug 'LumaKernel/fern-mapping-fzf.vim', { 'on': 'Fern' }
-Plug 'lambdalisue/vim-fern-hijack'
-
-" NAVIGATION
-Plug 'junegunn/fzf', { 'dir': '~/.fzf', 'do': './install --all' }
-Plug 'junegunn/fzf.vim'
-Plug 'christoomey/vim-tmux-navigator'
-Plug 'preservim/tagbar', { 'on': 'TagbarToggle' }
-Plug 'ludovicchabant/vim-gutentags'
-Plug 'mhinz/vim-startify'
-Plug 'andymass/vim-matchup'
-
-" LSP / COMPLETION
-Plug 'neoclide/coc.nvim', { 'branch': 'release' }
-
-" DAP — deferred; only plug#load'd when module_debug_enabled=1
-Plug 'puremourning/vimspector', { 'on': [] }
-
-" EDITING
-Plug 'tpope/vim-commentary'
-Plug 'tpope/vim-surround'
-Plug 'tpope/vim-repeat'
-Plug 'tpope/vim-unimpaired'
-Plug 'tpope/vim-sleuth'
-Plug 'cohama/lexima.vim'
-Plug 'wellle/targets.vim'
-Plug 'kana/vim-textobj-user'
-Plug 'kana/vim-textobj-indent'
-Plug 'glts/vim-textobj-comment'
-Plug 'matze/vim-move'
-Plug 'mbbill/undotree', { 'on': 'UndotreeToggle' }
-Plug 'jdhao/better-escape.vim'
-Plug 'mg979/vim-visual-multi'
-Plug 'nathanaelkane/vim-indent-guides'
-Plug 'wellle/context.vim'
-Plug 'haya14busa/vim-asterisk'
-Plug 'junegunn/vim-easy-align'
-
-" SNIPPETS
-Plug 'hrsh7th/vim-vsnip'
-Plug 'honza/vim-snippets'
-
-" LINTING
-if g:module_ale_enabled
-  Plug 'dense-analysis/ale'
-endif
-
-" GIT
-Plug 'tpope/vim-fugitive'
-Plug 'tpope/vim-rhubarb'
-Plug 'airblade/vim-gitgutter'
-Plug 'junegunn/gv.vim'
-Plug 'whiteinge/diffconflicts'
-
-" LANGUAGE SUPPORT
-Plug 'rust-lang/rust.vim', { 'for': 'rust' }
-Plug 'fatih/vim-go', { 'for': 'go', 'do': ':GoUpdateBinaries' }
-Plug 'rhysd/vim-llvm', { 'for': ['c', 'cpp'] }
-Plug 'ziglang/zig.vim', { 'for': 'zig' }
-Plug 'pangloss/vim-javascript', { 'for': ['javascript', 'javascriptreact'] }
-Plug 'leafgarland/typescript-vim', { 'for': ['typescript', 'typescriptreact'] }
-Plug 'maxmellon/vim-jsx-pretty', { 'for': ['javascriptreact', 'typescriptreact'] }
-Plug 'jparise/vim-graphql', { 'for': 'graphql' }
-Plug 'mustache/vim-mustache-handlebars', { 'for': ['html.handlebars', 'mustache'] }
-Plug 'Vimjas/vim-python-pep8-indent', { 'for': 'python' }
-Plug 'vim-ruby/vim-ruby', { 'for': 'ruby' }
-Plug 'tpope/vim-rails', { 'for': 'ruby' }
-Plug 'udalov/kotlin-vim', { 'for': 'kotlin' }
-Plug 'vim-scripts/fortran.vim', { 'for': 'fortran' }
-Plug 'suoto/vim-hdl', { 'for': ['vhdl', 'verilog'] }
-Plug 'hashivim/vim-terraform', { 'for': 'terraform' }
-Plug 'pearofducks/ansible-vim', { 'for': 'yaml.ansible' }
-Plug 'chr4/nginx.vim', { 'for': 'nginx' }
-Plug 'ekalinin/Dockerfile.vim', { 'for': 'Dockerfile' }
-Plug 'towolf/vim-helm', { 'for': 'helm' }
-Plug 'fladson/vim-kitty', { 'for': 'kitty' }
-Plug 'elzr/vim-json', { 'for': 'json' }
-Plug 'cespare/vim-toml', { 'for': 'toml' }
-Plug 'stephpy/vim-yaml', { 'for': 'yaml' }
-Plug 'chrisbra/csv.vim', { 'for': 'csv' }
-Plug 'godlygeek/tabular'
-Plug 'preservim/vim-markdown', { 'for': 'markdown' }
-Plug 'iamcco/markdown-preview.nvim', { 'for': 'markdown', 'do': 'cd app && npm install' }
-Plug 'lervag/vimtex', { 'for': 'tex' }
-Plug 'vim-scripts/xml.vim', { 'for': ['xml', 'html'] }
-
-" SQL
-Plug 'tpope/vim-dadbod'
-Plug 'kristijanhusak/vim-dadbod-ui'
-Plug 'kristijanhusak/vim-dadbod-completion'
-
-" TERMINAL
-Plug 'voldikss/vim-floaterm'
-
-" REST CLIENT
-Plug 'diepm/vim-rest-console'
-
-" TEST RUNNER
-Plug 'vim-test/vim-test'
-
-" SESSION / UTILITIES
-Plug 'tpope/vim-obsession'
-Plug 'editorconfig/editorconfig-vim'
-Plug 'liuchengxu/vim-which-key'
-Plug 'szw/vim-maximizer', { 'on': 'MaximizerToggle' }
-Plug 'tpope/vim-eunuch'
-
-let g:coc_global_extensions = [
-  \ 'coc-json',
-  \ 'coc-yaml',
-  \ 'coc-pyright',
-  \ 'coc-clangd',
-  \ 'coc-rust-analyzer',
-  \ 'coc-go',
-  \ 'coc-tsserver',
-  \ 'coc-snippets',
-  \ ]
-if g:vimide_diagnostics ==# 'coc'
-  call add(g:coc_global_extensions, 'coc-eslint')
-endif
-
-let g:coc_user_config = {
-  \ 'snippets.ultisnips.enable': v:false,
-  \ 'snippets.snipmate.enable':  v:true,
-  \ 'snippets.vsnip.enable':     v:true,
-  \ }
-
-call plug#end()
-
-function! s:CheckMissingPlugins() abort
-  let l:missing = filter(values(g:plugs), '!isdirectory(get(v:val, "dir", ""))')
-  if !empty(l:missing)
-    echom len(l:missing) . ' plugin(s) missing — run :PlugInstall'
-  endif
-endfunction
-
-call Augroup('PlugAutoInstall', [
-  \ 'VimEnter * ++once call s:CheckMissingPlugins()',
-  \ ])
-
-" --- Reproducibility: pin/restore exact plugin commits -----------------------
-" FIX: ~70 Plug calls above have no version pinning, so :PlugUpdate can
-" silently change behavior underneath you. Rather than hand-fabricate commit
-" hashes (which would be guesswork and could just as easily break installs),
-" wrap vim-plug's own snapshot mechanism: lock the commits you currently have
-" working, commit that file to your dotfiles, restore it on a fresh machine.
-"   :PlugLock     → write current commits to ~/.vim/plugin-lock.vim
-"   :PlugInstall  → (on a new machine) pull plugins at latest
-"   :PlugRestore  → check out the pinned commits from plugin-lock.vim
-let g:vimide_lockfile = expand('~/.vim/plugin-lock.vim')
-
-function! s:PlugLock() abort
-  execute 'PlugSnapshot! ' . fnameescape(g:vimide_lockfile)
-  call Log('Plugin commits locked to ' . g:vimide_lockfile, 'info')
-endfunction
-
-function! s:PlugRestoreLock() abort
-  if !filereadable(g:vimide_lockfile)
-    call Log('No lockfile at ' . g:vimide_lockfile . ' — run :PlugLock first', 'warn')
-    return
-  endif
-  execute 'source ' . fnameescape(g:vimide_lockfile)
-  call Log('Plugins restored from ' . g:vimide_lockfile, 'info')
-endfunction
-
-call CreateCommand('PlugLock',    function('s:PlugLock'),        {})
-call CreateCommand('PlugRestore', function('s:PlugRestoreLock'), {})
-
-" =============================================================================
-" LAYER 4: COLORSCHEME & UI
-" =============================================================================
-
-let s:theme = !empty($VIM_THEME) ? $VIM_THEME : 'catppuccin_mocha'
-
-let s:lightline_theme_map = {
-  \ 'catppuccin_mocha':     'catppuccin_mocha',
-  \ 'catppuccin_latte':     'catppuccin_latte',
-  \ 'catppuccin_frappe':    'catppuccin_frappe',
-  \ 'catppuccin_macchiato': 'catppuccin_macchiato',
-  \ 'gruvbox':              'gruvbox',
-  \ 'onedark':              'one',
-  \ }
-let s:lightline_theme = get(s:lightline_theme_map, s:theme, 'catppuccin_mocha')
-
-let s:dark_themes = [
-  \ 'catppuccin_mocha', 'catppuccin_frappe', 'catppuccin_macchiato',
-  \ 'gruvbox', 'onedark',
-  \ ]
-
-function! s:ApplyTheme() abort
-  let &background = index(s:dark_themes, s:theme) >= 0 ? 'dark' : 'light'
-  try
-    execute 'colorscheme ' . s:theme
-  catch
-    set background=dark
-    colorscheme desert
-    call Log('Theme "' . s:theme . '" not found, using desert', 'warn')
-  endtry
-endfunction
-
-call Augroup('ThemeInit', [
-  \ 'VimEnter * call s:ApplyTheme()',
-  \ ])
-
-function! ToggleBackground() abort
-  let &background = (&background ==# 'dark') ? 'light' : 'dark'
-  if exists('*lightline#update') | call lightline#update() | endif
-endfunction
-
-" =============================================================================
-" LAYER 5: HELPER PREDICATES
-" =============================================================================
-
-function! s:IsSpecialBuffer() abort
-  return &buftype !=# '' ||
-    \ &filetype =~# '\v^(fern|floaterm|fugitive|dbui|help)$'
-endfunction
-
-function! s:SafeBnext() abort
-  if s:IsSpecialBuffer() | return | endif
-  bnext
-endfunction
-
-function! s:SafeBprev() abort
-  if s:IsSpecialBuffer() | return | endif
-  bprevious
-endfunction
-
-" =============================================================================
-" LAYER 6: KEYMAPS (core only — feature keymaps live in their module inits)
-" =============================================================================
+let s:boot    = reltime()
+let s:version = '2.0.0'
+let s:home    = expand('~/.vim')
 
 let mapleader      = ' '
 let maplocalleader = ','
 
-" Core navigation
-call Map('n', '<C-h>', '<C-w>h', {})
-call Map('n', '<C-j>', '<C-w>j', {})
-call Map('n', '<C-k>', '<C-w>k', {})
-call Map('n', '<C-l>', '<C-w>l', {})
+" Hook 1 of 2. Runs before any default is read, so it can override the flags below.
+if filereadable(s:home . '/local/before.vim')
+  execute 'source ' . fnameescape(s:home . '/local/before.vim')
+endif
 
-call Map('n', ']b', ':call <SID>SafeBnext()<CR>', {})
-call Map('n', '[b', ':call <SID>SafeBprev()<CR>', {})
+" Flags. A value already set (by the hook above, or by the environment) is kept.
+call extend(g:, {
+  \ 'vimspire_theme':            empty($VIMSPIRE_THEME) ? 'catppuccin_mocha' : $VIMSPIRE_THEME,
+  \ 'vimspire_nerd_font':        1,
+  \ 'vimspire_ale':              0,
+  \ 'vimspire_debug':            0,
+  \ 'vimspire_session_autoload': 0,
+  \ 'vimspire_format_on_save':   0,
+  \ 'vimspire_strip_whitespace': 1,
+  \ 'vimspire_clipboard':        'auto',
+  \ 'vimspire_tmux_rename':      1,
+  \ 'vimspire_ctags':            'ctags',
+  \ 'vimspire_big_file':         500 * 1024,
+  \ 'vimspire_huge_file':        10 * 1024 * 1024,
+  \ 'vimspire_root_markers':     ['.git', '.hg', '.svn', 'package.json', 'Cargo.toml',
+  \                               'go.mod', 'pyproject.toml', 'Makefile', 'build.gradle', 'build.zig'],
+  \ 'vimspire_runners':          {},
+  \ }, 'keep')
 
-call Map('n', 'j', 'gj', {})
-call Map('n', 'k', 'gk', {})
-call Map('x', 'j', 'gj', {})
-call Map('x', 'k', 'gk', {})
-
-call Map('n', 'n', 'nzzzv', {})
-call Map('n', 'N', 'Nzzzv', {})
-
-" Config — all vim-meta under <leader>v
-call Map('n', '<leader>ve', ':edit $MYVIMRC<CR>', { 'desc': 'edit config' })
-call Map('n', '<leader>vr', ':source $MYVIMRC \| call Log("reloaded", "info")<CR>', { 'desc': 'reload config' })
-call Map('n', '<leader>vp', ':FindProjectRoot<CR>', { 'desc': 'find project root' })
-call Map('n', '<leader>vl', ':LintConfig<CR>', { 'desc': 'lint config (vint)' })
-call s:WKSetGroup('<leader>v', '+vim')
-
-" Save
-call Map('n', '<C-s>', ':write<CR>', {})
-call Map('i', '<C-s>', '<C-o>:write<CR>', {})
-
-" Window management
-call MapGroup('<leader>w', {
-  \ 'v': ':vsplit<CR>',
-  \ 's': ':split<CR>',
-  \ 'c': ':close<CR>',
-  \ 'o': ':only<CR>',
-  \ '=': '<C-w>=',
-  \ 'z': ':MaximizerToggle<CR>',
-  \ 'q': ':quit<CR>',
-  \ 'Q': ':quit!<CR>',
-  \ }, {
-  \ '__name__': '+window',
-  \ 'v': { 'desc': 'vsplit' },   's': { 'desc': 'split' },
-  \ 'c': { 'desc': 'close' },    'o': { 'desc': 'only' },
-  \ '=': { 'desc': 'equalize' }, 'z': { 'desc': 'maximize' },
-  \ 'q': { 'desc': 'quit' },     'Q': { 'desc': 'force quit' },
-  \ })
-
-call Map('n', '<leader>w+', ':resize +2<CR>', { 'desc': 'height +2' })
-call Map('n', '<leader>w-', ':resize -2<CR>', { 'desc': 'height -2' })
-call Map('n', '<leader>w[', ':vertical resize -2<CR>', { 'desc': 'width -2' })
-call Map('n', '<leader>w]', ':vertical resize +2<CR>', { 'desc': 'width +2' })
-
-" Buffer management
-" ]b / [b  — cycle buffers (defined above, preserves <C-i> jumplist)
-call Map('n', '<leader><Tab>', '<C-^>', { 'desc': 'last buffer' })
-call MapGroup('<leader>b', {
-  \ 'd': ':bdelete<CR>',
-  \ 'D': ':bdelete!<CR>',
-  \ 'C': ':CleanBuffers<CR>',
-  \ }, {
-  \ '__name__': '+buffer',
-  \ 'd': { 'desc': 'delete' }, 'D': { 'desc': 'force delete' }, 'C': { 'desc': 'clean all' },
-  \ })
-
-" Search
-call s:WKSetGroup('<leader>s', '+search')
-call Map('n', '<leader>sc', ':nohlsearch<CR>', { 'desc': 'clear hl' })
-call Map('n', '<leader>sr', ':%s/\<<C-r><C-w>\>//gc<Left><Left><Left>', { 'silent': 0, 'desc': 'replace word' })
-call Map('x', '<leader>sr', '"hy:%s/<C-r>h//gc<Left><Left><Left>', { 'silent': 0 })
-
-" Quickfix
-call MapGroup('<leader>q', {
-  \ 'o': ':copen<CR>',
-  \ 'c': ':cclose<CR>',
-  \ 'n': ':cnext<CR>',
-  \ 'p': ':cprevious<CR>',
-  \ 'q': ':qa<CR>',
-  \ 'Q': ':qa!<CR>',
-  \ }, {
-  \ '__name__': '+quickfix/quit',
-  \ 'o': { 'desc': 'open' }, 'c': { 'desc': 'close' },
-  \ 'n': { 'desc': 'next' }, 'p': { 'desc': 'prev' },
-  \ 'q': { 'desc': 'quit all' }, 'Q': { 'desc': 'force quit all' },
-  \ })
-
-" Location list
-call MapGroup('<leader>l', {
-  \ 'o': ':lopen<CR>',
-  \ 'c': ':lclose<CR>',
-  \ 'n': ':lnext<CR>',
-  \ 'p': ':lprevious<CR>',
-  \ }, {
-  \ '__name__': '+loclist',
-  \ 'o': { 'desc': 'open' }, 'c': { 'desc': 'close' },
-  \ 'n': { 'desc': 'next' }, 'p': { 'desc': 'prev' },
-  \ })
-
-" FZF
-call MapGroup('<leader>f', {
-  \ 'f': ':Files<CR>',
-  \ 'g': ':GFiles<CR>',
-  \ 'b': ':Buffers<CR>',
-  \ 'h': ':History<CR>',
-  \ 'r': ':Rg<CR>',
-  \ 'l': ':Lines<CR>',
-  \ 't': ':Tags<CR>',
-  \ 'c': ':Commands<CR>',
-  \ 'k': ':Maps<CR>',
-  \ 'm': ':Marks<CR>',
-  \ 'p': ':Files %:h<CR>',
-  \ }, {
-  \ '__name__': '+find/fzf',
-  \ 'f': { 'desc': 'files' },     'g': { 'desc': 'git files' },
-  \ 'b': { 'desc': 'buffers' },   'h': { 'desc': 'history' },
-  \ 'r': { 'desc': 'rg search' }, 'l': { 'desc': 'lines' },
-  \ 't': { 'desc': 'tags' },      'c': { 'desc': 'commands' },
-  \ 'k': { 'desc': 'keymaps' },   'm': { 'desc': 'marks' },
-  \ 'p': { 'desc': 'files in dir' },
-  \ })
-
-" Diff mode
-" NOTE: these two are buffer-local, conditional (OptionSet diff) maps created
-" outside Map(), so they can't self-register with which-key — set by hand.
-call Augroup('DiffMappings', [
-  \ 'OptionSet diff if v:option_new'
-  \   . ' | nnoremap <silent><buffer> <leader>dg :diffget<CR>'
-  \   . ' | nnoremap <silent><buffer> <leader>dp :diffput<CR>'
-  \   . ' | endif',
-  \ ])
-call s:WKSetGroup('<leader>d', '+diff')
-call s:WKSetDesc('<leader>dg', 'diffget (diff mode)')
-call s:WKSetDesc('<leader>dp', 'diffput (diff mode)')
-
-" File explorer
-call s:WKSetGroup('<leader>e', '+explorer')
-call Map('n', '<leader>e',  ':Fern . -drawer -reveal=% -toggle<CR>', {})
-call Map('n', '<leader>er', ':Fern . -drawer -reveal=%<CR>', { 'desc': 'reveal in tree' })
-
-" Terminal
-call Map('n', '<C-\>', ':FloatermToggle<CR>', {})
-call Map('t', '<C-\>', '<C-\><C-n>:FloatermToggle<CR>', {})
-
-" Markdown
-call s:WKSetGroup('<leader>m', '+markdown')
-call Map('n', '<leader>mp', ':MarkdownPreview<CR>', { 'desc': 'preview' })
-call Map('n', '<leader>ms', ':MarkdownPreviewStop<CR>', { 'desc': 'stop preview' })
-
-" Toggles
-call MapGroup('<leader>u', {
-  \ 'n': ':set number!<CR>',
-  \ 'r': ':set relativenumber!<CR>',
-  \ 'w': ':set wrap!<CR>',
-  \ 's': ':set spell!<CR>',
-  \ 'h': ':set hlsearch!<CR>',
-  \ 'b': ':call ToggleBackground()<CR>',
-  \ 'c': ':set cursorline!<CR>',
-  \ 'l': ':set list!<CR>',
-  \ 'i': ':IndentGuidesToggle<CR>',
-  \ 'x': ':ContextToggle<CR>',
-  \ 'u': ':UndotreeToggle<CR>',
-  \ 't': ':TagbarToggle<CR>',
-  \ }, {
-  \ '__name__': '+toggle',
-  \ 'n': { 'desc': 'numbers' },        'r': { 'desc': 'rel numbers' },
-  \ 'w': { 'desc': 'wrap' },           's': { 'desc': 'spell' },
-  \ 'h': { 'desc': 'hlsearch' },       'b': { 'desc': 'background' },
-  \ 'c': { 'desc': 'cursorline' },     'l': { 'desc': 'listchars' },
-  \ 'i': { 'desc': 'indent guides' },  'x': { 'desc': 'context' },
-  \ 'u': { 'desc': 'undotree' },       't': { 'desc': 'tagbar' },
-  \ })
-
-" (tagbar → <leader>ut | undotree → <leader>uu — both in the toggle group above)
-
-" Session
-call MapGroup('<leader>S', {
-  \ 'S': ':SSave<CR>',
-  \ 'L': ':SLoad<CR>',
-  \ 'd': ':SDelete<CR>',
-  \ 'c': ':SClose<CR>',
-  \ 'o': ':Obsession<CR>',
-  \ 't': ':Startify<CR>',
-  \ 'q': ':qa<CR>',
-  \ 'Q': ':qa!<CR>',
-  \ }, {
-  \ '__name__': '+session',
-  \ 'S': { 'desc': 'save' },     'L': { 'desc': 'load' },
-  \ 'd': { 'desc': 'delete' },   'c': { 'desc': 'close' },
-  \ 'o': { 'desc': 'obsession' }, 't': { 'desc': 'startify' },
-  \ 'q': { 'desc': 'quit all' },  'Q': { 'desc': 'force quit all' },
-  \ })
-
-" Vim / meta
-call Map('n', '<leader>vi', ':VimInfo<CR>', { 'desc': 'viminfo' })
-
-" Clipboard
-call s:WKSetGroup('<leader>y', '+yank/clipboard')
-call Map('n', '<leader>yp', '"+p', { 'desc': 'paste after' })
-call Map('n', '<leader>yP', '"+P', { 'desc': 'paste before' })
-call Map('n', '<leader>yy', '"+yy', { 'desc': 'yank line' })
-call Map('x', '<leader>y',  '"+y', {})
-
-" F5-F8 runners: run / compile / build / test  (F1-F4, F10-F12 reserved for debug module)
-call Map('n', '<F5>', ':call <SID>RunAction("run")<CR>', {})
-call Map('n', '<F6>', ':call <SID>RunAction("compile")<CR>', {})
-call Map('n', '<F7>', ':call <SID>RunAction("build")<CR>', {})
-call Map('n', '<F8>', ':call <SID>RunAction("test")<CR>', {})
-
-call Map('n', '<leader>', ":<C-u>WhichKey '<Space>'<CR>", {})
 
 " =============================================================================
-" LAYER 7: PLUGIN CONFIGURATION (non-feature — always active)
+" 1. CORE
 " =============================================================================
 
-" --- Lightline ---------------------------------------------------------------
+" --- Reporting: quiet at startup, shown by :Vimspire doctor ----------------
+let s:issues = []
 
-function! LightlineCocStatus() abort
+function! s:Report(level, msg) abort
+  call add(s:issues, toupper(a:level) . '  ' . a:msg)
+endfunction
+
+function! s:Notify(msg, hl) abort
+  execute 'echohl ' . a:hl
+  echom '[vimspire] ' . a:msg
+  echohl None
+endfunction
+
+" --- Keymap registry -------------------------------------------------------
+" Every binding goes through s:Map or s:Leader. From that one declaration the
+" registry derives the which-key labels, the :Vimspire keys sheet, and a
+" warning whenever the same key is declared twice.
+let s:bindings = []    " [modes, lhs, desc] in declaration order
+let s:bound    = {}    " 'n <lhs>' -> desc, for duplicate detection
+
+" s:Map('nx', 'j', 'gj', 'down')
+" Options: silent (default 1), buffer (default 0), expr (default 0).
+" An rhs that calls a script function must use <SID>Name(), never s:Name().
+function! s:Map(modes, lhs, rhs, desc, ...) abort
+  let l:opts  = a:0 ? a:1 : {}
+  let l:flags = get(l:opts, 'silent', 1) ? '<silent> ' : ''
+  if get(l:opts, 'buffer', 0) | let l:flags .= '<buffer> ' | endif
+  if get(l:opts, 'expr', 0)   | let l:flags .= '<expr> '   | endif
+  for l:mode in split(a:modes, '\zs')
+    let l:key = l:mode . ' ' . a:lhs
+    if has_key(s:bound, l:key)
+      call s:Report('warn', 'key ' . l:key . ' is declared twice (first: ' . s:bound[l:key] . ')')
+    endif
+    let s:bound[l:key] = a:desc
+    let l:remap = a:rhs =~# '^<Plug>'
+    execute l:mode . (l:remap ? 'map ' : 'noremap ') . l:flags . a:lhs . ' ' . a:rhs
+  endfor
+  call add(s:bindings, [a:modes, a:lhs, a:desc])
+endfunction
+
+" --- which-key tree: built by the same calls, so it cannot drift -----------
+let g:which_key_map = {}
+
+" Store a value at a key path such as 'ff'. Dicts merge, so a group's name and
+" its children can be declared in either order.
+function! s:WKSet(keys, value) abort
+  let l:path = split(a:keys, '\zs')
+  let l:node = g:which_key_map
+  for l:k in l:path[:-2]
+    if type(get(l:node, l:k)) != v:t_dict
+      let l:node[l:k] = {}
+    endif
+    let l:node = l:node[l:k]
+  endfor
+  let l:last = l:path[-1]
+  if type(a:value) == v:t_dict && type(get(l:node, l:last)) == v:t_dict
+    call extend(l:node[l:last], a:value)
+  else
+    let l:node[l:last] = a:value
+  endif
+endfunction
+
+" Name a leader group, shown as "+name" in which-key
+function! s:Group(keys, name) abort
+  call s:WKSet(a:keys, {'name': a:name})
+endfunction
+
+" Bind <leader>{keys} and label it in one call
+function! s:Leader(keys, rhs, desc, ...) abort
+  call s:Map('n', '<leader>' . a:keys, a:rhs, a:desc, a:0 ? a:1 : {})
+  call s:WKSet(a:keys, a:desc)
+endfunction
+
+" --- Scratch buffer for reports (info, doctor, keys) ----------------------
+function! s:Scratch(name, lines) abort
+  botright new
+  setlocal buftype=nofile bufhidden=wipe nobuflisted noswapfile nowrap
+  silent! execute 'file ' . fnameescape(a:name)
+  call setline(1, a:lines)
+  setlocal nomodifiable readonly
+  nnoremap <buffer> <silent> q :close<CR>
+endfunction
+
+
+" =============================================================================
+" 2. ENVIRONMENT
+" Detected once at startup. Nothing is installed or required here.
+" =============================================================================
+
+let s:is_mac = has('mac') || has('macunix')
+let s:is_wsl = has('wsl') || (filereadable('/proc/version')
+  \ && get(readfile('/proc/version', '', 1), 0, '') =~? 'microsoft')
+
+let s:platform    = s:is_mac ? 'macos' : s:is_wsl ? 'wsl' : has('unix') ? 'linux' : 'other'
+let s:has_display = !empty($DISPLAY) || !empty($WAYLAND_DISPLAY) || s:is_mac
+let s:has_tmux    = !empty($TMUX)
+
+" Tools that gate whole features
+let s:want_node = executable('node')    " coc.nvim and markdown preview run on Node
+let s:want_coc  = s:want_node
+let s:want_go   = executable('go')
+
+" ctags: only Universal Ctags understands the flags gutentags passes
+let s:ctags           = get(g:, 'vimspire_ctags', 'ctags')
+let s:universal_ctags = executable(s:ctags) && system(s:ctags . ' --version') =~# 'Universal Ctags'
+
+" --- Clipboard -------------------------------------------------------------
+" Mirror providers, tried in order. Vim with a display uses its own + register
+" instead; these cover WSL, macOS without +clipboard, Wayland and X11.
+let s:clip_providers = [
+  \ {'name': 'wsl',     'copy': 'clip.exe',                      'paste': 'powershell.exe -NoProfile -Command Get-Clipboard'},
+  \ {'name': 'macos',   'copy': 'pbcopy',                        'paste': 'pbpaste'},
+  \ {'name': 'wayland', 'copy': 'wl-copy',                       'paste': 'wl-paste --no-newline'},
+  \ {'name': 'x11',     'copy': 'xclip -selection clipboard -i', 'paste': 'xclip -selection clipboard -o'},
+  \ {'name': 'x11',     'copy': 'xsel --clipboard --input',      'paste': 'xsel --clipboard --output'},
+  \ ]
+
+" system : Vim's + and * registers reach the desktop clipboard
+" mirror : yanks are piped to an external tool, and pastes read from it
+" none   : headless (plain SSH, bare TTY); yanks stay inside Vim
+function! s:DetectClipboard() abort
+  let l:pref = get(g:, 'vimspire_clipboard', 'auto')
+  if l:pref ==# 'none'
+    return {'mode': 'none', 'provider': {}}
+  endif
+  if l:pref !=# 'mirror' && has('clipboard') && s:has_display
+    return {'mode': 'system', 'provider': {}}
+  endif
+  for l:p in s:clip_providers
+    if executable(split(l:p['copy'])[0]) && (l:p['name'] !=# 'x11' || !empty($DISPLAY))
+      return {'mode': 'mirror', 'provider': l:p}
+    endif
+  endfor
+  return {'mode': 'none', 'provider': {}}
+endfunction
+
+let s:clip = s:DetectClipboard()
+
+" --- Themes: keyed by colourscheme name ------------------------------------
+let s:themes = {
+  \ 'catppuccin_mocha':     {'background': 'dark',  'lightline': 'catppuccin_mocha'},
+  \ 'catppuccin_macchiato': {'background': 'dark',  'lightline': 'catppuccin_macchiato'},
+  \ 'catppuccin_frappe':    {'background': 'dark',  'lightline': 'catppuccin_frappe'},
+  \ 'catppuccin_latte':     {'background': 'light', 'lightline': 'catppuccin_latte'},
+  \ 'gruvbox':              {'background': 'dark',  'lightline': 'gruvbox'},
+  \ 'onedark':              {'background': 'dark',  'lightline': 'one'},
+  \ 'default':              {'background': 'dark',  'lightline': 'default'},
+  \ }
+
+let s:theme_name = has_key(s:themes, g:vimspire_theme) ? g:vimspire_theme : 'default'
+let s:theme      = s:themes[s:theme_name]
+if s:theme_name !=# g:vimspire_theme
+  call s:Report('warn', 'unknown theme "' . g:vimspire_theme . '", using default')
+endif
+
+" --- Databases: every DATABASE_<NAME>_URL in the environment becomes an entry
+" DATABASE_URL becomes 'default'. Nothing is hard-coded.
+function! s:DiscoverDatabases() abort
+  let l:dbs = []
+  if !exists('*environ')
+    return l:dbs
+  endif
+  let l:env = environ()
+  if !empty(get(l:env, 'DATABASE_URL', ''))
+    call add(l:dbs, {'name': 'default', 'url': l:env['DATABASE_URL']})
+  endif
+  for l:key in sort(keys(l:env))
+    let l:m = matchlist(l:key, '\v^DATABASE_(.+)_URL$')
+    if !empty(l:m) && !empty(l:env[l:key])
+      call add(l:dbs, {'name': tolower(l:m[1]), 'url': l:env[l:key]})
+    endif
+  endfor
+  return l:dbs
+endfunction
+
+" --- Report what is missing. Shown by :Vimspire doctor, never at startup ---
+function! s:ReportEnvironment() abort
+  if !s:want_node
+    call s:Report('warn', 'node not found: LSP (coc.nvim) and markdown preview are off')
+  endif
+  if executable(s:ctags) && !s:universal_ctags
+    call s:Report('warn', 'ctags is not Universal Ctags: tag generation is off')
+  elseif !executable(s:ctags)
+    call s:Report('info', 'ctags not found: Tagbar and tag generation are off')
+  endif
+  for l:tool in [['git', 'fugitive, gitgutter and :Git need it'],
+    \            ['rg', 'fast grep and :Rg fall back to plain grep'],
+    \            ['fzf', 'fzf.vim pickers are unavailable']]
+    if !executable(l:tool[0])
+      call s:Report('warn', l:tool[0] . ' not found: ' . l:tool[1])
+    endif
+  endfor
+  if s:clip['mode'] ==# 'none'
+    call s:Report('info', 'no clipboard: yanks stay inside Vim')
+  endif
+endfunction
+call s:ReportEnvironment()
+
+
+" =============================================================================
+" 3. OPTIONS
+" =============================================================================
+
+" Responsiveness
+set timeoutlen=500 ttimeoutlen=10 updatetime=250
+set mouse=a
+if has('mouse_sgr')
+  set ttymouse=sgr
+endif
+if exists('+smoothscroll')
+  set smoothscroll
+endif
+if has('termguicolors') && $COLORTERM =~# 'truecolor\|24bit'
+  set termguicolors
+endif
+
+" Editing
+set backspace=indent,eol,start
+set nrformats-=octal virtualedit=block nojoinspaces
+set autoread hidden history=5000 undolevels=2000 undoreload=10000
+set completeopt=menuone,noselect
+" Indentation fallback. vim-sleuth and .editorconfig override it when they know better.
+set autoindent expandtab tabstop=4 softtabstop=4 shiftwidth=4 shiftround smarttab
+
+" Interface
+set number relativenumber cursorline
+set signcolumn=yes laststatus=2 showtabline=2 noshowmode
+set scrolloff=8 sidescrolloff=5 pumheight=14
+set showcmd ruler showmatch matchtime=2 display+=lastline
+set shortmess+=acIT
+set list listchars=tab:▸\ ,trail:·,extends:→,precedes:←,nbsp:⦸
+set fillchars=vert:│,fold:─
+set synmaxcol=300
+set splitbelow splitright switchbuf=useopen,usetab
+set spelllang=en_us
+
+" Search and completion
+set incsearch hlsearch ignorecase smartcase wrapscan
+set wildmenu wildmode=longest:full,full
+set wildignore+=*.o,*.pyc,*.class,*.jar,*.lock,*~,*.DS_Store,*.log
+set wildignore+=*/.git/*,*/node_modules/*,*/.hg/*,*/.svn/*
+if executable('rg')
+  set grepprg=rg\ --vimgrep\ --smart-case\ --follow
+  set grepformat=%f:%l:%c:%m
+endif
+
+" Swap, backup and undo live under ~/.vim, never beside the edited file
+function! s:EnsureDirs() abort
+  for l:dir in ['swap', 'backup', 'undo', 'tags', 'sessions', 'db_ui']
+    call mkdir(s:home . '/' . l:dir, 'p', 448)
+  endfor
+endfunction
+call s:EnsureDirs()
+
+set swapfile nobackup nowritebackup
+let &directory = s:home . '/swap//'
+let &backupdir = s:home . '/backup//'
+if has('persistent_undo')
+  set undofile
+  let &undodir = s:home . '/undo'
+endif
+set foldmethod=manual foldlevelstart=99
+
+" Clipboard: Vim's own register only when it reaches the desktop
+if s:clip['mode'] ==# 'system' && exists('+unnamedplus')
+  set clipboard^=unnamedplus
+endif
+" =============================================================================
+" 4. BEHAVIOUR
+" Helpers first, then the autocommands that call them. The buffer-local key
+" tables (fern, diff) also live here. The keys sheet in section 11 lists them.
+" =============================================================================
+
+" --- Buffers and windows -----------------------------------------------------
+
+" UI buffers, not files. ]b and [b skip them, the file-change check ignores them,
+" and they never set a project root.
+let s:special_ft = '\v^(fern|floaterm|fugitive|dbui|help|qf|startify|undotree|tagbar|GV)$'
+
+function! s:IsSpecial() abort
+  return &buftype !=# '' || &filetype =~# s:special_ft
+endfunction
+
+" ]b / [b: step to the next file buffer
+function! s:BufferStep(dir) abort
+  let l:start = bufnr('%')
+  for l:n in range(bufnr('$'))
+    execute a:dir > 0 ? 'bnext' : 'bprevious'
+    if !s:IsSpecial() || bufnr('%') == l:start
+      return
+    endif
+  endfor
+endfunction
+
+" Fern is a sidebar. When it is the last window, quit with it.
+function! s:QuitIfOnlyFern() abort
+  if winnr('$') == 1 && &filetype ==# 'fern'
+    quit
+  endif
+endfunction
+
+" --- Project root ------------------------------------------------------------
+
+" Walk up from a directory to the nearest root marker. Returns '' if none is found.
+function! s:FindRoot(start) abort
+  let l:dir = a:start
+  while 1
+    for l:marker in g:vimspire_root_markers
+      if filereadable(l:dir . '/' . l:marker) || isdirectory(l:dir . '/' . l:marker)
+        return l:dir
+      endif
+    endfor
+    let l:parent = fnamemodify(l:dir, ':h')
+    if l:parent ==# l:dir
+      return ''
+    endif
+    let l:dir = l:parent
+  endwhile
+endfunction
+
+" lcd to the project root. It is window-local, so each split can sit in its own project.
+function! s:ProjectRoot() abort
+  if empty(expand('%:p')) || s:IsSpecial()
+    return
+  endif
+  let l:root = s:FindRoot(expand('%:p:h'))
+  if !empty(l:root) && l:root !=# getcwd()
+    execute 'lcd ' . fnameescape(l:root)
+  endif
+endfunction
+
+" --- Files on disk -----------------------------------------------------------
+
+" Big files give up the expensive features before they slow the editor down.
+" Thresholds are flags: g:vimspire_big_file and g:vimspire_huge_file.
+function! s:LargeFileGuard() abort
+  let l:size = getfsize(expand('<afile>:p'))
+  if l:size < 0
+    return
+  endif
+  if l:size > g:vimspire_big_file
+    let b:context_enabled            = 0
+    let b:matchup_matchparen_enabled = 0
+    let b:gitgutter_enabled          = 0
+    let b:coc_enabled                = 0
+  endif
+  if l:size > g:vimspire_huge_file
+    let b:vimspire_huge = 1
+    setlocal noswapfile noundofile undolevels=-1
+    setlocal nowrap nocursorline norelativenumber
+  endif
+endfunction
+
+" Trailing spaces matter in these, so they are left alone
+let s:keep_trailing = ['markdown', 'diff', 'gitcommit', 'cobol']
+
+function! s:StripTrailingWhitespace() abort
+  if !g:vimspire_strip_whitespace || !&modifiable || get(b:, 'vimspire_huge', 0)
+    return
+  endif
+  if index(s:keep_trailing, &filetype) >= 0
+    return
+  endif
+  let l:view = winsaveview()
+  silent! keeppatterns %s/\s\+$//e
+  call winrestview(l:view)
+endfunction
+
+" Create the parent directory on save, so writing to a new path just works
+function! s:MkdirOnSave() abort
+  if empty(expand('<afile>'))
+    return
+  endif
+  let l:dir = fnamemodify(expand('<afile>'), ':p:h')
+  if !isdirectory(l:dir)
+    call mkdir(l:dir, 'p')
+  endif
+endfunction
+
+" Reopen where you left off, except in commit messages, where it is noise
+function! s:RestoreCursor() abort
+  if &filetype ==# 'gitcommit' || s:IsSpecial()
+    return
+  endif
+  let l:mark = line("'\"")
+  if l:mark >= 1 && l:mark <= line('$')
+    execute "normal! g`\""
+  endif
+endfunction
+
+" Reload from disk when another program changed the file
+function! s:Checktime() abort
+  if !s:IsSpecial()
+    silent! checktime
+  endif
+endfunction
+
+" Secrets never touch swap, backup or undo files
+augroup VimspireSensitive
+  autocmd!
+  autocmd BufNewFile,BufReadPre .env,.env.*,*.env,*.pem,*.key,*.p12,id_rsa,id_ed25519,*.gpg
+    \ setlocal noswapfile nobackup noundofile
+augroup END
+
+" --- Clipboard ---------------------------------------------------------------
+" 'system' needs nothing more. 'mirror' gives Vim a provider built from the
+" detected tool, so + and * are real registers on WSL, macOS, and Wayland or X11
+" without a display. Commands run through sh so the paste side can strip the
+" carriage returns that Windows adds to clipboard text.
+if s:clip['mode'] ==# 'mirror'
+  let s:provider  = s:clip['provider']
+  let s:copy_cmd  = ['sh', '-c', s:provider['copy']]
+  let s:paste_cmd = ['sh', '-c', s:provider['paste'] . ' | tr -d "\r"']
+  let g:clipboard = {
+    \ 'name':          s:provider['name'],
+    \ 'copy':          {'+': s:copy_cmd, '*': s:copy_cmd},
+    \ 'paste':         {'+': s:paste_cmd, '*': s:paste_cmd},
+    \ 'cache_enabled': 0,
+    \ }
+  set clipboard^=unnamedplus
+endif
+
+" --- tmux --------------------------------------------------------------------
+
+" Name the window after the file in it. Automatic naming comes back on exit.
+function! s:TmuxRename() abort
+  if s:IsSpecial() || empty(expand('%:t'))
+    return
+  endif
+  call job_start(['tmux', 'rename-window', expand('%:t')])
+endfunction
+
+if s:has_tmux && has('job') && executable('tmux') && g:vimspire_tmux_rename
+  augroup VimspireTmux
+    autocmd!
+    autocmd BufEnter * call s:TmuxRename()
+    autocmd VimLeave * call system('tmux set-option -w automatic-rename on')
+  augroup END
+endif
+
+" --- Buffer-local keys -------------------------------------------------------
+" Applied per buffer and never through s:Map, so opening many fern windows
+" does not trigger duplicate-key warnings. Fourth field: a tool the key needs.
+let s:fern_keys = [
+  \ ['<CR>',  '<Plug>(fern-action-open-or-expand)', 'open or expand'],
+  \ ['l',     '<Plug>(fern-action-open-or-expand)', 'open or expand'],
+  \ ['h',     '<Plug>(fern-action-collapse)',       'collapse'],
+  \ ['s',     '<Plug>(fern-action-open:split)',     'open in split'],
+  \ ['v',     '<Plug>(fern-action-open:vsplit)',    'open in vsplit'],
+  \ ['I',     '<Plug>(fern-action-hidden-toggle)',  'toggle hidden files'],
+  \ ['R',     '<Plug>(fern-action-reload)',         'reload'],
+  \ ['ma',    '<Plug>(fern-action-new-path)',       'new file or directory'],
+  \ ['md',    '<Plug>(fern-action-remove)',         'delete'],
+  \ ['mc',    '<Plug>(fern-action-copy)',           'copy'],
+  \ ['mm',    '<Plug>(fern-action-move)',           'move'],
+  \ ['mr',    '<Plug>(fern-action-rename)',         'rename'],
+  \ ['<C-f>', '<Plug>(fern-mapping-fzf-select)',    'fzf picker', 'fzf'],
+  \ ]
+
+function! s:FernMappings() abort
+  for l:item in s:fern_keys
+    if len(l:item) > 3 && !executable(l:item[3])
+      continue
+    endif
+    execute 'nmap <buffer><silent> ' . l:item[0] . ' ' . l:item[1]
+  endfor
+endfunction
+
+let s:diff_keys = [
+  \ ['<leader>dg', ':diffget<CR>', 'take hunk from the other side'],
+  \ ['<leader>dp', ':diffput<CR>', 'put hunk to the other side'],
+  \ ]
+
+" Live only while the buffer is in diff mode
+function! s:DiffKeys(on) abort
+  for l:item in s:diff_keys
+    if a:on
+      execute 'nnoremap <buffer><silent> ' . l:item[0] . ' ' . l:item[1]
+    else
+      silent! execute 'nunmap <buffer> ' . l:item[0]
+    endif
+  endfor
+endfunction
+
+" --- Wiring ------------------------------------------------------------------
+augroup VimspireCore
+  autocmd!
+  autocmd BufReadPre           * call s:LargeFileGuard()
+  autocmd BufReadPost          * call s:ProjectRoot()
+  autocmd BufReadPost          * call s:RestoreCursor()
+  autocmd BufWritePre          * call s:MkdirOnSave()
+  autocmd BufWritePre          * call s:StripTrailingWhitespace()
+  autocmd FocusGained,BufEnter * call s:Checktime()
+  autocmd BufEnter             * ++nested call s:QuitIfOnlyFern()
+  autocmd VimResized           * wincmd =
+  autocmd TerminalOpen         * setlocal nonumber norelativenumber signcolumn=no
+  autocmd FileType fern        call s:FernMappings()
+  autocmd OptionSet diff       call s:DiffKeys(v:option_new)
+augroup END
+
+
+" =============================================================================
+" 5. PLUGIN SETTINGS
+" Plugins read these as they load, so this section comes before plug#end() in
+" section 6. Each block is gated on the tool or flag it needs. A missing tool
+" means no block, never an error.
+" =============================================================================
+
+" --- Statusline and bufferline: lightline ------------------------------------
+
+function! VimspireCocStatus() abort
   return get(g:, 'coc_status', '')
 endfunction
 
 let g:lightline = {
-  \ 'colorscheme': s:lightline_theme,
+  \ 'colorscheme': s:theme.lightline,
   \ 'active': {
-  \   'left':  [['mode', 'paste'],
-  \             ['gitbranch', 'readonly', 'filename', 'modified']],
-  \   'right': [['lineinfo'], ['percent'],
-  \             ['coc_status', 'filetype', 'fileencoding']]
+  \   'left':  [['mode', 'paste'], ['gitbranch', 'readonly', 'filename', 'modified']],
+  \   'right': [['lineinfo'], ['percent'], ['coc_status', 'filetype', 'fileencoding']]
   \ },
-  \ 'tabline': {
-  \   'left':  [['buffers']],
-  \   'right': [['close']]
-  \ },
-  \ 'component_expand':   { 'buffers': 'lightline#bufferline#buffers' },
-  \ 'component_type':     { 'buffers': 'tabsel' },
-  \ 'component_function': {
-  \   'gitbranch':  'FugitiveHead',
-  \   'coc_status': 'LightlineCocStatus',
-  \ },
-  \ 'separator':    { 'left': '', 'right': '' },
-  \ 'subseparator': { 'left': '', 'right': '' },
+  \ 'tabline': {'left': [['buffers']], 'right': [['close']]},
+  \ 'component_expand':   {'buffers': 'lightline#bufferline#buffers'},
+  \ 'component_type':     {'buffers': 'tabsel'},
+  \ 'component_function': {'gitbranch': 'FugitiveHead', 'coc_status': 'VimspireCocStatus'}
   \ }
 
-set showtabline=2
+if g:vimspire_nerd_font
+  let g:lightline.separator    = {'left': "\ue0b0", 'right': "\ue0b2"}
+  let g:lightline.subseparator = {'left': "\ue0b1", 'right': "\ue0b3"}
+else
+  let g:lightline.separator    = {'left': '|', 'right': '|'}
+  let g:lightline.subseparator = {'left': '|', 'right': '|'}
+endif
+
 let g:lightline#bufferline#show_number     = 1
 let g:lightline#bufferline#unicode_symbols = 1
-let g:lightline#bufferline#enable_devicons = 1
+let g:lightline#bufferline#enable_devicons = g:vimspire_nerd_font
 
-" --- context.vim -------------------------------------------------------------
+augroup VimspireStatusline
+  autocmd!
+  autocmd User CocStatusChange,CocDiagnosticChange silent! call lightline#update()
+augroup END
 
-let g:context_max_height       = 5
-let g:context_enabled          = 1
-let g:context_filetype_exclude = ['fern', 'startify', 'help', 'dbui', 'qf']
+" --- Finder: fzf -------------------------------------------------------------
 
-" --- better-escape -----------------------------------------------------------
-
-let g:better_escape_shortcut = ['jk', 'kj']
-let g:better_escape_interval = 200
-
-" --- Fern --------------------------------------------------------------------
-
-let g:fern#renderer       = 'nerdfont'
-let g:fern#default_hidden = 1
-let g:fern#default_exclude =
-  \ '^\%(\.git\|__pycache__\|node_modules\|\.DS_Store\|\.cache\|dist\|build\)$'
-
-function! s:FernInit() abort
-  call Map('n', '<C-f>', '<Plug>(fern-mapping-fzf-select)',    { 'buffer': 1, 'noremap': 0 })
-  call Map('n', '<CR>',  '<Plug>(fern-action-open-or-expand)', { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'l',     '<Plug>(fern-action-open-or-expand)', { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'h',     '<Plug>(fern-action-collapse)',       { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'ma',    '<Plug>(fern-action-new-path)',       { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'md',    '<Plug>(fern-action-remove)',         { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'mc',    '<Plug>(fern-action-copy)',           { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'mm',    '<Plug>(fern-action-move)',           { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'mr',    '<Plug>(fern-action-rename)',         { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'R',     '<Plug>(fern-action-reload)',         { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'I',     '<Plug>(fern-action-hidden-toggle)',  { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 's',     '<Plug>(fern-action-open:split)',     { 'buffer': 1, 'noremap': 0 })
-  call Map('n', 'v',     '<Plug>(fern-action-open:vsplit)',    { 'buffer': 1, 'noremap': 0 })
-endfunction
-
-call Augroup('FernEvents', [
-  \ 'FileType fern call s:FernInit()',
-  \ 'BufEnter * ++nested if winnr("$") == 1 && &filetype ==# "fern" | quit | endif',
-  \ ])
-
-" --- FZF ---------------------------------------------------------------------
-
-let g:fzf_layout      = { 'window': { 'width': 0.92, 'height': 0.88, 'border': 'rounded' } }
-let g:fzf_history_dir = expand('~/.vim/fzf-history')
-
-let $FZF_DEFAULT_OPTS = '--layout=reverse --border=rounded --info=inline'
-if s:theme =~# '^catppuccin'
-  let $FZF_DEFAULT_OPTS .=
-    \ ' --color=bg+:#313244,bg:#1e1e2e,spinner:#f5e0dc,hl:#f38ba8' .
-    \ ' --color=fg:#cdd6f4,header:#f38ba8,info:#cba6f7,pointer:#f5e0dc' .
-    \ ' --color=marker:#f5e0dc,fg+:#cdd6f4,prompt:#cba6f7,hl+:#f38ba8'
-endif
-
+let g:fzf_layout = {'window': {'width': 0.92, 'height': 0.88, 'border': 'rounded'}}
 if executable('bat')
   let g:fzf_preview_window = ['right:50%:hidden', 'ctrl-/']
-else
-  let g:fzf_preview_window = ['right:50%:hidden']
+endif
+let $FZF_DEFAULT_OPTS = '--layout=reverse --border=rounded --info=inline'
+" Catppuccin Mocha palette, so pickers match the editor. Other themes keep fzf's own.
+if s:theme_name ==# 'catppuccin_mocha'
+  let $FZF_DEFAULT_OPTS .= ' --color=bg+:#313244,bg:#1e1e2e,spinner:#f5e0dc,hl:#f38ba8'
+    \ . ' --color=fg:#cdd6f4,header:#f38ba8,info:#cba6f7,pointer:#f5e0dc'
+    \ . ' --color=marker:#f5e0dc,fg+:#cdd6f4,prompt:#cba6f7,hl+:#f38ba8'
 endif
 
-" --- Floaterm ----------------------------------------------------------------
+" --- Files: fern ------------------------------------------------------------
 
-let g:floaterm_width       = 0.88
-let g:floaterm_height      = 0.88
-let g:floaterm_autoclose   = 1
-let g:floaterm_position    = 'center'
-let g:floaterm_borderchars = ['─', '│', '─', '│', '╭', '╮', '╯', '╰']
-let g:floaterm_title       = '  terminal ($1/$2) '
-let g:floaterm_wintype     = 'float'
+let g:fern#renderer                   = g:vimspire_nerd_font ? 'nerdfont' : 'default'
+let g:fern#default_hidden             = 1
+let g:fern#default_exclude            = '^\%(\.git\|__pycache__\|node_modules\|\.DS_Store\|\.cache\|dist\|build\)$'
+let g:fern_git_status#disable_ignored = 1
 
-call MapGroup('<leader>T', {
-  \ 'n': ':FloatermNew<CR>',
-  \ 'k': ':FloatermKill<CR>',
-  \ 'l': ':FloatermNext<CR>',
-  \ 'h': ':FloatermPrev<CR>',
-  \ }, {
-  \ '__name__': '+terminal',
-  \ 'n': { 'desc': 'new' }, 'k': { 'desc': 'kill' },
-  \ 'l': { 'desc': 'next' }, 'h': { 'desc': 'prev' },
-  \ })
-call Map('x', '<leader>Ts', ':FloatermSend<CR>', {})
-" 'send' is visual-mode only — still worth a which-key label for discovery,
-" even though normal-mode <leader>Ts can't actually fire it.
-call s:WKSetDesc('<leader>Ts', 'send (visual mode)')
+" --- Git: gitgutter (keys are bound in section 10) ---------------------------
 
-" --- vim-vsnip ---------------------------------------------------------------
-" These use <expr> + imap/smap; complex nested quotes make Map() unwieldy.
-" Kept as raw imap/smap intentionally.
+let g:gitgutter_enabled       = executable('git')
+let g:gitgutter_map_keys      = 0
+let g:gitgutter_sign_added    = '▎'
+let g:gitgutter_sign_modified = '░'
+let g:gitgutter_sign_removed  = '▸'
 
-imap <expr> <C-e> vsnip#expandable() ? '<Plug>(vsnip-expand)'    : '<C-e>'
-smap <expr> <C-e> vsnip#expandable() ? '<Plug>(vsnip-expand)'    : '<C-e>'
-imap <expr> <C-l> vsnip#jumpable(1)  ? '<Plug>(vsnip-jump-next)' : '<C-l>'
-smap <expr> <C-l> vsnip#jumpable(1)  ? '<Plug>(vsnip-jump-next)' : '<C-l>'
-imap <expr> <C-b> vsnip#jumpable(-1) ? '<Plug>(vsnip-jump-prev)' : '<C-b>'
-smap <expr> <C-b> vsnip#jumpable(-1) ? '<Plug>(vsnip-jump-prev)' : '<C-b>'
+" --- Tags: gutentags (Tagbar reads the same files) ---------------------------
+" Only Universal Ctags is wired, because its flags are what gutentags passes.
+let s:tag_excludes = ['.git', '.hg', '.svn', 'node_modules', 'bower_components',
+  \ 'dist', 'build', 'out', 'target', '__pycache__', '.cache', '*.min.js', '*.min.css']
+" Never tagged: data and prose formats
+let s:tags_skip = ['json', 'jsonc', 'yaml', 'graphql', 'csv', 'markdown', 'text']
+" Tagged by coc instead, but only when coc is wired (node is present)
+let s:coc_covered = ['python', 'javascript', 'javascriptreact', 'typescript',
+  \ 'typescriptreact', 'go', 'rust', 'c', 'cpp']
 
-" --- vim-move ----------------------------------------------------------------
+let g:gutentags_enabled                   = s:universal_ctags
+let g:gutentags_ctags_executable          = s:ctags
+let g:gutentags_cache_dir                 = s:home . '/tags'
+let g:gutentags_add_default_project_roots = 0
+let g:gutentags_project_root              = g:vimspire_root_markers
+let g:gutentags_exclude_filetypes         = s:want_coc ? s:tags_skip + s:coc_covered : s:tags_skip
+let g:gutentags_ctags_extra_args          = ['--tag-relative=yes', '--fields=+ailmnS']
+  \ + map(copy(s:tag_excludes), '"--exclude=" . v:val')
+if executable('rg')
+  let g:gutentags_file_list_command = 'rg --files --follow'
+endif
 
-let g:move_key_modifier = 'A'
+" --- Editing aids ------------------------------------------------------------
 
-" --- vim-matchup -------------------------------------------------------------
-
-let g:matchup_matchparen_offscreen          = { 'method': 'status_manual' }
-let g:matchup_matchparen_deferred           = 1
-let g:matchup_matchparen_hi_surround_always = 1
-let g:matchup_motion_enabled                = 1
-let g:matchup_text_obj_enabled              = 1
-
-" --- vim-indent-guides -------------------------------------------------------
+let g:asterisk#keeppos                   = 1
+let g:highlightedyank_highlight_duration = 250
+let g:better_escape_shortcut             = ['jk', 'kj']
+let g:better_escape_interval             = 200
+let g:move_key_modifier                  = 'A'    " vim-move: Alt-j and Alt-k move lines
 
 let g:indent_guides_enable_on_vim_startup = 1
 let g:indent_guides_start_level           = 2
 let g:indent_guides_guide_size            = 1
 let g:indent_guides_auto_colors           = 1
-let g:indent_guides_exclude_filetypes     = ['startify', 'help', 'fern', 'dbui', 'json', 'terminal']
+let g:indent_guides_exclude_filetypes     = ['startify', 'help', 'fern', 'dbui', 'json',
+  \ 'terminal', 'floaterm', 'qf']
 
-" --- vim-asterisk ------------------------------------------------------------
-" z* / z# variants keep cursor position stable (no jump-then-search flicker).
-" map (not noremap) covers n/v/o simultaneously; Map() is single-mode only.
+let g:matchup_matchparen_offscreen          = {'method': 'status_manual'}
+let g:matchup_matchparen_deferred           = 1
+let g:matchup_matchparen_hi_surround_always = 1
+let g:matchup_motion_enabled                = 1
+let g:matchup_text_obj_enabled              = 1
 
-let g:asterisk#keeppos = 1
-map *  <Plug>(asterisk-z*)
-map #  <Plug>(asterisk-z#)
-map g* <Plug>(asterisk-gz*)
-map g# <Plug>(asterisk-gz#)
+let g:context_enabled          = 1
+let g:context_max_height       = 5
+let g:context_filetype_exclude = ['fern', 'startify', 'help', 'qf', 'dbui', 'floaterm', 'undotree']
 
-" --- vim-visual-multi --------------------------------------------------------
+let g:VM_theme             = 'ocean'
+let g:VM_highlight_matches = 'underline'
+let g:VM_show_warnings     = 0
+let g:VM_maps = {
+  \ 'Find Under':         '<C-n>',
+  \ 'Find Subword Under': '<C-n>',
+  \ 'Select All':         '<M-a>',
+  \ 'Skip Region':        '<C-x>'
+  \ }
 
-let g:VM_theme                      = 'ocean'
-let g:VM_highlight_matches          = 'underline'
-let g:VM_show_warnings              = 0
-let g:VM_maps                       = {}
-let g:VM_maps['Find Under']         = '<C-n>'
-let g:VM_maps['Find Subword Under'] = '<C-n>'
-let g:VM_maps['Select All']         = '<M-a>'
-let g:VM_maps['Skip Region']        = '<C-x>'
+" --- Terminal and tests ------------------------------------------------------
 
-" --- Gutentags ---------------------------------------------------------------
+let g:floaterm_width       = 0.88
+let g:floaterm_height      = 0.88
+let g:floaterm_position    = 'center'
+let g:floaterm_wintype     = 'float'
+let g:floaterm_autoclose   = 1
+let g:floaterm_borderchars = ['─', '│', '─', '│', '╭', '╮', '╯', '╰']
+let g:floaterm_title       = ' terminal ($1/$2) '
 
-let g:gutentags_cache_dir           = expand('~/.vim/tags')
-let g:gutentags_generate_on_new     = 1
-let g:gutentags_generate_on_missing = 1
-let g:gutentags_generate_on_write   = 1
-let g:gutentags_ctags_extra_args    = [
-  \ '--tag-relative=yes', '--fields=+ailmnS',
-  \ '--exclude=.git', '--exclude=.hg', '--exclude=.svn',
-  \ '--exclude=node_modules', '--exclude=bower_components',
-  \ '--exclude=dist', '--exclude=build', '--exclude=out',
-  \ '--exclude=target', '--exclude=__pycache__', '--exclude=.cache',
-  \ '--exclude=*.min.js', '--exclude=*.min.css',
-  \ ]
+let g:test#strategy          = 'floaterm'
+let g:test#python#runner     = 'pytest'
+let g:test#javascript#runner = 'jest'
+let g:test#go#runner         = 'gotest'
+let g:test#rust#runner       = 'cargotest'
 
-let g:gutentags_exclude_filetypes = [
-  \ 'python', 'javascript', 'javascriptreact', 'typescript', 'typescriptreact',
-  \ 'go', 'rust', 'c', 'cpp', 'java', 'kotlin', 'ruby', 'json', 'yaml', 'graphql',
-  \ ]
+" --- Databases: every DATABASE_<NAME>_URL becomes a connection (section 2) ---
 
-if executable('rg')
-  let g:gutentags_file_list_command = 'rg --files --follow'
+let g:db_ui_use_nerd_fonts = g:vimspire_nerd_font
+let g:db_ui_winwidth       = 40
+let g:db_ui_save_location  = s:home . '/db_ui'
+let g:dbs                  = s:DiscoverDatabases()
+
+" --- REST: vim-rest-console (responses are pretty-printed when a formatter exists)
+
+let g:vrc_curl_opts = {'--include': '', '--location': '', '--show-error': '', '--silent': ''}
+let g:vrc_auto_format_response_patterns = {}
+if executable('python3')
+  let g:vrc_auto_format_response_patterns.json = 'python3 -m json.tool'
 endif
+if executable('xmllint')
+  let g:vrc_auto_format_response_patterns.xml = 'xmllint --format -'
+endif
+let g:vrc_output_buffer_name = '__VRC_OUTPUT__'
 
-let g:gutentags_add_default_project_roots = 0
-let s:root_markers = [
-  \ '.git', '.svn', '.hg', 'package.json', 'Cargo.toml',
-  \ 'go.mod', 'Makefile', 'pyproject.toml', 'build.gradle', 'build.zig',
-  \ ]
-let g:gutentags_project_root = copy(s:root_markers)
-
-" --- vim-easy-align ----------------------------------------------------------
-
-call Map('x', 'ga', '<Plug>(EasyAlign)', { 'noremap': 0 })
-call Map('n', 'ga', '<Plug>(EasyAlign)', { 'noremap': 0 })
-
-" --- vim-go ------------------------------------------------------------------
-
-let g:go_fmt_command              = 'goimports'
-let g:go_highlight_types          = 1
-let g:go_highlight_fields         = 1
-let g:go_highlight_functions      = 1
-let g:go_highlight_function_calls = 1
-let g:go_highlight_extra_types          = 1
-let g:go_highlight_variable_declarations = 1
-let g:go_highlight_variable_assignments  = 1
-let g:go_def_mapping_enabled    = 0
-let g:go_doc_keywordprg_enabled = 0
-let g:go_gopls_enabled          = 0
-let g:go_fmt_autosave           = 0
-
-" --- rust.vim ----------------------------------------------------------------
-
-let g:rustfmt_autosave = 0
-
-" --- vim-markdown ------------------------------------------------------------
+" --- Markdown ----------------------------------------------------------------
 
 let g:vim_markdown_folding_disabled = 1
 let g:vim_markdown_conceal          = 0
 let g:vim_markdown_frontmatter      = 1
-let g:vim_markdown_fenced_languages = [
-  \ 'python', 'javascript', 'typescript', 'go', 'rust', 'bash=sh',
-  \ 'sh', 'vim', 'json', 'yaml', 'html', 'css', 'c', 'cpp', 'zig',
-  \ 'sql', 'kotlin', 'ruby', 'lua', 'fortran', 'cobol'
-  \ ]
-
-" --- MarkdownPreview ---------------------------------------------------------
-
+let g:vim_markdown_fenced_languages = ['python', 'javascript', 'typescript', 'go', 'rust',
+  \ 'bash=sh', 'sh', 'vim', 'json', 'yaml', 'html', 'css', 'c', 'cpp', 'zig', 'sql',
+  \ 'kotlin', 'ruby', 'lua', 'fortran', 'cobol']
 let g:mkdp_auto_close = 1
 let g:mkdp_theme      = 'dark'
 let g:mkdp_browser    = ''
 
-" --- Startify ----------------------------------------------------------------
+" --- Languages ---------------------------------------------------------------
 
-let g:startify_session_dir         = expand('~/.vim/sessions')
-let g:startify_session_autoload    = 1
+" Go: coc-go does navigation, so vim-go's own mappings and gopls stay off
+let g:go_def_mapping_enabled    = 0
+let g:go_doc_keywordprg_enabled = 0
+let g:go_gopls_enabled          = 0
+let g:go_fmt_autosave           = 0
+let g:go_highlight_types        = 1
+let g:go_highlight_fields       = 1
+let g:go_highlight_functions    = 1
+if executable('goimports')
+  let g:go_fmt_command = 'goimports'
+endif
+
+let g:rustfmt_autosave = 0
+
+" --- Start screen: vim-startify ----------------------------------------------
+
+let g:startify_session_dir         = s:home . '/sessions'
+let g:startify_session_autoload    = g:vimspire_session_autoload
 let g:startify_session_persistence = 1
-let g:startify_change_to_vcs_root  = 1
+let g:startify_change_to_vcs_root  = 0    " section 4 owns the working directory
 let g:startify_fortune_use_unicode = 1
 let g:startify_custom_header = [
   \ '  ██╗   ██╗██╗███╗   ███╗',
@@ -1208,682 +784,939 @@ let g:startify_custom_header = [
   \ '  ╚██╗ ██╔╝██║██║╚██╔╝██║',
   \ '   ╚████╔╝ ██║██║ ╚═╝ ██║',
   \ '    ╚═══╝  ╚═╝╚═╝     ╚═╝',
-  \ '           your ide. your rules.',
+  \ '           your editor, engineered.'
   \ ]
 
-" --- which-key ---------------------------------------------------------------
-" g:which_key_map is no longer a literal here — it's populated incrementally
-" by every Map()/MapGroup() call across this file via the 'desc'/'__name__'
-" opts (see s:WKSetDesc/s:WKSetGroup in Layer 1). which_key#register stores a
-" reference to the variable BY NAME, so it stays correct as Layer 8 modules
-" populate it further (including lazily, on load).
+" --- ALE (opt-in: let g:vimspire_ale = 1 in ~/.vim/local/before.vim) ---------
 
-call which_key#register('<Space>', "g:which_key_map")
-
+if g:vimspire_ale
+  let g:ale_sign_error           = '✘'
+  let g:ale_sign_warning         = '▲'
+  let g:ale_sign_info            = '●'
+  let g:ale_echo_msg_format      = '[%linter%] %s [%severity%]'
+  let g:ale_lint_on_text_changed = 'never'
+  let g:ale_lint_on_insert_leave = 1
+  let g:ale_linters_explicit     = 1
+  " One formatter per save. coc formats when vimspire_format_on_save is set, ALE otherwise.
+  let g:ale_fix_on_save          = !g:vimspire_format_on_save
+  " tsserver is left out: coc already runs it
+  let g:ale_linters = {
+    \ 'python':     ['flake8', 'mypy'],
+    \ 'javascript': ['eslint'],
+    \ 'typescript': ['eslint'],
+    \ 'go':         ['golangci-lint'],
+    \ 'rust':       ['cargo']
+    \ }
+  let g:ale_fixers = {
+    \ '*':          ['remove_trailing_lines', 'trim_whitespace'],
+    \ 'python':     ['black', 'isort'],
+    \ 'javascript': ['prettier', 'eslint'],
+    \ 'typescript': ['prettier', 'eslint'],
+    \ 'go':         ['goimports'],
+    \ 'rust':       ['rustfmt']
+    \ }
+endif
 " =============================================================================
-" LAYER 8: MODULE DEFINITIONS
-"
-" Teardown functions exist but are gated behind g:vimide_debug.
-" Limitation: <Plug>, inoremap, and nmap definitions cannot be removed at
-" runtime in Vim; teardown clears augroups only. This is intentional —
-" Vim config is write-once, not transactional.
+" 6. PLUGINS
+" Declared as data: [repo, options, gate]. The gate is looked up in s:gates,
+" which is built from the tools and flags detected in sections 0 and 2. A
+" closed gate means the plugin is never declared: it neither loads nor errors.
+" Plugins with a command or a key load on first use ('on' or 'for').
 " =============================================================================
 
-" --- Git ---------------------------------------------------------------------
+" Read by vim-tmux-navigator at load time. Its keys are bound in section 10.
+let g:tmux_navigator_no_mappings = 1
 
-function! s:git_init() abort
-  let g:fern_git_status#disable_ignored    = 1
-  let g:fern_git_status#disable_untracked  = 0
-  let g:fern_git_status#disable_submodules = 1
+let s:gates = {
+  \ 'always': 1,
+  \ 'node':   s:want_node,
+  \ 'coc':    s:want_coc,
+  \ 'go':     s:want_go,
+  \ 'git':    executable('git'),
+  \ 'fzf':    executable('fzf'),
+  \ 'nerd':   g:vimspire_nerd_font,
+  \ 'ctags':  s:universal_ctags,
+  \ 'ale':    g:vimspire_ale,
+  \ 'debug':  g:vimspire_debug,
+  \ }
 
-  let g:gitgutter_enabled       = 1
-  let g:gitgutter_map_keys      = 0
-  let g:gitgutter_sign_added    = '▎'
-  let g:gitgutter_sign_modified = '░'
-  let g:gitgutter_sign_removed  = '▸'
+" --- vim-plug bootstrap ------------------------------------------------------
+let s:plug_file = s:home . '/autoload/plug.vim'
+let s:first_run = !filereadable(s:plug_file)
 
-  call MapGroup('<leader>g', {
-    \ 'g': ':Git<CR>',
-    \ 'c': ':Git commit<CR>',
-    \ 'p': ':Git push<CR>',
-    \ 'l': ':GV<CR>',
-    \ 'L': ':GV!<CR>',
-    \ 'd': ':Gdiffsplit<CR>',
-    \ 'b': ':Git blame<CR>',
-    \ 'B': ':GBrowse<CR>',
-    \ 'f': ':Git fetch<CR>',
-    \ 'm': ':Git merge<CR>',
-    \ 'R': ':Git rebase<CR>',
-    \ 'A': ':Git add %<CR>',
-    \ 'S': ':Git stash<CR>',
-    \ 'P': ':Git stash pop<CR>',
-    \ }, {
-    \ '__name__': '+git',
-    \ 'g': { 'desc': 'status' },     'c': { 'desc': 'commit' },
-    \ 'p': { 'desc': 'push' },       'l': { 'desc': 'log' },
-    \ 'L': { 'desc': 'log file' },   'd': { 'desc': 'diff split' },
-    \ 'b': { 'desc': 'blame' },      'B': { 'desc': 'browse' },
-    \ 'f': { 'desc': 'fetch' },      'm': { 'desc': 'merge' },
-    \ 'R': { 'desc': 'rebase' },     'A': { 'desc': 'add file' },
-    \ 'S': { 'desc': 'stash' },      'P': { 'desc': 'stash pop' },
-    \ })
-
-  call MapGroup('<leader>h', {
-    \ 's': ':GitGutterStageHunk<CR>',
-    \ 'u': ':GitGutterUndoHunk<CR>',
-    \ 'p': ':GitGutterPreviewHunk<CR>',
-    \ }, {
-    \ '__name__': '+hunk',
-    \ 's': { 'desc': 'stage' }, 'u': { 'desc': 'undo' }, 'p': { 'desc': 'preview' },
-    \ })
-
-  call Map('n', ']h', '<Plug>(GitGutterNextHunk)', { 'noremap': 0 })
-  call Map('n', '[h', '<Plug>(GitGutterPrevHunk)', { 'noremap': 0 })
+" Fetch vim-plug when it is missing. Returns 1 if it is on disk afterwards.
+function! s:BootstrapPlug() abort
+  if !executable('curl')
+    return 0
+  endif
+  let l:url = 'https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim'
+  call system('curl -fLo ' . shellescape(s:plug_file) . ' --create-dirs ' . shellescape(l:url))
+  return v:shell_error == 0 && filereadable(s:plug_file)
 endfunction
 
-function! s:git_teardown() abort
-  let g:gitgutter_enabled = 0
-  silent! GitGutterDisable
+let s:has_plug = filereadable(s:plug_file) || s:BootstrapPlug()
+
+" --- Missing plugins ---------------------------------------------------------
+" Used by :Vimspire doctor. Returns the names of plugins whose directory is absent.
+function! s:MissingPlugins() abort
+  return filter(keys(get(g:, 'plugs', {})), '!isdirectory(g:plugs[v:val].dir)')
 endfunction
 
-call s:RegisterModule('git', {
-  \ 'init':     function('s:git_init'),
-  \ 'teardown': function('s:git_teardown'),
-  \ 'lazy':     'buf',
-  \ })
+" --- Pinned versions: :Vimspire lock and :Vimspire restore -------------------
+" The lockfile is vim-plug's own snapshot, so its format is vim-plug's.
+let s:lockfile = s:home . '/plugin-lock.vim'
 
-" --- LSP (coc.nvim) ----------------------------------------------------------
-
-function! s:lsp_init() abort
-  let g:coc_disable_startup_warning = 1
-  let g:coc_auto_copen          = 0
-  let g:coc_enable_locationlist = 0
-
-  inoremap <silent><expr> <TAB>
-    \ coc#pum#visible() ? coc#pum#next(1) :
-    \ col('.') > 1 && getline('.')[col('.')-2] !~# '\s' ? coc#refresh() : "\<Tab>"
-  inoremap <expr><S-TAB> coc#pum#visible() ? coc#pum#prev(1) : "\<C-h>"
-  inoremap <silent><expr> <CR>
-    \ coc#pum#visible() ? coc#pum#confirm() : "\<C-g>u\<CR>\<C-r>=coc#on_enter()\<CR>"
-  inoremap <silent><expr> <C-Space> coc#refresh()
-  inoremap <silent> <M-k> <C-\><C-o>:call CocActionAsync('showSignatureHelp')<CR>
-
-  call Map('n', 'gd', '<Plug>(coc-definition)',        { 'noremap': 0 })
-  call Map('n', 'gD', '<Plug>(coc-declaration)',       { 'noremap': 0 })
-  call Map('n', 'gy', '<Plug>(coc-type-definition)',   { 'noremap': 0 })
-  call Map('n', 'gi', '<Plug>(coc-implementation)',    { 'noremap': 0 })
-  call Map('n', 'gr', '<Plug>(coc-references)',        { 'noremap': 0 })
-  call Map('n', 'K',  ':call CocActionAsync("doHover")<CR>', {})
-
-  call Map('n', '<leader>cn', '<Plug>(coc-rename)',            { 'noremap': 0, 'desc': 'rename symbol' })
-  call Map('n', '<leader>ca', '<Plug>(coc-codeaction-cursor)', { 'noremap': 0, 'desc': 'code action' })
-  call Map('n', '<leader>cf', ':call CocAction("format")<CR>', { 'desc': 'format' })
-  call Map('x', '<leader>cf', '<Plug>(coc-format-selected)',   { 'noremap': 0 })
-
-  call MapGroup('<leader>c', {
-    \ 's': ':CocList outline<CR>',
-    \ 'S': ':CocList -I symbols<CR>',
-    \ 'd': ':CocList diagnostics<CR>',
-    \ }, {
-    \ '__name__': '+lsp/coc',
-    \ 's': { 'desc': 'outline' }, 'S': { 'desc': 'symbols' }, 'd': { 'desc': 'diagnostics' },
-    \ })
-
-  call Map('n', ']g', '<Plug>(coc-diagnostic-next)',       { 'noremap': 0 })
-  call Map('n', '[g', '<Plug>(coc-diagnostic-prev)',       { 'noremap': 0 })
-  call Map('n', ']e', '<Plug>(coc-diagnostic-next-error)', { 'noremap': 0 })
-  call Map('n', '[e', '<Plug>(coc-diagnostic-prev-error)', { 'noremap': 0 })
-
-  call Augroup('LightlineCoc', [
-    \ 'User CocStatusChange,CocDiagnosticChange silent call lightline#update()',
-    \ ])
+function! s:PlugLock() abort
+  if !exists(':PlugSnapshot')
+    call s:Notify('vim-plug is not loaded', 'ErrorMsg')
+    return
+  endif
+  execute 'PlugSnapshot! ' . fnameescape(s:lockfile)
+  call s:Notify('plugin commits pinned in ' . s:lockfile, 'None')
 endfunction
 
-function! s:lsp_teardown() abort
-  call Augroup('LightlineCoc', [])
+function! s:PlugRestore() abort
+  if !filereadable(s:lockfile)
+    call s:Notify('no lockfile yet: run :Vimspire lock first', 'WarningMsg')
+    return
+  endif
+  if !exists(':PlugUpdate')
+    call s:Notify('vim-plug is not loaded', 'ErrorMsg')
+    return
+  endif
+  execute 'source ' . fnameescape(s:lockfile)
+  PlugUpdate --sync
 endfunction
 
-call s:RegisterModule('lsp', {
-  \ 'init':     function('s:lsp_init'),
-  \ 'teardown': function('s:lsp_teardown'),
-  \ 'lazy':     'buf',
-  \ })
+" --- Plugin table ------------------------------------------------------------
+let s:plugins = []
 
-" --- ALE (non-coc diagnostics) -----------------------------------------------
+" Appearance
+call extend(s:plugins, [
+  \ ['catppuccin/vim',                    {'as': 'catppuccin'},  'always'],
+  \ ['morhetz/gruvbox',                   {},                    'always'],
+  \ ['joshdick/onedark.vim',              {},                    'always'],
+  \ ['itchyny/lightline.vim',             {},                    'always'],
+  \ ['mengelbrecht/lightline-bufferline', {},                    'always'],
+  \ ])
 
-if g:module_ale_enabled
-  function! s:ale_init() abort
-    let g:ale_sign_error           = '✘'
-    let g:ale_sign_warning         = '▲'
-    let g:ale_sign_info            = '●'
-    let g:ale_echo_msg_format      = '[%linter%] %s [%severity%]'
-    let g:ale_fix_on_save          = 1
-    let g:ale_lint_on_text_changed = 'never'
-    let g:ale_lint_on_insert_leave = 1
-    let g:ale_linters_explicit     = 1
-    let g:ale_linters = {
-      \ 'python':     ['flake8', 'mypy'],
-      \ 'javascript': ['eslint'],
-      \ 'typescript': ['tsserver', 'eslint'],
-      \ 'go':         ['golangci-lint'],
-      \ 'rust':       ['cargo'],
-      \ }
-    let g:ale_fixers = {
-      \ '*':          ['remove_trailing_lines', 'trim_whitespace'],
-      \ 'python':     ['black', 'isort'],
-      \ 'javascript': ['prettier', 'eslint'],
-      \ 'typescript': ['prettier', 'eslint'],
-      \ 'go':         ['goimports'],
-      \ 'rust':       ['rustfmt'],
-      \ }
-    call MapGroup('<leader>a', {
-      \ 'n': ':ALENextWrap<CR>',
-      \ 'p': ':ALEPreviousWrap<CR>',
-      \ 'f': ':ALEFix<CR>',
-      \ 'd': ':ALEDetail<CR>',
-      \ }, {
-      \ '__name__': '+ale',
-      \ 'n': { 'desc': 'next' }, 'p': { 'desc': 'prev' },
-      \ 'f': { 'desc': 'fix' },  'd': { 'desc': 'detail' },
-      \ })
-    call Map('n', ']a', '<Plug>(ale_next_wrap)', { 'noremap': 0 })
-    call Map('n', '[a', '<Plug>(ale_prev_wrap)', { 'noremap': 0 })
-  endfunction
+" Files and navigation
+call extend(s:plugins, [
+  \ ['lambdalisue/fern.vim',                   {'on': 'Fern'},        'always'],
+  \ ['lambdalisue/fern-git-status.vim',        {'on': 'Fern'},        'git'],
+  \ ['lambdalisue/nerdfont.vim',               {'on': 'Fern'},        'nerd'],
+  \ ['lambdalisue/fern-renderer-nerdfont.vim', {'on': 'Fern'},        'nerd'],
+  \ ['LumaKernel/fern-mapping-fzf.vim',        {'on': 'Fern'},        'fzf'],
+  \ ['lambdalisue/vim-fern-hijack',            {},                    'always'],
+  \ ['junegunn/fzf',                           {},                    'fzf'],
+  \ ['junegunn/fzf.vim',                       {},                    'fzf'],
+  \ ['christoomey/vim-tmux-navigator',         {},                    'always'],
+  \ ['preservim/tagbar',                       {'on': 'TagbarToggle'}, 'ctags'],
+  \ ['ludovicchabant/vim-gutentags',           {},                    'ctags'],
+  \ ['mhinz/vim-startify',                     {},                    'always'],
+  \ ['andymass/vim-matchup',                   {},                    'always'],
+  \ ])
 
-  call s:RegisterModule('ale', {
-    \ 'init': function('s:ale_init'),
-    \ 'lazy': 'buf',
-    \ })
+" Editing
+call extend(s:plugins, [
+  \ ['tpope/vim-commentary',              {}, 'always'],
+  \ ['tpope/vim-surround',                {}, 'always'],
+  \ ['tpope/vim-repeat',                  {}, 'always'],
+  \ ['tpope/vim-unimpaired',              {}, 'always'],
+  \ ['tpope/vim-sleuth',                  {}, 'always'],
+  \ ['editorconfig/editorconfig-vim',     {}, 'always'],
+  \ ['cohama/lexima.vim',                 {}, 'always'],
+  \ ['wellle/targets.vim',                {}, 'always'],
+  \ ['jdhao/better-escape.vim',           {}, 'always'],
+  \ ['matze/vim-move',                    {}, 'always'],
+  \ ['kana/vim-textobj-user',             {}, 'always'],
+  \ ['kana/vim-textobj-indent',           {}, 'always'],
+  \ ['glts/vim-textobj-comment',          {}, 'always'],
+  \ ['mg979/vim-visual-multi',            {}, 'always'],
+  \ ['wellle/context.vim',                {}, 'always'],
+  \ ['haya14busa/vim-asterisk',           {}, 'always'],
+  \ ['junegunn/vim-easy-align',           {}, 'always'],
+  \ ['machakann/vim-highlightedyank',     {}, 'always'],
+  \ ['nathanaelkane/vim-indent-guides',   {}, 'always'],
+  \ ['mbbill/undotree',                   {'on': 'UndotreeToggle'}, 'always'],
+  \ ['godlygeek/tabular',                 {}, 'always'],
+  \ ])
+
+" Snippets and language intelligence. coc reads vim-snippets' UltiSnips files.
+call extend(s:plugins, [
+  \ ['honza/vim-snippets',   {},                  'coc'],
+  \ ['neoclide/coc.nvim',    {'branch': 'release'}, 'coc'],
+  \ ])
+
+" Git
+call extend(s:plugins, [
+  \ ['tpope/vim-fugitive',      {}, 'git'],
+  \ ['tpope/vim-rhubarb',       {}, 'git'],
+  \ ['airblade/vim-gitgutter',  {}, 'git'],
+  \ ['junegunn/gv.vim',         {}, 'git'],
+  \ ['whiteinge/diffconflicts', {}, 'git'],
+  \ ])
+
+" Terminal, tests, REST, database, sessions
+call extend(s:plugins, [
+  \ ['voldikss/vim-floaterm',                {}, 'always'],
+  \ ['vim-test/vim-test',                    {}, 'always'],
+  \ ['diepm/vim-rest-console',               {}, 'always'],
+  \ ['tpope/vim-dadbod',                     {}, 'always'],
+  \ ['kristijanhusak/vim-dadbod-ui',         {'on': ['DBUI', 'DBUIToggle', 'DBUIFindBuffer']}, 'always'],
+  \ ['kristijanhusak/vim-dadbod-completion', {}, 'always'],
+  \ ['tpope/vim-obsession',                  {}, 'always'],
+  \ ['liuchengxu/vim-which-key',             {}, 'always'],
+  \ ['szw/vim-maximizer',                    {'on': 'MaximizerToggle'}, 'always'],
+  \ ['tpope/vim-eunuch',                     {}, 'always'],
+  \ ])
+
+" Opt-in: debugger and linter
+call extend(s:plugins, [
+  \ ['puremourning/vimspector', {}, 'debug'],
+  \ ['dense-analysis/ale',      {}, 'ale'],
+  \ ])
+
+" Markdown
+call extend(s:plugins, [
+  \ ['preservim/vim-markdown',       {'for': 'markdown'}, 'always'],
+  \ ['iamcco/markdown-preview.nvim', {'for': 'markdown', 'do': 'cd app && npm install'}, 'node'],
+  \ ])
+
+" Languages: each loads only when its filetype opens
+call extend(s:plugins, [
+  \ ['rust-lang/rust.vim',               {'for': 'rust'},                              'always'],
+  \ ['fatih/vim-go',                     {'for': 'go', 'do': ':GoUpdateBinaries'},     'go'],
+  \ ['rhysd/vim-llvm',                   {'for': ['c', 'cpp']},                        'always'],
+  \ ['ziglang/zig.vim',                  {'for': 'zig'},                               'always'],
+  \ ['pangloss/vim-javascript',          {'for': ['javascript', 'javascriptreact']},   'always'],
+  \ ['leafgarland/typescript-vim',       {'for': ['typescript', 'typescriptreact']},   'always'],
+  \ ['maxmellon/vim-jsx-pretty',         {'for': ['javascriptreact', 'typescriptreact']}, 'always'],
+  \ ['jparise/vim-graphql',              {'for': 'graphql'},                           'always'],
+  \ ['mustache/vim-mustache-handlebars', {'for': ['html.handlebars', 'mustache']},     'always'],
+  \ ['Vimjas/vim-python-pep8-indent',    {'for': 'python'},                            'always'],
+  \ ['vim-ruby/vim-ruby',                {'for': 'ruby'},                              'always'],
+  \ ['tpope/vim-rails',                  {'for': 'ruby'},                              'always'],
+  \ ['udalov/kotlin-vim',                {'for': 'kotlin'},                            'always'],
+  \ ['vim-scripts/fortran.vim',          {'for': 'fortran'},                           'always'],
+  \ ['suoto/vim-hdl',                    {'for': ['vhdl', 'verilog']},                 'always'],
+  \ ['hashivim/vim-terraform',           {'for': 'terraform'},                         'always'],
+  \ ['pearofducks/ansible-vim',          {'for': 'yaml.ansible'},                      'always'],
+  \ ['chr4/nginx.vim',                   {'for': 'nginx'},                             'always'],
+  \ ['ekalinin/Dockerfile.vim',          {'for': 'dockerfile'},                        'always'],
+  \ ['towolf/vim-helm',                  {'for': 'helm'},                              'always'],
+  \ ['fladson/vim-kitty',                {'for': 'kitty'},                             'always'],
+  \ ['elzr/vim-json',                    {'for': 'json'},                              'always'],
+  \ ['cespare/vim-toml',                 {'for': 'toml'},                              'always'],
+  \ ['stephpy/vim-yaml',                 {'for': 'yaml'},                              'always'],
+  \ ['chrisbra/csv.vim',                 {'for': 'csv'},                               'always'],
+  \ ['lervag/vimtex',                    {'for': 'tex'},                               'always'],
+  \ ['vim-scripts/xml.vim',              {'for': ['xml', 'html']},                     'always'],
+  \ ])
+
+" Icons go last, so their glyphs apply to every filetype that loaded before them
+call extend(s:plugins, [
+  \ ['ryanoasis/vim-devicons', {}, 'nerd'],
+  \ ])
+
+" --- Declare the plugins whose gate is open ----------------------------------
+function! s:DeclarePlugins() abort
+  for l:entry in s:plugins
+    let [l:repo, l:opts, l:gate] = l:entry
+    if !has_key(s:gates, l:gate)
+      call s:Report('error', 'plugin ' . l:repo . ' has unknown gate "' . l:gate . '"')
+      continue
+    endif
+    if !s:gates[l:gate]
+      continue
+    endif
+    execute 'Plug ' . string(l:repo) . (empty(l:opts) ? '' : ', ' . string(l:opts))
+  endfor
+endfunction
+
+if s:has_plug
+  call plug#begin(s:home . '/plugged')
+  call s:DeclarePlugins()
+  call plug#end()
+
+  let s:missing = s:MissingPlugins()
+  if !empty(s:missing)
+    call s:Report('warn', len(s:missing) . ' plugin(s) not installed: run :PlugInstall')
+  endif
+  if s:first_run
+    call s:Notify('first run: type :PlugInstall, then restart Vim', 'WarningMsg')
+  endif
+else
+  call s:Report('error', 'vim-plug is missing and curl could not fetch it: no plugins loaded')
 endif
 
-" --- Debug (vimspector) ------------------------------------------------------
 
-function! s:debug_init() abort
-  call plug#load('vimspector')
-  if !exists('*vimspector#Reset')
-    call Log('vimspector not available — run :PlugInstall', 'error') | return
+" =============================================================================
+" 7. FILETYPES
+" Indentation and formatting are data. One FileType hook applies them. The hook
+" runs after the filetype plugins, so these rules win where they overlap.
+" =============================================================================
+
+filetype plugin indent on
+syntax enable
+
+" [filetypes, width, expandtab]. Filetypes not listed keep the global fallback
+" from section 3.
+let s:indent_rules = [
+  \ [['python', 'rust', 'zig', 'c', 'cpp', 'java', 'kotlin', 'swift', 'd', 'julia',
+  \   'perl', 'php', 'fsharp', 'csharp', 'markdown', 'text'],                   4, 1],
+  \ [['go', 'make'],                                                            4, 0],
+  \ [['csv', 'cobol'],                                                          4, 0],
+  \ [['fortran', 'rst'],                                                        3, 1],
+  \ [['javascript', 'javascriptreact', 'typescript', 'typescriptreact',
+  \   'json', 'jsonc', 'graphql', 'html', 'css', 'scss', 'sass', 'less'],       2, 1],
+  \ [['lua', 'vim', 'ruby', 'sh', 'zsh', 'bash', 'fish', 'sql'],                2, 1],
+  \ [['yaml', 'toml', 'xml', 'xhtml', 'terraform', 'dockerfile'],               2, 1],
+  \ [['elixir', 'erlang', 'haskell', 'ocaml', 'elm', 'scala', 'clojure', 'lisp',
+  \   'vhdl', 'verilog', 'dart', 'r', 'rmd', 'nim', 'crystal', 'tex'],          2, 1],
+  \ ]
+
+" Flatten the table into one lookup: filetype -> {width, expand}
+function! s:IndentTable() abort
+  let l:table = {}
+  for l:rule in s:indent_rules
+    for l:ft in l:rule[0]
+      let l:table[l:ft] = {'width': l:rule[1], 'expand': l:rule[2]}
+    endfor
+  endfor
+  return l:table
+endfunction
+let s:indent_by_ft = s:IndentTable()
+
+" Extra options per filetype, applied with :setlocal
+let s:format_rules = {
+  \ 'markdown':  'textwidth=80 wrap linebreak spell',
+  \ 'text':      'textwidth=80 wrap linebreak spell',
+  \ 'gitcommit': 'textwidth=72 spell formatoptions+=cro',
+  \ 'tex':       'spell',
+  \ 'rst':       'spell',
+  \ 'json':      'foldmethod=syntax',
+  \ 'jsonc':     'foldmethod=syntax',
+  \ }
+
+function! s:ApplyFiletype() abort
+  setlocal formatoptions-=cro
+  let l:rule = get(s:indent_by_ft, &filetype, {})
+  if !empty(l:rule)
+    let &l:shiftwidth  = l:rule.width
+    let &l:tabstop     = l:rule.width
+    let &l:softtabstop = l:rule.width
+    let &l:expandtab   = l:rule.expand
+  endif
+  let l:fmt = get(s:format_rules, &filetype, '')
+  if !empty(l:fmt)
+    execute 'setlocal ' . l:fmt
+  endif
+  if &filetype ==# 'sql'
+    setlocal omnifunc=vim_dadbod_completion#omni
+  endif
+endfunction
+
+augroup VimspireFiletype
+  autocmd!
+  autocmd FileType * call s:ApplyFiletype()
+augroup END
+
+
+" =============================================================================
+" 8. APPEARANCE
+" Background first, then the colourscheme. The lightline theme was chosen in
+" section 5 from the same table in section 2.
+" =============================================================================
+
+function! s:ApplyTheme() abort
+  let &background = s:theme.background
+  try
+    execute 'colorscheme ' . s:theme_name
+  catch
+    colorscheme default
+    call s:Report('warn', 'colourscheme ' . s:theme_name . ' is not installed: run :PlugInstall')
+  endtry
+  silent! call lightline#update()
+endfunction
+call s:ApplyTheme()
+
+" Flip dark and light. A catppuccin flavour is fixed by $VIMSPIRE_THEME, because
+" each flavour is its own colourscheme.
+function! s:ToggleBackground() abort
+  let &background = &background ==# 'dark' ? 'light' : 'dark'
+  silent! call lightline#update()
+endfunction
+
+
+" =============================================================================
+" 9. LANGUAGE INTELLIGENCE (coc.nvim)
+" Wired only when node is present and the coc plugin is installed. Otherwise
+" Vim keeps its built-in keys and nothing in this section runs. Keys go through
+" s:Map, so they join the registry and the duplicate check.
+" =============================================================================
+
+let s:coc_installed = isdirectory(s:home . '/plugged/coc.nvim')
+
+if s:want_coc && s:coc_installed
+
+  " --- Settings ------------------------------------------------------------
+  let g:coc_disable_startup_warning = 1
+  let g:coc_user_config = {
+    \ 'diagnostic.virtualText':    v:false,
+    \ 'hover.autoHide':            v:true,
+    \ 'signature.enable':          v:true,
+    \ 'snippets.ultisnips.enable': v:true,
+    \ 'snippets.snipmate.enable':  v:false,
+    \ }
+  if g:vimspire_format_on_save
+    let g:coc_user_config['coc.preferences.formatOnSaveFiletypes'] = [
+      \ 'python', 'javascript', 'typescript', 'go', 'rust', 'c', 'cpp']
   endif
 
-  call MapGroup('<leader>x', {
-    \ 'x': ':call vimspector#Reset()<CR>',
-    \ 'X': ':call vimspector#ClearBreakpoints()<CR>',
-    \ 'i': ':call vimspector#BalloonEval()<CR>',
-    \ 'w': ':call vimspector#AddWatch()<CR>',
-    \ }, {
-    \ '__name__': '+debug',
-    \ 'x': { 'desc': 'reset' }, 'X': { 'desc': 'clear breakpoints' },
-    \ 'i': { 'desc': 'inspect' }, 'w': { 'desc': 'add watch' },
-    \ })
+  " --- Extensions: a language server's extension is added only when its binary exists
+  let s:coc_servers = [
+    \ ['clangd',        'coc-clangd'],
+    \ ['rust-analyzer', 'coc-rust-analyzer'],
+    \ ['gopls',         'coc-go'],
+    \ ]
+  let g:coc_global_extensions = ['coc-json', 'coc-yaml', 'coc-pyright',
+    \ 'coc-tsserver', 'coc-eslint', 'coc-snippets']
+  call extend(g:coc_global_extensions,
+    \ map(filter(copy(s:coc_servers), 'executable(v:val[0])'), 'v:val[1]'))
 
-  call Map('n', '<F1>',  ':call vimspector#Continue()<CR>', {})
-  call Map('n', '<F2>',  ':call vimspector#StepOver()<CR>', {})
-  call Map('n', '<F3>',  ':call vimspector#StepInto()<CR>', {})
-  call Map('n', '<F4>',  ':call vimspector#StepOut()<CR>', {})
-  call Map('n', '<F10>', ':call vimspector#ToggleBreakpoint()<CR>', {})
-  call Map('n', '<F11>', ':call vimspector#ToggleConditionalBreakpoint()<CR>', {})
-  call Map('n', '<F12>', ':call vimspector#RunToCursor()<CR>', {})
-endfunction
+  " --- Completion: Tab cycles forward, Enter accepts ------------------------
+  function! s:CheckBackspace() abort
+    let l:col = col('.') - 1
+    return !l:col || getline('.')[l:col - 1] =~# '\s'
+  endfunction
 
-function! s:debug_teardown() abort
-  if exists('*vimspector#Reset') | silent! call vimspector#Reset() | endif
-endfunction
+  call s:Map('i', '<Tab>',     'coc#pum#visible() ? coc#pum#next(1) : <SID>CheckBackspace() ? "\<Tab>" : coc#refresh()', 'next item or complete', {'expr': 1})
+  call s:Map('i', '<S-Tab>',   'coc#pum#visible() ? coc#pum#prev(1) : "\<C-h>"', 'previous item', {'expr': 1})
+  call s:Map('i', '<CR>',      'coc#pum#visible() ? coc#pum#confirm() : "\<C-g>u\<CR>\<C-r>=coc#on_enter()\<CR>"', 'accept completion', {'expr': 1})
+  call s:Map('i', '<C-Space>', 'coc#refresh()', 'complete', {'expr': 1})
+  call s:Map('i', '<M-k>',     '<C-\><C-o>:call CocActionAsync("showSignatureHelp")<CR>', 'signature help')
+  call s:Map('i', '<C-l>',     '<Plug>(coc-snippets-expand-jump)', 'expand or jump snippet')
 
-call s:RegisterModule('debug', {
-  \ 'init':     function('s:debug_init'),
-  \ 'teardown': function('s:debug_teardown'),
-  \ 'lazy':     '',
-  \ })
+  " --- Navigation ----------------------------------------------------------
+  call s:Map('n', 'gd', '<Plug>(coc-definition)',      'go to definition')
+  call s:Map('n', 'gy', '<Plug>(coc-type-definition)', 'go to type definition')
+  call s:Map('n', 'gi', '<Plug>(coc-implementation)',  'go to implementation')
+  call s:Map('n', 'gr', '<Plug>(coc-references)',      'find references')
+  call s:Map('n', 'K',  ':call CocActionAsync("doHover")<CR>', 'hover documentation')
+  " ]e and [e stay with vim-unimpaired, which uses them to move lines.
+  " ]g and [g still step through every diagnostic.
+  call s:Map('n', ']g', '<Plug>(coc-diagnostic-next)', 'next diagnostic')
+  call s:Map('n', '[g', '<Plug>(coc-diagnostic-prev)', 'previous diagnostic')
 
-" --- Test (vim-test) ---------------------------------------------------------
+  " --- Code group: <leader>c -----------------------------------------------
+  call s:Group('c', '+code')
+  call s:Leader('cn', '<Plug>(coc-rename)',                 'rename symbol')
+  call s:Leader('ca', '<Plug>(coc-codeaction-cursor)',      'code action')
+  call s:Leader('cf', ':call CocActionAsync("format")<CR>', 'format buffer')
+  call s:Leader('cs', ':CocList outline<CR>',               'outline')
+  call s:Leader('cS', ':CocList -I symbols<CR>',            'workspace symbols')
+  call s:Leader('cd', ':CocList diagnostics<CR>',           'diagnostics')
+  call s:Map('x', '<leader>cf', '<Plug>(coc-format-selected)', 'format selection')
 
-function! s:test_init() abort
-  let g:test#strategy          = 'floaterm'
-  let g:test#python#runner     = 'pytest'
-  let g:test#javascript#runner = 'jest'
-  let g:test#go#runner         = 'gotest'
-  let g:test#rust#runner       = 'cargotest'
-
-  call MapGroup('<leader>t', {
-    \ 't': ':TestNearest<CR>',
-    \ 'T': ':TestFile<CR>',
-    \ 'a': ':TestSuite<CR>',
-    \ 'R': ':TestLast<CR>',
-    \ 'v': ':TestVisit<CR>',
-    \ }, {
-    \ '__name__': '+test',
-    \ 't': { 'desc': 'nearest' }, 'T': { 'desc': 'file' }, 'a': { 'desc': 'suite' },
-    \ 'R': { 'desc': 'last' },    'v': { 'desc': 'visit' },
-    \ })
-endfunction
-
-call s:RegisterModule('test', {
-  \ 'init': function('s:test_init'),
-  \ 'lazy': 'buf',
-  \ })
-
-" --- Database (vim-dadbod) ---------------------------------------------------
-
-function! s:db_init() abort
-  let g:db_ui_use_nerd_fonts = 1
-  let g:db_ui_winwidth       = 40
-  let g:db_ui_save_location  = expand('~/.vim/db_ui')
-  let g:dbs = {}
-  if !empty($DATABASE_DEV_URL)     | let g:dbs['dev']     = $DATABASE_DEV_URL     | endif
-  if !empty($DATABASE_STAGING_URL) | let g:dbs['staging'] = $DATABASE_STAGING_URL | endif
-  if !empty($DATABASE_LOCAL_URL)   | let g:dbs['local']   = $DATABASE_LOCAL_URL   | endif
-
-  call MapGroup('<leader>D', {
-    \ 'u': ':DBUIToggle<CR>',
-    \ 'f': ':DBUIFindBuffer<CR>',
-    \ }, {
-    \ '__name__': '+database',
-    \ 'u': { 'desc': 'toggle UI' }, 'f': { 'desc': 'find buffer' },
-    \ })
-
-  call Augroup('DatabaseSQL', [
-    \ 'FileType sql setlocal omnifunc=vim_dadbod_completion#omni',
-    \ ])
-endfunction
-
-function! s:db_teardown() abort
-  call Augroup('DatabaseSQL', [])
-endfunction
-
-call s:RegisterModule('db', {
-  \ 'init':     function('s:db_init'),
-  \ 'teardown': function('s:db_teardown'),
-  \ 'lazy':     'buf',
-  \ })
-
-" --- REST client (vim-rest-console) ------------------------------------------
-
-function! s:rest_init() abort
-  let g:vrc_curl_opts = {
-    \ '--include':    '',
-    \ '--location':   '',
-    \ '--show-error': '',
-    \ '--silent':     '',
-    \ }
-  let g:vrc_auto_format_response_patterns = {
-    \ 'json': 'python3 -m json.tool',
-    \ 'xml':  'xmllint --format -',
-    \ }
-  let g:vrc_output_buffer_name = '__VRC_OUTPUT__'
-
-  call s:WKSetGroup('<leader>r', '+rest')
-  call Map('n', '<leader>rr', ':call VrcQuery()<CR>', { 'desc': 'rest query' })
-endfunction
-
-call s:RegisterModule('rest', {
-  \ 'init': function('s:rest_init'),
-  \ 'lazy': 'buf',
-  \ })
-
-" --- Dispatch all modules ----------------------------------------------------
-
-call s:LoadModules()
-
+endif
 " =============================================================================
-" LAYER 9: LANGUAGE RUNNERS
+" 10. KEYMAPS
+" Every binding goes through s:Map or s:Leader, so each one is in the registry
+" and gets the duplicate check. Bindings whose plugin or tool is missing are
+" skipped by the gates from section 6. :Vimspire keys prints this table.
+"
+" Leader groups
+"   a ale        b buffer     c code       d diff       D database
+"   e files      f find       g git        h hunk       l location
+"   m markdown   q quickfix   r rest       s search      S session
+"   t test       T terminal   u toggle     v vimspire   w window
+"   x debug      y clipboard
 " =============================================================================
 
-call RegisterRunner('python',     { 'run': 'python3 {fp}',                   'test': 'python3 -m pytest {dn}' })
-call RegisterRunner('javascript', { 'run': 'node {fp}',                       'test': 'npm test' })
-call RegisterRunner('typescript', { 'run': 'ts-node {fp}',                    'test': 'npm test', 'compile': 'tsc {fp}' })
-call RegisterRunner('go',         { 'run': 'go run {fp}',                     'test': 'go test ./...', 'build': 'go build -o {bn} {fp}' })
-call RegisterRunner('rust',       { 'run': 'cargo run',                       'test': 'cargo test', 'build': 'cargo build --release', 'compile': 'rustc {fp}' })
-call RegisterRunner('c',          { 'run': './{bn}',                          'compile': 'gcc -Wall -O2 -g {fp} -o {bn} -lm' })
-call RegisterRunner('cpp',        { 'run': './{bn}',                          'compile': 'g++ -Wall -O2 -g -std=c++17 {fp} -o {bn} -lm' })
-call RegisterRunner('java',       { 'compile': 'javac {fp}',                  'run': 'java -cp {dn} {bn}' })
-call RegisterRunner('zig',        { 'run': 'zig run {fp}',                    'build': 'zig build', 'test': 'zig test {fp}' })
-call RegisterRunner('kotlin',     { 'compile': 'kotlinc {fp} -include-runtime -d {bn}.jar', 'run': 'java -jar {bn}.jar' })
-call RegisterRunner('sh',         { 'run': 'bash {fp}' })
-call RegisterRunner('lua',        { 'run': 'lua {fp}' })
-call RegisterRunner('ruby',       { 'run': 'ruby {fp}',                       'test': 'ruby -Itest {fp}' })
-call RegisterRunner('perl',       { 'run': 'perl {fp}' })
-call RegisterRunner('php',        { 'run': 'php {fp}' })
-call RegisterRunner('elixir',     { 'run': 'elixir {fp}',                     'test': 'mix test' })
-call RegisterRunner('haskell',    { 'run': 'runghc {fp}',                     'compile': 'ghc -O2 {fp} -o {bn}' })
-call RegisterRunner('fortran',    { 'compile': 'gfortran -O2 {fp} -o {bn}',   'run': './{bn}' })
-call RegisterRunner('cobol',      { 'compile': 'cobc -x {fp} -o {bn}',        'run': './{bn}' })
-call RegisterRunner('julia',      { 'run': 'julia {fp}' })
-call RegisterRunner('r',          { 'run': 'Rscript {fp}' })
-call RegisterRunner('nim',        { 'run': 'nim c -r {fp}',                   'build': 'nim c -d:release {fp}' })
-call RegisterRunner('crystal',    { 'run': 'crystal run {fp}',                'build': 'crystal build --release {fp}' })
-call RegisterRunner('d',          { 'compile': 'dmd {fp} -of={bn}',           'run': './{bn}' })
+" --- Motion and search -------------------------------------------------------
+call s:Map('nx',  'j',  'gj',                   'down by screen line')
+call s:Map('nx',  'k',  'gk',                   'up by screen line')
+call s:Map('n',   'n',  'nzzzv',                'next match, centred')
+call s:Map('n',   'N',  'Nzzzv',                'previous match, centred')
+call s:Map('nxo', '*',  '<Plug>(asterisk-z*)',  'search word forward, keep cursor')
+call s:Map('nxo', '#',  '<Plug>(asterisk-z#)',  'search word backward, keep cursor')
+call s:Map('nxo', 'g*', '<Plug>(asterisk-gz*)', 'search partial word forward')
+call s:Map('nxo', 'g#', '<Plug>(asterisk-gz#)', 'search partial word backward')
+call s:Map('nx',  'ga', '<Plug>(EasyAlign)',    'align')
+
+" --- Saving and buffers ------------------------------------------------------
+call s:Map('n', '<C-s>', ':write<CR>',       'save')
+call s:Map('i', '<C-s>', '<C-o>:write<CR>',  'save')
+" These replace vim-unimpaired's buffer keys and skip UI buffers
+call s:Map('n', ']b', ':<C-u>call <SID>BufferStep(1)<CR>',  'next file buffer')
+call s:Map('n', '[b', ':<C-u>call <SID>BufferStep(-1)<CR>', 'previous file buffer')
+
+" --- Windows: Vim splits and tmux panes share these keys ---------------------
+call s:Map('n', '<C-h>', ':TmuxNavigateLeft<CR>',  'window or pane left')
+call s:Map('n', '<C-j>', ':TmuxNavigateDown<CR>',  'window or pane down')
+call s:Map('n', '<C-k>', ':TmuxNavigateUp<CR>',    'window or pane up')
+call s:Map('n', '<C-l>', ':TmuxNavigateRight<CR>', 'window or pane right')
+
+" --- Terminal (floaterm) -----------------------------------------------------
+call s:Map('n', '<C-\>', ':FloatermToggle<CR>',           'toggle terminal')
+call s:Map('t', '<C-\>', '<C-\><C-n>:FloatermToggle<CR>', 'toggle terminal')
+
+" --- Run, compile, build, test (runners live in section 11) ------------------
+call s:Map('n', '<F5>', ':<C-u>call <SID>RunAction("run")<CR>',     'run file')
+call s:Map('n', '<F6>', ':<C-u>call <SID>RunAction("compile")<CR>', 'compile file')
+call s:Map('n', '<F7>', ':<C-u>call <SID>RunAction("build")<CR>',   'build project')
+call s:Map('n', '<F8>', ':<C-u>call <SID>RunAction("test")<CR>',    'run tests')
+
+" --- Gated: git hunks, lint, debugger ----------------------------------------
+if s:gates.git
+  call s:Map('n', ']h', '<Plug>(GitGutterNextHunk)', 'next hunk')
+  call s:Map('n', '[h', '<Plug>(GitGutterPrevHunk)', 'previous hunk')
+endif
+
+if s:gates.ale
+  call s:Map('n', ']a', '<Plug>(ale_next_wrap)',     'next lint issue')
+  call s:Map('n', '[a', '<Plug>(ale_previous_wrap)', 'previous lint issue')
+  call s:Group('a', '+ale')
+  call s:Leader('an', ':ALENextWrap<CR>',     'next issue')
+  call s:Leader('ap', ':ALEPreviousWrap<CR>', 'previous issue')
+  call s:Leader('af', ':ALEFix<CR>',          'fix file')
+  call s:Leader('ad', ':ALEDetail<CR>',       'issue detail')
+endif
+
+if s:gates.debug
+  call s:Map('n', '<F1>',  ':call vimspector#Continue()<CR>',                  'debug: continue')
+  call s:Map('n', '<F2>',  ':call vimspector#StepOver()<CR>',                  'debug: step over')
+  call s:Map('n', '<F3>',  ':call vimspector#StepInto()<CR>',                  'debug: step into')
+  call s:Map('n', '<F4>',  ':call vimspector#StepOut()<CR>',                   'debug: step out')
+  call s:Map('n', '<F10>', ':call vimspector#ToggleBreakpoint()<CR>',          'debug: breakpoint')
+  call s:Map('n', '<F11>', ':call vimspector#ToggleConditionalBreakpoint()<CR>', 'debug: conditional breakpoint')
+  call s:Map('n', '<F12>', ':call vimspector#RunToCursor()<CR>',               'debug: run to cursor')
+  call s:Group('x', '+debug')
+  call s:Leader('xx', ':call vimspector#Reset()<CR>',            'reset')
+  call s:Leader('xX', ':call vimspector#ClearBreakpoints()<CR>', 'clear breakpoints')
+  call s:Leader('xi', ':call vimspector#BalloonEval()<CR>',      'inspect')
+  call s:Leader('xw', ':call vimspector#AddWatch()<CR>',         'add watch')
+endif
+
+" --- Files and vimspire ------------------------------------------------------
+call s:Leader('e', ':Fern . -drawer -reveal=% -toggle<CR>', 'file tree')
+call s:Leader('E', ':Fern . -drawer -reveal=%<CR>',         'reveal this file in tree')
+
+call s:Group('v', '+vimspire')
+call s:Leader('vd', ':Vimspire doctor<CR>', 'doctor')
+call s:Leader('vk', ':Vimspire keys<CR>',   'keys sheet')
+call s:Leader('vi', ':Vimspire info<CR>',   'info')
+call s:Leader('vt', ':Vimspire timing<CR>', 'startup timing')
+call s:Leader('vl', ':Vimspire lint<CR>',   'lint this vimrc')
+call s:Leader('vr', ':Vimspire reload<CR>', 'reload config')
+call s:Leader('ve', ':edit $MYVIMRC<CR>',   'edit config')
+call s:Leader('vp', ':Vimspire root<CR>',   'project root')
+
+" --- Find (fzf) --------------------------------------------------------------
+if s:gates.fzf
+  call s:Group('f', '+find')
+  call s:Leader('ff', ':Files<CR>',       'files')
+  call s:Leader('fg', ':GFiles<CR>',      'git files')
+  call s:Leader('fb', ':Buffers<CR>',     'buffers')
+  call s:Leader('fh', ':History<CR>',     'file history')
+  call s:Leader('fr', ':Rg<CR>',          'ripgrep')
+  call s:Leader('fl', ':Lines<CR>',       'lines in buffer')
+  call s:Leader('fc', ':Commands<CR>',    'commands')
+  call s:Leader('fk', ':Maps<CR>',        'keymaps')
+  call s:Leader('fm', ':Marks<CR>',       'marks')
+  call s:Leader('fp', ':Files %:h<CR>',   'files in this directory')
+  if s:gates.ctags
+    call s:Leader('ft', ':Tags<CR>',      'tags')
+  endif
+endif
+
+" --- Buffers, windows, quickfix, location list -------------------------------
+call s:Group('b', '+buffer')
+call s:Leader('bb', '<C-^>',               'last buffer')
+call s:Leader('bd', ':bdelete<CR>',        'delete')
+call s:Leader('bD', ':bdelete!<CR>',       'force delete')
+call s:Leader('bc', ':Vimspire clean<CR>', 'close saved buffers')
+
+call s:Group('w', '+window')
+call s:Leader('wv', ':vsplit<CR>',             'vertical split')
+call s:Leader('ws', ':split<CR>',              'horizontal split')
+call s:Leader('wc', ':close<CR>',              'close')
+call s:Leader('wo', ':only<CR>',               'close all others')
+call s:Leader('w=', '<C-w>=',                  'equalise')
+call s:Leader('wz', ':MaximizerToggle<CR>',    'maximise toggle')
+call s:Leader('wq', ':quit<CR>',               'quit window')
+call s:Leader('w+', ':resize +2<CR>',          'taller')
+call s:Leader('w-', ':resize -2<CR>',          'shorter')
+call s:Leader('w[', ':vertical resize -2<CR>', 'narrower')
+call s:Leader('w]', ':vertical resize +2<CR>', 'wider')
+
+call s:Group('q', '+quickfix')
+call s:Leader('qo', ':copen<CR>',     'open')
+call s:Leader('qc', ':cclose<CR>',    'close')
+call s:Leader('qn', ':cnext<CR>',     'next')
+call s:Leader('qp', ':cprevious<CR>', 'previous')
+call s:Leader('qq', ':qa<CR>',        'quit all (refuses unsaved)')
+call s:Leader('qQ', ':qa!<CR>',       'quit all, discard changes')
+
+call s:Group('l', '+location')
+call s:Leader('lo', ':lopen<CR>',     'open')
+call s:Leader('lc', ':lclose<CR>',    'close')
+call s:Leader('ln', ':lnext<CR>',     'next')
+call s:Leader('lp', ':lprevious<CR>', 'previous')
+
+" --- Search ------------------------------------------------------------------
+call s:Group('s', '+search')
+call s:Leader('sc', ':nohlsearch<CR>', 'clear highlight')
+call s:Leader('sr', ':%s/\<<C-r><C-w>\>//gc<Left><Left><Left>', 'replace word under cursor', {'silent': 0})
+call s:Map('x', '<leader>sr', '"hy:%s/<C-r>h//gc<Left><Left><Left>', 'replace selection', {'silent': 0})
+
+" --- Git (gated: git) --------------------------------------------------------
+if s:gates.git
+  call s:Group('g', '+git')
+  call s:Leader('gg', ':Git<CR>',           'status')
+  call s:Leader('gc', ':Git commit<CR>',    'commit')
+  call s:Leader('gp', ':Git push<CR>',      'push')
+  call s:Leader('gf', ':Git fetch<CR>',     'fetch')
+  call s:Leader('gm', ':Git merge<CR>',     'merge')
+  call s:Leader('gR', ':Git rebase<CR>',    'rebase')
+  call s:Leader('gA', ':Git add %<CR>',     'stage this file')
+  call s:Leader('gS', ':Git stash<CR>',     'stash')
+  call s:Leader('gP', ':Git stash pop<CR>', 'stash pop')
+  call s:Leader('gl', ':GV<CR>',            'commit log')
+  call s:Leader('gL', ':GV!<CR>',           'log of this file')
+  call s:Leader('gd', ':Gdiffsplit<CR>',    'diff against index')
+  call s:Leader('gb', ':Git blame<CR>',     'blame')
+  call s:Leader('gB', ':GBrowse<CR>',       'open on remote')
+
+  call s:Group('h', '+hunk')
+  call s:Leader('hs', ':GitGutterStageHunk<CR>',   'stage hunk')
+  call s:Leader('hu', ':GitGutterUndoHunk<CR>',    'undo hunk')
+  call s:Leader('hp', ':GitGutterPreviewHunk<CR>', 'preview hunk')
+
+  " dg and dp exist only in diff mode (section 4), so they get labels only
+  call s:Group('d', '+diff')
+  call s:Leader('dc', ':DiffConflicts<CR>', 'resolve merge conflicts')
+  call s:WKSet('dg', 'take hunk (diff mode only)')
+  call s:WKSet('dp', 'put hunk (diff mode only)')
+endif
+
+" --- Test, terminal, markdown, REST, database --------------------------------
+call s:Group('t', '+test')
+call s:Leader('tt', ':TestNearest<CR>', 'nearest')
+call s:Leader('tf', ':TestFile<CR>',    'file')
+call s:Leader('ta', ':TestSuite<CR>',   'suite')
+call s:Leader('tl', ':TestLast<CR>',    'last')
+call s:Leader('tv', ':TestVisit<CR>',   'visit output')
+
+call s:Group('T', '+terminal')
+call s:Leader('Tn', ':FloatermNew<CR>',  'new')
+call s:Leader('Tk', ':FloatermKill<CR>', 'kill')
+call s:Leader('Tl', ':FloatermNext<CR>', 'next')
+call s:Leader('Th', ':FloatermPrev<CR>', 'previous')
+call s:Map('x', '<leader>Ts', ':FloatermSend<CR>', 'send selection to terminal')
+call s:WKSet('Ts', 'send selection (visual mode)')
+
+if s:gates.node
+  call s:Group('m', '+markdown')
+  call s:Leader('mp', ':MarkdownPreview<CR>',     'preview')
+  call s:Leader('ms', ':MarkdownPreviewStop<CR>', 'stop preview')
+endif
+
+call s:Group('r', '+rest')
+call s:Leader('rr', ':call VrcQuery()<CR>', 'run request under cursor')
+
+call s:Group('D', '+database')
+call s:Leader('Du', ':DBUIToggle<CR>',     'toggle UI')
+call s:Leader('Df', ':DBUIFindBuffer<CR>', 'find buffer')
+
+" --- Toggles and sessions ----------------------------------------------------
+call s:Group('u', '+toggle')
+call s:Leader('un', ':set number!<CR>',                   'line numbers')
+call s:Leader('ur', ':set relativenumber!<CR>',           'relative numbers')
+call s:Leader('uw', ':set wrap!<CR>',                     'wrap')
+call s:Leader('us', ':set spell!<CR>',                    'spell')
+call s:Leader('uh', ':set hlsearch!<CR>',                 'search highlight')
+call s:Leader('uc', ':set cursorline!<CR>',               'cursor line')
+call s:Leader('ul', ':set list!<CR>',                     'invisible characters')
+call s:Leader('ub', ':call <SID>ToggleBackground()<CR>',  'dark / light')
+call s:Leader('ui', ':IndentGuidesToggle<CR>',            'indent guides')
+call s:Leader('ux', ':ContextToggle<CR>',                 'sticky context')
+call s:Leader('uu', ':UndotreeToggle<CR>',                'undo tree')
+if s:gates.ctags
+  call s:Leader('ut', ':TagbarToggle<CR>',                'tagbar')
+endif
+
+call s:Group('S', '+session')
+call s:Leader('SS', ':SSave<CR>',     'save')
+call s:Leader('SL', ':SLoad<CR>',     'load')
+call s:Leader('Sd', ':SDelete<CR>',   'delete')
+call s:Leader('Sc', ':SClose<CR>',    'close')
+call s:Leader('So', ':Obsession<CR>', 'obsession (auto-save) toggle')
+call s:Leader('St', ':Startify<CR>',  'start screen')
+
+" --- Clipboard (only when a clipboard was detected in section 2) -------------
+if s:clip['mode'] !=# 'none'
+  call s:Group('y', '+clipboard')
+  call s:Leader('yp', '"+p',  'paste after')
+  call s:Leader('yP', '"+P',  'paste before')
+  call s:Leader('yy', '"+yy', 'yank line')
+  call s:Map('x', '<leader>y', '"+y', 'yank selection')
+endif
+
+" --- which-key: <Space> waits for the rest of the sequence, then shows the tree
+if isdirectory(s:home . '/plugged/vim-which-key')
+  call s:Map('n', '<leader>', ":<C-u>WhichKey '<Space>'<CR>", 'which-key menu')
+  call which_key#register('<Space>', 'g:which_key_map')
+endif
+
+
+" =============================================================================
+" 11. COMMANDS AND RUNNERS
+" =============================================================================
+
+" --- Runners: F5 to F8 -------------------------------------------------------
+" {fp} full path · {dn} directory · {bn} name without extension
+" Override any filetype from ~/.vim/local/before.vim through g:vimspire_runners.
+" A filetype you define replaces the default entry for that filetype.
+let s:default_runners = {
+  \ 'python':     {'run': 'python3 {fp}', 'test': 'python3 -m pytest {dn}'},
+  \ 'javascript': {'run': 'node {fp}', 'test': 'npm test'},
+  \ 'typescript': {'run': 'ts-node {fp}', 'compile': 'tsc {fp}', 'test': 'npm test'},
+  \ 'go':         {'run': 'go run {fp}', 'build': 'go build -o {bn} {fp}', 'test': 'go test ./...'},
+  \ 'rust':       {'run': 'cargo run', 'build': 'cargo build --release', 'test': 'cargo test'},
+  \ 'c':          {'run': './{bn}', 'compile': 'gcc -Wall -O2 -g {fp} -o {bn} -lm'},
+  \ 'cpp':        {'run': './{bn}', 'compile': 'g++ -Wall -O2 -g -std=c++17 {fp} -o {bn}'},
+  \ 'java':       {'run': 'java -cp {dn} {bn}', 'compile': 'javac {fp}'},
+  \ 'kotlin':     {'run': 'java -jar {bn}.jar', 'compile': 'kotlinc {fp} -include-runtime -d {bn}.jar'},
+  \ 'zig':        {'run': 'zig run {fp}', 'build': 'zig build', 'test': 'zig test {fp}'},
+  \ 'ruby':       {'run': 'ruby {fp}', 'test': 'ruby -Itest {fp}'},
+  \ 'perl':       {'run': 'perl {fp}'},
+  \ 'php':        {'run': 'php {fp}'},
+  \ 'lua':        {'run': 'lua {fp}'},
+  \ 'sh':         {'run': 'bash {fp}'},
+  \ 'elixir':     {'run': 'elixir {fp}', 'test': 'mix test'},
+  \ 'haskell':    {'run': 'runghc {fp}', 'compile': 'ghc -O2 {fp} -o {bn}'},
+  \ 'fortran':    {'compile': 'gfortran -O2 {fp} -o {bn}', 'run': './{bn}'},
+  \ 'cobol':      {'compile': 'cobc -x {fp} -o {bn}', 'run': './{bn}'},
+  \ 'julia':      {'run': 'julia {fp}'},
+  \ 'r':          {'run': 'Rscript {fp}'},
+  \ 'nim':        {'run': 'nim c -r {fp}', 'build': 'nim c -d:release {fp}'},
+  \ 'crystal':    {'run': 'crystal run {fp}', 'build': 'crystal build --release {fp}'},
+  \ 'd':          {'compile': 'dmd {fp} -of={bn}', 'run': './{bn}'},
+  \ }
+let s:runners = extend(copy(s:default_runners), g:vimspire_runners, 'force')
 
 function! s:RunAction(action) abort
-  let l:ft = &filetype
   let l:fp = expand('%:p')
   if !filereadable(l:fp)
-    call Log('File not readable: ' . l:fp, 'error') | return
+    call s:Notify('save the file first', 'ErrorMsg')
+    return
   endif
-  let l:cmd = get(get(s:runners, l:ft, {}), a:action, '')
+  let l:cmd = get(get(s:runners, &filetype, {}), a:action, '')
   if empty(l:cmd)
-    call Log('No ' . a:action . ' for filetype: ' . l:ft, 'warn') | return
+    call s:Notify('no "' . a:action . '" for filetype ' . &filetype, 'WarningMsg')
+    return
   endif
-  if &modified | write | endif
+  if &modified
+    write
+  endif
   let l:subs = {
     \ 'fp': fnameescape(l:fp),
-    \ 'dn': fnameescape(fnamemodify(l:fp, ':h')),
-    \ 'fn': fnameescape(expand('%:t')),
+    \ 'dn': fnameescape(expand('%:p:h')),
     \ 'bn': fnameescape(expand('%:t:r')),
     \ }
   let l:cmd = substitute(l:cmd, '{\(\w\+\)}', '\=get(l:subs, submatch(1), submatch(0))', 'g')
   execute 'FloatermNew --autoclose=0 ' . l:cmd
 endfunction
 
-" =============================================================================
-" LAYER 10: EVENT HANDLERS
-" =============================================================================
+" --- Diagnostics and utilities -----------------------------------------------
 
-function! s:HandleLargeFile() abort
-  let l:size = getfsize(expand('<afile>:p'))
-  if l:size < 0 | return | endif
-  if l:size > 10485760
-    setlocal eventignore+=FileType bufhidden=unload undolevels=-1
-    setlocal noundofile noswapfile syntax=off nowrap nocursorline norelativenumber
-    call Log('Large file: performance mode active', 'info')
-    return
-  endif
-  if l:size > 500000
-    let b:context_enabled            = 0
-    let b:matchup_matchparen_enabled = 0
-  endif
-endfunction
-
-function! s:StripTrailing() abort
-  if &modifiable && &filetype !~# '\v^(markdown|diff|cobol)$'
-    let l:view = winsaveview()
-    silent! %s/\s\+$//e
-    call winrestview(l:view)
-  endif
-endfunction
-
-function! s:MkdirOnSave() abort
-  let l:dir = expand('%:p:h')
-  if !isdirectory(l:dir) | call mkdir(l:dir, 'p') | endif
-endfunction
-
-function! s:RestoreCursor() abort
-  if line("'\"") > 0 && line("'\"") <= line("$") && &filetype !~# 'commit'
-    execute "normal! g`\""
-  endif
-endfunction
-
-function! s:FlashYank() abort
-  if !exists('*matchaddpos') | return | endif
-  if empty(v:event.regcontents) | return | endif
-  let l:vstart = getpos("'[")
-  let l:vend   = getpos("']")
-  if l:vstart[1] <= 0 || l:vend[1] <= 0 | return | endif
-  if (l:vend[1] - l:vstart[1]) > 50 | return | endif
-  " FIX: Use v:maxcol instead of the magic number 2147483647.
-  if v:event.regtype ==# 'V' || l:vend[2] >= v:maxcol
-    let l:pat = '\%>' . (l:vstart[1] - 1) . 'l\%<' . (l:vend[1] + 1) . 'l'
+function! s:Doctor() abort
+  let l:lines = ['VIMSPIRE DOCTOR  v' . s:version, '', '--- recorded at startup ---']
+  if empty(s:issues)
+    call add(l:lines, '  all clear')
   else
-    let l:pat = '\%' . l:vstart[1] . 'l\%' . l:vstart[2] . 'c\_.*\%'
-      \ . l:vend[1] . 'l\%' . l:vend[2] . 'c'
+    call extend(l:lines, map(copy(s:issues), '"  " . v:val'))
   endif
-  call timer_start(0, {-> s:DoFlash(l:pat)})
-endfunction
-
-function! s:DoFlash(pat) abort
-  let l:id = matchadd('IncSearch', a:pat)
-  if l:id < 0 | return | endif
-  call timer_start(250, {-> execute('silent! call matchdelete(' . l:id . ')', '')})
-endfunction
-
-call Augroup('VimrcEvents', [
-  \ 'BufReadPre  *             call s:Safe("HandleLargeFile", function("s:HandleLargeFile"))',
-  \ 'BufWritePre *             call s:Safe("StripTrailing",   function("s:StripTrailing"))',
-  \ 'BufWritePre *             call s:Safe("MkdirOnSave",     function("s:MkdirOnSave"))',
-  \ 'BufReadPost *             call s:Safe("RestoreCursor",   function("s:RestoreCursor"))',
-  \ 'TextYankPost *            call s:Safe("FlashYank",       function("s:FlashYank"))',
-  \ 'VimResized  *             wincmd =',
-  \ 'TerminalOpen *            setlocal nonumber norelativenumber signcolumn=no nospell',
-  \ 'FocusGained,BufEnter *   if !s:IsSpecialBuffer() | silent checktime | endif',
-  \ ])
-
-" =============================================================================
-" LAYER 11: FILETYPE INDENTATION
-" =============================================================================
-
-call Augroup('FileTypeIndent', [
-  \ 'FileType python                           setlocal ts=4 sw=4 expandtab',
-  \ 'FileType javascript,typescript            setlocal ts=2 sw=2 expandtab',
-  \ 'FileType javascriptreact,typescriptreact  setlocal ts=2 sw=2 expandtab',
-  \ 'FileType html,css,scss,sass,less          setlocal ts=2 sw=2 expandtab',
-  \ 'FileType json,jsonc                       setlocal ts=2 sw=2 expandtab foldmethod=syntax',
-  \ 'FileType graphql                          setlocal ts=2 sw=2 expandtab',
-  \ 'FileType go,make                          setlocal ts=4 sw=4 noexpandtab',
-  \ 'FileType c,cpp                            setlocal ts=4 sw=4 expandtab',
-  \ 'FileType rust                             setlocal ts=4 sw=4 expandtab',
-  \ 'FileType zig                              setlocal ts=4 sw=4 expandtab',
-  \ 'FileType java,kotlin                      setlocal ts=4 sw=4 expandtab',
-  \ 'FileType lua,vim,ruby                     setlocal ts=2 sw=2 expandtab',
-  \ 'FileType sh,zsh,bash,fish                 setlocal ts=2 sw=2 expandtab',
-  \ 'FileType perl,php                         setlocal ts=4 sw=4 expandtab',
-  \ 'FileType elixir,erlang                    setlocal ts=2 sw=2 expandtab',
-  \ 'FileType haskell,ocaml,elm                setlocal ts=2 sw=2 expandtab',
-  \ 'FileType scala,clojure,lisp               setlocal ts=2 sw=2 expandtab',
-  \ 'FileType fsharp,csharp                    setlocal ts=4 sw=4 expandtab',
-  \ 'FileType yaml,toml                        setlocal ts=2 sw=2 expandtab',
-  \ 'FileType xml,xhtml                        setlocal ts=2 sw=2 expandtab',
-  \ 'FileType sql                              setlocal ts=2 sw=2 expandtab',
-  \ 'FileType csv                              setlocal ts=4 sw=4 noexpandtab',
-  \ 'FileType terraform                        setlocal ts=2 sw=2 expandtab',
-  \ 'FileType dockerfile                       setlocal ts=2 sw=2 expandtab',
-  \ 'FileType fortran                          setlocal ts=3 sw=3 expandtab',
-  \ 'FileType cobol                            setlocal ts=4 sw=4 noexpandtab',
-  \ 'FileType vhdl,verilog                     setlocal ts=2 sw=2 expandtab',
-  \ 'FileType markdown,text    setlocal ts=4 sw=4 expandtab spell textwidth=80 wrap linebreak foldmethod=manual',
-  \ 'FileType gitcommit                        setlocal spell textwidth=72',
-  \ 'FileType tex                              setlocal ts=2 sw=2 expandtab spell',
-  \ 'FileType rst                              setlocal ts=3 sw=3 expandtab spell',
-  \ 'FileType swift                            setlocal ts=4 sw=4 expandtab',
-  \ 'FileType dart                             setlocal ts=2 sw=2 expandtab',
-  \ 'FileType r,rmd                            setlocal ts=2 sw=2 expandtab',
-  \ 'FileType julia                            setlocal ts=4 sw=4 expandtab',
-  \ 'FileType nim                              setlocal ts=2 sw=2 expandtab',
-  \ 'FileType crystal                          setlocal ts=2 sw=2 expandtab',
-  \ 'FileType d                                setlocal ts=4 sw=4 expandtab',
-  \ ])
-
-" =============================================================================
-" LAYER 12: COMMANDS & UTILITIES
-" =============================================================================
-
-function! s:InitProjectRoot() abort
-  if empty(expand('%')) | return | endif
-  let l:dir  = expand('%:p:h')
-  let l:prev = ''
-  while l:dir !=# l:prev
-    for l:m in s:root_markers
-      if isdirectory(l:dir . '/' . l:m) || filereadable(l:dir . '/' . l:m)
-        call SetState('project_root', l:dir)
-        if haslocaldir() && getcwd(winnr()) ==# l:dir | return | endif
-        execute 'lcd ' . fnameescape(l:dir)
-        return
-      endif
+  call extend(l:lines, ['', '--- right now ---'])
+  let l:absent = sort(s:MissingPlugins())
+  if empty(l:absent)
+    call add(l:lines, '  every declared plugin is installed')
+  else
+    for l:name in l:absent
+      call add(l:lines, '  WARN  not installed: ' . l:name . '  (run :PlugInstall)')
     endfor
-    let l:prev = l:dir
-    let l:dir  = fnamemodify(l:dir, ':h')
-  endwhile
-  call Log('Project root not found', 'warn')
-endfunction
-
-call Augroup('ProjectRoot', [
-  \ 'VimEnter    *      call s:InitProjectRoot()',
-  \ 'DirChanged  global call s:InitProjectRoot()',
-  \ ])
-
-function! s:LspRestart() abort
-  if exists(':CocRestart') | execute 'CocRestart' | endif
-endfunction
-
-call RegisterTask('project:root', { 'run': function('s:InitProjectRoot') })
-call RegisterTask('lsp:restart',  { 'run': function('s:LspRestart') })
-
-function! s:VimInfo() abort
-  echo '========== Vim IDE Info =========='
-  echo printf('Version     : Vim %d.%d (v:version=%d)',
-    \ v:version/100, v:version%100, v:version)
-  echo 'Config      : ' . $MYVIMRC
-  echo 'Filetype    : ' . &filetype
-  echo 'Theme       : ' . (exists('g:colors_name') ? g:colors_name : 'none') . ' (' . &background . ')'
-  echo '$VIM_THEME  : ' . (!empty($VIM_THEME) ? $VIM_THEME : '(not set → catppuccin_mocha)')
-  echo 'coc.nvim    : ' . (exists('g:did_coc_loaded') ? 'loaded' : 'NOT loaded')
-  echo 'Diagnostics : ' . g:vimide_diagnostics
-  echo 'Minimal mode: ' . (g:vimide_minimal ? 'on' : 'off')
-  echo 'smoothscroll: ' . (has('patch-9.0.0640') ? 'native' : 'unavailable')
-  echo 'Lazy mode   : ' . (g:vimide_lazy_aggressive ? 'on' : 'off')
-  echo 'Project root: ' . State('project_root')
-  let l:lt = State('last_task')
-  echo 'Last task   : ' . (type(l:lt) == type({}) ? get(l:lt, 'name', '(none)') : '(none)')
-  echo 'Plugin lock : ' . (filereadable(g:vimide_lockfile) ? g:vimide_lockfile : 'none — run :PlugLock')
-  echo '--- modules ---'
-  for [l:name, l:m] in items(s:modules)
-    let l:status = !l:m.enabled        ? 'off'
-      \          : l:m.loaded          ? 'loaded'
-      \          : l:m.lazy !=# ''     ? 'lazy/' . l:m.lazy
-      \          :                       'enabled/pending'
-    echo printf('  %-10s: %s', l:name, l:status)
-  endfor
-  echo '--- tools (✓ = found in PATH) ---'
-  for l:t in ['node', 'python3', 'git', 'rg', 'bat', 'gopls', 'tmux',
-    \          'rustc', 'cargo', 'go', 'tsc', 'java', 'lua', 'ruby', 'elixir', 'vint']
-    echo printf('  %-12s: %s', l:t, executable(l:t) ? '✓' : '✗ not found')
-  endfor
-  echo '=================================='
-endfunction
-
-function! s:CleanBuffers() abort
-  let l:cur     = bufnr('%')
-  let l:closed  = 0
-  let l:skipped = 0
-  for i in range(1, bufnr('$'))
-    if !buflisted(i) || i == l:cur | continue | endif
-    if getbufvar(i, '&modified') || getbufvar(i, '&buftype') !=# ''
-      let l:skipped += 1 | continue
-    endif
-    silent! execute 'bdelete ' . i
-    let l:closed += 1
-  endfor
-  call Log(printf('Closed %d buffer(s), skipped %d (modified or special)', l:closed, l:skipped), 'info')
-endfunction
-
-function! s:RenameFile(new) abort
-  let l:old     = expand('%:p')
-  let l:new_abs = fnamemodify(a:new, ':p')
-  if l:old ==# l:new_abs
-    call Log('Source and destination are the same', 'warn') | return
   endif
-  if rename(l:old, l:new_abs) != 0
-    call Log('Rename failed: ' . l:new_abs, 'error') | return
-  endif
-  execute 'edit ' . fnameescape(l:new_abs)
-  let l:old_nr = bufnr(l:old)
-  if l:old_nr > 0 | silent! execute 'bwipeout ' . l:old_nr | endif
-  call Log('Renamed to ' . a:new, 'info')
+  call extend(l:lines, ['', '--- features wired this session ---'])
+  for l:gate in sort(keys(s:gates))
+    call add(l:lines, printf('  %-8s %s', l:gate, s:gates[l:gate] ? 'on' : 'off'))
+  endfor
+  call s:Scratch('vimspire://doctor', l:lines)
 endfunction
 
-function! s:CheckCocSettings() abort
-  let l:path = expand('~/.vim/coc-settings.json')
-  if !filereadable(l:path)
-    call Log('coc-settings.json not found at ' . l:path, 'warn') | return
-  endif
-  try
-    let l:cfg = json_decode(join(readfile(l:path), "\n"))
-  catch
-    call Log('coc-settings.json is not valid JSON', 'error') | return
-  endtry
-  let l:required = [
-    \ 'diagnostic.errorSign', 'diagnostic.warningSign',
-    \ 'diagnostic.infoSign',  'diagnostic.hintSign',
-    \ 'diagnostic.virtualText', 'signature.enable', 'hover.autoHide',
-    \ 'snippets.enable', 'coc.preferences.formatOnSaveFiletypes'
+function! s:Info() abort
+  let l:dbs = map(copy(g:dbs), 'v:val.name')
+  let l:lines = [
+    \ 'VIMSPIRE  v' . s:version,
+    \ '',
+    \ printf('vim         %d.%d  (%s)', v:version / 100, v:version % 100, s:platform),
+    \ 'config      ' . $MYVIMRC,
+    \ 'hooks       ' . s:home . '/local/{before,after}.vim',
+    \ 'theme       ' . s:theme_name . ' (' . &background . ')',
+    \ 'clipboard   ' . s:clip['mode'] . (empty(s:clip['provider']) ? '' : ' via ' . s:clip['provider']['name']),
+    \ 'plugins     ' . len(get(g:, 'plugs', {})) . ' declared',
+    \ 'startup     ' . get(g:, 'vimspire_startup_ms', 0) . ' ms',
+    \ 'databases   ' . (empty(l:dbs) ? 'none' : join(l:dbs, ', ')) . '  (urls hidden)',
+    \ 'lockfile    ' . (filereadable(s:lockfile) ? 'present' : 'absent'),
+    \ '',
+    \ '--- tools on PATH ---',
     \ ]
-  let l:missing = filter(copy(l:required), {_, v -> !has_key(l:cfg, v)})
-  if empty(l:missing)
-    call Log('coc-settings.json looks complete', 'info')
-  else
-    call Log('coc-settings.json missing keys: ' . join(l:missing, ', '), 'warn')
-  endif
+  for l:tool in ['node', 'git', 'rg', 'fzf', 'bat', 'ctags', 'tmux', 'go', 'goimports', 'vint', 'xmllint']
+    call add(l:lines, printf('  %-10s %s', l:tool, executable(l:tool) ? 'yes' : 'missing'))
+  endfor
+  call s:Scratch('vimspire://info', l:lines)
 endfunction
 
-" --- Config self-linting (vint) ----------------------------------------------
-" FIX: nothing previously checked the vimrc itself for Vimscript footguns
-" (unused variables, deprecated syntax, etc). Wired as an opt-in command
-" rather than a startup check, since vint isn't a hard dependency.
+function! s:KeysSheet() abort
+  let l:rows = []
+  for [l:modes, l:lhs, l:desc] in s:bindings
+    call add(l:rows, printf('%-5s %-18s %s', l:modes, l:lhs, l:desc))
+  endfor
+  call sort(l:rows)
+  let l:lines = ['KEYS  ·  global bindings (' . len(l:rows) . ')', '',
+    \ 'mode  key                desc']
+  call extend(l:lines, l:rows)
+  call extend(l:lines, ['', 'buffer-local, fern tree:'])
+  for l:item in s:fern_keys
+    call add(l:lines, printf('  %-18s %s', l:item[0], l:item[2]))
+  endfor
+  call extend(l:lines, ['', 'buffer-local, diff mode:'])
+  for l:item in s:diff_keys
+    call add(l:lines, printf('  %-18s %s', l:item[0], l:item[2]))
+  endfor
+  call s:Scratch('vimspire://keys', l:lines)
+endfunction
+
+function! s:Timing() abort
+  call s:Scratch('vimspire://timing', [
+    \ printf('startup  %d ms  (warn above %d ms)', get(g:, 'vimspire_startup_ms', 0), get(g:, 'vimspire_slow_ms', 150)),
+    \ '',
+    \ 'Startup covers the vimrc only, from its first line to the last hook.',
+    \ 'To see where the time goes, run this in your shell and read the log:',
+    \ '  vim --startuptime /tmp/vimstart.log +q',
+    \ ])
+endfunction
 
 function! s:LintConfig() abort
   if !executable('vint')
-    call Log('vint not found — pip install vim-vint', 'warn') | return
+    call s:Notify('vint not found: pipx install vim-vint', 'WarningMsg')
+    return
   endif
-  let l:out = systemlist('vint --enable-neovim ' . shellescape($MYVIMRC))
+  let l:out = systemlist('vint ' . shellescape($MYVIMRC))
   if empty(l:out)
-    call Log('vint: no issues found', 'info') | return
+    call s:Notify('vint: no issues', 'None')
+    return
   endif
-  call setqflist(map(l:out, '{"text": v:val}'))
+  call setqflist(map(copy(l:out), '{"text": v:val}'))
   copen
-  call Log(printf('vint: %d issue(s) — see quickfix', len(l:out)), 'warn')
+  call s:Notify(printf('vint: %d issue(s), see quickfix', len(l:out)), 'WarningMsg')
 endfunction
 
-call CreateCommand('VimInfo',          function('s:VimInfo'),          {})
-call CreateCommand('CleanBuffers',     function('s:CleanBuffers'),     {})
-call CreateCommand('FindProjectRoot',  function('s:InitProjectRoot'),  {})
-call CreateCommand('CheckCocSettings', function('s:CheckCocSettings'), {})
-call CreateCommand('LintConfig',       function('s:LintConfig'),       {})
-call CreateCommand('Rename',           function('s:RenameFile'),       { 'nargs': 1, 'complete': 'file' })
+function! s:CleanBuffers() abort
+  let l:cur    = bufnr('%')
+  let l:closed = 0
+  for l:nr in range(1, bufnr('$'))
+    if l:nr == l:cur || !buflisted(l:nr) | continue | endif
+    if getbufvar(l:nr, '&modified') || getbufvar(l:nr, '&buftype') !=# '' | continue | endif
+    silent! execute 'bdelete ' . l:nr
+    let l:closed += 1
+  endfor
+  call s:Notify(printf('closed %d buffer(s), kept modified and special ones', l:closed), 'None')
+endfunction
 
-command! ReloadConfig source $MYVIMRC <bar> call Log('Config reloaded', 'info')
+function! s:Reload() abort
+  execute 'source ' . fnameescape($MYVIMRC)
+  call s:Notify('config reloaded', 'None')
+endfunction
 
-if g:vimide_debug
-  command! -nargs=1 ReloadModule   call s:ReloadModule(<q-args>)
-  command! -nargs=1 TeardownModule call s:TeardownModule(<q-args>)
+function! s:HelpLines() abort
+  return [
+    \ 'VIMSPIRE  v' . s:version,
+    \ '',
+    \ ':Vimspire doctor    what is wired, what is missing, what to fix',
+    \ ':Vimspire keys      every registered binding and its description',
+    \ ':Vimspire info      versions, clipboard, theme, tools',
+    \ ':Vimspire timing    startup time and how to profile it',
+    \ ':Vimspire lint      check this vimrc with vint',
+    \ ':Vimspire reload    re-read the vimrc',
+    \ ':Vimspire clean     close saved, unused buffers',
+    \ ':Vimspire root      move to the project root',
+    \ ':Vimspire lock      pin plugin commits to plugin-lock.vim',
+    \ ':Vimspire restore   check out the pinned plugin commits',
+    \ ]
+endfunction
+
+" Dispatch table. Built after the functions it points to.
+let s:subcommands = {
+  \ 'doctor':  function('s:Doctor'),
+  \ 'keys':    function('s:KeysSheet'),
+  \ 'info':    function('s:Info'),
+  \ 'timing':  function('s:Timing'),
+  \ 'lint':    function('s:LintConfig'),
+  \ 'reload':  function('s:Reload'),
+  \ 'clean':   function('s:CleanBuffers'),
+  \ 'root':    function('s:ProjectRoot'),
+  \ 'lock':    function('s:PlugLock'),
+  \ 'restore': function('s:PlugRestore'),
+  \ }
+
+function! s:VimspireRun(args) abort
+  let l:name = empty(a:args) ? 'help' : split(a:args)[0]
+  if l:name ==# 'help'
+    call s:Scratch('vimspire://help', s:HelpLines())
+    return
+  endif
+  if !has_key(s:subcommands, l:name)
+    call s:Notify('unknown subcommand "' . l:name . '": try :Vimspire help', 'WarningMsg')
+    return
+  endif
+  call call(s:subcommands[l:name], [])
+endfunction
+
+function! s:VimspireComplete(lead, line, pos) abort
+  return filter(sort(keys(s:subcommands) + ['help']), 'v:val =~# "^" . a:lead')
+endfunction
+
+command! -nargs=? -complete=customlist,s:VimspireComplete Vimspire call s:VimspireRun(<q-args>)
+
+" Aliases from the old vimrc, so existing habits still work
+command! VimInfo      call s:Info()
+command! LintConfig   call s:LintConfig()
+command! CleanBuffers call s:CleanBuffers()
+command! ProjectRoot  call s:ProjectRoot()
+command! ReloadConfig call s:Reload()
+
+
+" =============================================================================
+" 12. HOOKS AND TIMING
+" =============================================================================
+
+" Hook 2 of 2. Runs last, so it can override anything above. Put autocommands
+" and machine-specific mappings here.
+if filereadable(s:home . '/local/after.vim')
+  execute 'source ' . fnameescape(s:home . '/local/after.vim')
 endif
 
-" =============================================================================
-" LAYER 13: TMUX INTEGRATION
-" =============================================================================
-
-if exists('$TMUX') && has('job')
-  function! s:TmuxRenameAsync() abort
-    if !buflisted(bufnr('%')) | return | endif
-    if s:IsSpecialBuffer() | return | endif
-    let l:name = expand('%:t')
-    if empty(l:name) | return | endif
-    call job_start(['tmux', 'rename-window', l:name])
-  endfunction
-
-  call Augroup('TmuxRename', [
-    \ 'BufEnter * call s:TmuxRenameAsync()',
-    \ 'VimLeave * call system("tmux set-window-option automatic-rename on")',
-    \ ])
-endif
-
-" =============================================================================
-" LAYER 14: MACHINE-LOCAL OVERRIDES
-" =============================================================================
-
-if filereadable(expand('~/.vimrc.local'))
-  source ~/.vimrc.local
-endif
-
-" =============================================================================
-" LAYER 15: STARTUP THRESHOLD
-" =============================================================================
-
-call s:Mark('vimrc done')
-
-let s:elapsed = reltimefloat(reltime(s:boot_time))
-if s:elapsed > 0.10
-  echohl WarningMsg
-  echom printf('[vimide] Slow startup: %.0fms (threshold: 100ms)', s:elapsed * 1000)
-  echohl None
-endif
-
-if g:vimide_debug
-  call Log(printf('Vim IDE loaded in %.0fms — :VimInfo for details', s:elapsed * 1000), 'info')
+" Startup time is measured once per Vim session, so :Vimspire reload keeps the
+" real number rather than timing the reload.
+if !exists('g:vimspire_startup_ms')
+  let g:vimspire_startup_ms = float2nr(reltimefloat(reltime(s:boot)) * 1000)
+  let g:vimspire_slow_ms    = get(g:, 'vimspire_slow_ms', 150)
+  if g:vimspire_startup_ms > g:vimspire_slow_ms
+    call s:Report('warn', 'slow startup: ' . g:vimspire_startup_ms . ' ms (threshold ' . g:vimspire_slow_ms . ' ms)')
+  endif
+  if g:vimspire_debug
+    call s:Notify('startup ' . g:vimspire_startup_ms . ' ms', 'None')
+  endif
 endif

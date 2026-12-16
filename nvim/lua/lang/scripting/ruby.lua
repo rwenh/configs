@@ -1,4 +1,4 @@
--- lua/plugins/lang_ruby.lua — Ruby and Rails: vim-rails, generator keymaps, bundler checks
+-- lua/lang/scripting/ruby.lua — Ruby and Rails: vim-rails, generator keymaps, bundler checks
 --
 
 local send_notice = require("util.notify").send

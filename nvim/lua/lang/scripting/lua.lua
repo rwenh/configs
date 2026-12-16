@@ -1,4 +1,4 @@
--- lua/plugins/lang_lua.lua — Lua: run a file or a selection with this Neovim's own runtime, so vim.* resolves.
+-- lua/lang/scripting/lua.lua — Lua: run a file or a selection with this Neovim's own runtime, so vim.* resolves.
 local rt = require("toolchain.runner")
 rt.register("lua", {
   ext = "lua",

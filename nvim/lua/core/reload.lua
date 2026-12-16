@@ -1,4 +1,4 @@
--- lua/util/reload.lua — real module hot-swap (:Reload)
+-- lua/core/reload.lua — real module hot-swap (:Reload)
 --
 -- `:luafile module.lua` does NOT hot-swap a module: it re-runs the file but throws
 -- away its return value, so every require() caller keeps the OLD table. A real

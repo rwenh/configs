@@ -3,13 +3,13 @@
 --   write: nvim --headless -u NONE "+luafile scripts/gen_docs.lua"
 --   check: GEN_DOCS=check nvim --headless -u NONE "+luafile scripts/gen_docs.lua"   (exit 1 if stale)
 --
--- Reads lua/core/flags.lua for escape hatches and the plugin inventory (scripts/lib/inventory.lua) for plugins.
+-- Reads the flag registry (core/flags.lua and its parts) for escape hatches and the plugin inventory (scripts/lib/inventory.lua) for plugins.
 -- It does not call lazy.nvim, install anything, or touch the network. Loading a spec module runs its file-scope
 -- code, so that code must not depend on editor state (buffers, loaded plugins).
 -- Versions come from lazy-lock.json and are not part of these tables.
 --
 -- Regions in MANIFEST.md, between <!-- BEGIN GENERATED:name --> and <!-- END GENERATED:name -->:
---   flags    every escape hatch in lua/core/flags.lua
+--   flags    every escape hatch in the flag registry (lua/core/flags.lua and its parts)
 --   plugins  every plugin spec, grouped by phase, with its lazy.nvim trigger
 --
 -- Only MANIFEST.md is written. README, KEYMAPS and CHANGELOG are maintained by hand.

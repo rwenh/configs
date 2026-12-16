@@ -1,4 +1,4 @@
--- lua/lang/cobol.lua — GnuCOBOL command construction
+-- lua/lang/compiled/cobol_helpers.lua — GnuCOBOL command construction
 --
 -- Registered with util.runner by plugins/lang_cobol.lua (run and syntax check). Reads the dialect from
 -- .cobol-dialect (or infers it from JCL files), copybook directories from the usual names and

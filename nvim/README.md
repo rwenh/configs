@@ -48,9 +48,7 @@ Leader is `Space`. Start with these five:
 | `<leader>.g` | LazyGit |
 | `F5` | debug, in a supported filetype |
 
-- Commands: `:Health`, `:Format`, `:Reload util.runner`, `:ThemeAuto`, `:MasonInstallAll dry-run`, `:KeymapHealth`.
-- Theme: `lua/core/theme.lua`; `<leader>ut` toggles dark and light.
-- Per-project overrides: `.lspconfig.lua`, `.nvim-dap.lua`, `.overseer.lua`. They load after `:trust`.
+- Theme: `lua/config/theme.lua`; `<leader>ut` toggles dark and light.
 
 ## Languages
 

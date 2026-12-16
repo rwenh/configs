@@ -1,4 +1,4 @@
--- lua/util/mason.lua — Mason path resolution helpers
+-- lua/toolchain/mason.lua — Mason path resolution helpers
 --
 
 local send_notice = require("util.notify").send

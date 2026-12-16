@@ -1,4 +1,4 @@
--- lua/plugins/lang_css.lua — CSS, CSS modules and Tailwind
+-- lua/lang/web/css.lua — CSS, CSS modules and Tailwind
 --
 
 local send_notice = require("util.notify").send

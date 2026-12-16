@@ -1,4 +1,4 @@
--- lua/core/keymaps.lua — global keymaps
+-- lua/config/keymaps.lua — global keymaps
 --
 
 local send_notice = require("util.notify").send

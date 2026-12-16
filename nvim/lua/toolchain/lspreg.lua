@@ -1,4 +1,4 @@
--- lua/util/lspreg.lua — the one path that registers a language server with Neovim
+-- lua/toolchain/lspreg.lua — the one path that registers a language server with Neovim
 --
 -- Every server this config starts goes through M.register:
 --   * binary check: a server whose binary is missing is skipped and listed once. Set `optional = true`

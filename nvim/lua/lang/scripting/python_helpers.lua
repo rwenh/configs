@@ -1,4 +1,4 @@
--- lua/lang/python.lua — Python interpreter selection, shared by the runner and the debugger.
+-- lua/lang/scripting/python_helpers.lua — Python interpreter selection, shared by the runner and the debugger.
 --
 -- Precedence. The first interpreter that exists wins:
 --   1. vim.g.debugpy_python            an explicit pin (flags.lua)

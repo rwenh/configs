@@ -1,4 +1,4 @@
--- lua/util/platform.lua — OS and package-manager detection for install hints
+-- lua/toolchain/platform.lua — OS and package-manager detection for install hints
 --
 -- Detection runs once per session. On Linux the native managers are probed before brew, so
 -- Linuxbrew does not shadow the distribution's own manager. On macOS brew is probed first.

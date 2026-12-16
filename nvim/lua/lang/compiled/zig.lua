@@ -1,4 +1,4 @@
--- lua/plugins/lang_zig.lua — Zig language support
+-- lua/lang/compiled/zig.lua — Zig language support
 --
 
 local shared = require("lang.shared")

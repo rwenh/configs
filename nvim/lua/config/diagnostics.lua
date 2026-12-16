@@ -1,4 +1,4 @@
--- lua/core/diagnostics.lua — how diagnostics look, in every buffer and for every language server.
+-- lua/config/diagnostics.lua — how diagnostics look, in every buffer and for every language server.
 --
 -- Configured once at startup from init.lua, so it applies before the first server attaches. A language that needs
 -- a different look declares it in its own spec file, not here.
