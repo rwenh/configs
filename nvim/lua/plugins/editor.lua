@@ -391,8 +391,15 @@ return {
         return
       end
       local function git_cfg(key)
-        local val = vim.fn.system("git config " .. key):gsub("\n", "")
-        return (val ~= "" and not val:find("^fatal")) and val or nil
+        -- expected: a missing git binary or unset key is reported as no value
+        local ok_run, res = pcall(function()
+          return vim.system({ "git", "config", key }, { text = true }):wait()
+        end)
+        if not ok_run or res.code ~= 0 then
+          return nil
+        end
+        local val = vim.trim(res.stdout or "")
+        return val ~= "" and val or nil
       end
       require("util.safe_setup").run("template", function()
         template.setup({

@@ -150,7 +150,11 @@ require("util.buf_keymap").keys("c", {
         return
       end
       require("toolchain.task").run({
-        cmd = "cd " .. vim.fn.shellescape(root) .. " && ctest --test-dir " .. build_dir .. " --output-on-failure",
+        cmd = "cd "
+          .. vim.fn.shellescape(root)
+          .. " && ctest --test-dir "
+          .. vim.fn.shellescape(build_dir)
+          .. " --output-on-failure",
         interactive = false,
       })
     end,
@@ -172,12 +176,12 @@ require("util.buf_keymap").keys("c", {
         cmd = "cd "
           .. vim.fn.shellescape(root)
           .. " && cmake -B "
-          .. build_dir
+          .. vim.fn.shellescape(build_dir)
           .. " -DCMAKE_EXPORT_COMPILE_COMMANDS=1"
           .. " && cmake --build "
-          .. build_dir
+          .. vim.fn.shellescape(build_dir)
           .. " && ctest --test-dir "
-          .. build_dir
+          .. vim.fn.shellescape(build_dir)
           .. " --output-on-failure",
         interactive = false,
       })

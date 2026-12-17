@@ -6,7 +6,6 @@ A modular Neovim IDE: lazy-loaded, LSP-first, 20+ languages.
 
 - [MANIFEST.md](MANIFEST.md): identity, requirements, plugin dependencies, configuration flags
 - [KEYMAPS.md](KEYMAPS.md): every key, by context
-- [CHANGELOG.md](../CHANGELOG.md): what changed in each release
 
 ## What you get
 
@@ -84,21 +83,25 @@ Leader is `Space`. Start with these five:
 ```
 
 init.lua                  entry point and load order
-lua/core/                 bootstrap, options, keymaps, autocmds, commands, theme, focus, highlights, flags, lazy, health, diagnostics, dashboard
-lua/util/            path, runner, format, secure, projconf, cache, reload, exec, mason, packages, limits, …
-lua/lang/                 per-language helpers: cobol, vhdl, jvm, python (core never requires them)
-lua/plugins/              ui, editor, lsp, completion, treesitter, git, dap, test, advanced, hud, workflow; registry.lua imports them
-lua/plugins/              lang_<language>.lua, one per language, plus lang_shared.lua
+lua/core/                 bootstrap, lazy (plugin setup), flags (with flags_core and flags_project), health, reload
+lua/config/               options, autocmds, keymaps, commands, theme, highlights, diagnostics, focus, dashboard
+lua/plugins/              ui, editor, completion, treesitter, lsp, git, dap, test, advanced, hud, workflow;
+                          registry.lua imports them with the language specs
+lua/lang/                 one spec file per language (compiled/, scripting/, web/, jvm/, hdl/, data/, docs/),
+                          plus helper modules (*_helpers.lua); core never requires it
+lua/toolchain/            tool detection, LSP and Mason registries, runners, tasks, platform
+lua/util/                 path, cache, format, secure, projconf, notify, icons,
+snippets and other shared helpers
 lazy-lock.json            pinned plugin commits
 scripts/gen_docs.lua      regenerates the flags and plugins tables in MANIFEST.md from the sources
 scripts/check.sh          runs every repository check; check_graph.lua and check_docs.lua hold the structure and docs checks
-tests/run.lua            unit tests for the pure modules
+tests/run.lua             unit tests for the pure modules
 
 ```
 
 ## Verify
 
-CI runs this script on every push and pull request (`.github/workflows/nvim.yml`).
+This repository has no CI workflow, so run the script before each commit.
 
 `sh scripts/check.sh` runs every check that needs no plugin install and no network:
 
@@ -114,9 +117,18 @@ In the editor, `:checkhealth core` reports the tools this config uses. Then open
 
 ## Design
 
-- One source per concern: `core/flags.lua` for escape hatches (read with `flags.get(name)`, write with `flags.set`, never `vim.g` directly), `util/packages.lua` for the language-server registry (one row per server: lspconfig name, Mason package, binary), `util/cache.lua` for every TTL and file-signature cache, `util/projconf.lua` for the trust-gated per-project Lua files, `util/limits.lua` for size limits, `util/exec.lua` for version detection.
+- One source per concern: `core/flags.lua` for escape hatches (read with
+`flags.get(name)`, write with `flags.set`, never `vim.g` directly),
+`toolchain/packages.lua` for the language-server registry (one row per server:
+lspconfig name, Mason package, binary), `util/cache.lua` for every TTL and
+file-signature cache, `util/projconf.lua` for the trust-gated per-project Lua
+files, `util/limits.lua` for size limits, `toolchain/detect.lua` for version
+detection.
 - Project roots: a primary marker (`mix.exs`, `Cargo.toml`, `pyproject.toml`, `config/application.rb`, …) wins over a nearer `package.json` or `Makefile`. See the header of `util/path.lua`.
-- `lua/lang/` holds pure per-language helpers (cobol, vhdl, jvm, python) with no plugin code. `lua/plugins/lang_<language>.lua` holds each language's plugin configuration. Core requires neither; `scripts/check_graph.lua` enforces it.
+- `lua/lang/<group>/<language>.lua` holds each language's plugin spec and
+keymaps. Helper modules beside it (`*_helpers.lua`) hold logic that needs no
+plugin. Core requires neither `lang/` nor `plugins/`, and `lang/` never requires
+`plugins/`; `scripts/check_graph.lua` enforces both.
 - Notices go through `util/notify.lua` and carry a `[tag]` prefix, so a message names the module that raised it.
 - Language keymaps are buffer-local, declared with `util/buf_keymap.lua` `keys()` in the language spec.
 - Overseer templates come from the current project only, read through `util/project_templates.lua`.

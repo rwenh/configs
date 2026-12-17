@@ -81,7 +81,7 @@ local function try_offline_fallback()
     vim.notify("No network — restoring lazy.nvim from offline cache: " .. cache, vim.log.levels.WARN)
     local ok_cp = (vim.fn.system({ "cp", "-r", cache, lazypath }) and vim.v.shell_error == 0)
     if ok_cp and clone_looks_valid(lazypath) then
-      vim.notify("lazy.nvim restored from cache.", vim.log.levels.INFO)
+      vim.fn.mkdir(vim.fn.fnamemodify(lazypath, ":h"), "p")
       return true
     end
   end

@@ -63,6 +63,8 @@ local BASE_OPTS = {
     cache = { enabled = true },
     reset_packpath = true,
     rtp = {
+      -- matchit and matchparen are replaced by vim-matchup (lua/plugins/advanced.lua), which provides the
+      -- % motion and bracket highlighting. Verified with % in a live session.
       disabled_plugins = {
         "gzip",
         "matchit",

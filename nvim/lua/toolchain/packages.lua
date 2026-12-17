@@ -214,6 +214,21 @@ function M.validate_dap()
   return { ok = (#issues == 0), issues = issues }
 end
 
+-- ── M.registry_empty ──────────────────────────────────────────────────────────
+-- True when Mason has no packages loaded: its registry was never downloaded, or the last update failed.
+-- Every package lookup fails in that state, so :checkhealth reports that cause instead of a list of mismatches.
+---@return boolean
+function M.registry_empty()
+  -- expected: a missing mason.nvim counts as an empty registry
+  local ok, registry = pcall(require, "mason-registry")
+  if not ok then
+    return true
+  end
+  -- expected: a registry that cannot list its packages is treated as empty
+  local ok_specs, specs = pcall(registry.get_all_package_specs)
+  return not ok_specs or type(specs) ~= "table" or #specs == 0
+end
+
 -- ── M.validate_lsp ────────────────────────────────────────────────────────────
 -- Checks each server row against what is really present: an lspconfig entry in the runtime, and a Mason
 -- package in the registry. Used by :checkhealth core. If Mason's registry has never been downloaded, every

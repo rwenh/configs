@@ -191,22 +191,29 @@ function M.check()
       vim.health.warn("tool registry: malformed rows", result1.issues)
     end
 
-    local ok_v3, result3 = pcall(packages.validate_lsp)
-    if not ok_v3 then
-      vim.health.warn("packages.validate_lsp() raised an error", { tostring(result3) })
-    elseif result3.ok then
-      vim.health.ok("lspconfig and Mason agree for every registered server")
+    if packages.registry_empty() then
+      vim.health.warn(
+        "Mason registry is not loaded, so Mason package names were not checked",
+        { "Run :MasonUpdate, then :checkhealth core" }
+      )
     else
-      vim.health.warn("lspconfig / Mason mismatch", result3.issues)
-    end
+      local ok_v3, result3 = pcall(packages.validate_lsp)
+      if not ok_v3 then
+        vim.health.warn("packages.validate_lsp() raised an error", { tostring(result3) })
+      elseif result3.ok then
+        vim.health.ok("lspconfig and Mason agree for every registered server")
+      else
+        vim.health.warn("lspconfig / Mason mismatch", result3.issues)
+      end
 
-    local ok_v2, result2 = pcall(packages.validate_dap)
-    if not ok_v2 then
-      vim.health.warn("packages.validate_dap() raised an error", { tostring(result2) })
-    elseif result2.ok then
-      vim.health.ok("Mason DAP package names: all found in registry")
-    else
-      vim.health.warn("Mason DAP package name(s) not found in registry", result2.issues)
+      local ok_v2, result2 = pcall(packages.validate_dap)
+      if not ok_v2 then
+        vim.health.warn("packages.validate_dap() raised an error", { tostring(result2) })
+      elseif result2.ok then
+        vim.health.ok("Mason DAP package names: all found in registry")
+      else
+        vim.health.warn("Mason DAP package name(s) not found in registry", result2.issues)
+      end
     end
   end
 

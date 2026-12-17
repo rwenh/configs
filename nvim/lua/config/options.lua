@@ -233,6 +233,7 @@ vim.api.nvim_create_autocmd("FileType", {
 -- DISABLE BUILT-IN PLUGINS
 -- ═══════════════════════════════════════════════════════════════════════════
 
+-- matchit is replaced by vim-matchup (lua/plugins/advanced.lua), which provides % and g% and bracket matching.
 local disabled_builtins = {
   "gzip",
   "zip",
