@@ -34,6 +34,7 @@ local function is_file(p)
 end
 
 local function read_lines(p)
+  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, p)
   return ok and lines or {}
 end

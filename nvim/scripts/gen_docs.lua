@@ -11,6 +11,7 @@
 -- Regions in MANIFEST.md, between <!-- BEGIN GENERATED:name --> and <!-- END GENERATED:name -->:
 --   flags    every escape hatch in the flag registry (lua/core/flags.lua and its parts)
 --   plugins  every plugin spec, grouped by phase, with its lazy.nvim trigger
+--   modules  every Lua module with the purpose on its first line; a module without one fails the check
 --
 -- Only MANIFEST.md is written. README, KEYMAPS and CHANGELOG are maintained by hand.
 
@@ -137,6 +138,27 @@ local function read(p)
   return s
 end
 
+-- One row per Lua module: its path and the purpose on line 1 (`-- lua/path.lua — purpose`).
+local PURPOSE_MAX = 110
+local function render_modules()
+  local rows = { "| Module | Purpose |", "|---|---|" }
+  local files = vim.fn.globpath(root .. "/lua", "**/*.lua", false, true)
+  table.sort(files)
+  for _, f in ipairs(files) do
+    local rel = f:sub(#root + 2)
+    local first = (read(f) or ""):match("^[^\n]*") or ""
+    local purpose = first:match("^%-%- lua/%S+%.lua — (.+)$")
+    if not purpose then
+      fail(rel .. " has no purpose on line 1 (expected: -- " .. rel .. " — purpose)")
+    end
+    if #purpose > PURPOSE_MAX then
+      fail(rel .. " has a purpose of " .. #purpose .. " characters; the limit is " .. PURPOSE_MAX)
+    end
+    rows[#rows + 1] = ("| `%s` | %s |"):format(rel, esc(purpose))
+  end
+  return table.concat(rows, "\n")
+end
+
 local function replace_region(text, name, body)
   local b, e = ("<!-- BEGIN GENERATED:%s -->"):format(name), ("<!-- END GENERATED:%s -->"):format(name)
   local i, j = text:find(b, 1, true), text:find(e, 1, true)
@@ -153,7 +175,11 @@ local function main()
   end
 
   local new = text
-  for _, item in ipairs({ { "flags", render_flags() }, { "plugins", render_plugins() } }) do
+  for _, item in ipairs({
+    { "flags", render_flags() },
+    { "plugins", render_plugins() },
+    { "modules", render_modules() },
+  }) do
     local replaced, why = replace_region(new, item[1], item[2])
     if not replaced then
       fail(why)

@@ -142,6 +142,7 @@ function M.clear(buf, flag_name, maps)
     return
   end
 
+  -- expected: the buffer may have been wiped
   pcall(function()
     vim.b[buf][flag_name] = nil
   end)
@@ -151,6 +152,7 @@ function M.clear(buf, flag_name, maps)
       local mode, lhs = spec[1], spec[2]
       local modes = type(mode) == "table" and mode or { mode }
       for _, m in ipairs(modes) do
+        -- expected: the buffer may have been wiped
         pcall(function()
           local existing = vim.api.nvim_buf_call(buf, function()
             return vim.fn.maparg(lhs, m, false, true)

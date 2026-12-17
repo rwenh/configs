@@ -15,6 +15,7 @@ local _warned = {} -- root .. "\0" .. code -> true (one notice per session)
 -- ── Detection (filesystem only; no subprocess) ─────────────────────────────
 
 local function dir_of(buf)
+  -- expected: the buffer may have been wiped
   local ok, name = pcall(vim.api.nvim_buf_get_name, buf or 0)
   if ok and name ~= "" then
     return vim.fn.fnamemodify(name, ":p:h")
@@ -23,6 +24,7 @@ local function dir_of(buf)
 end
 
 local function find_up(markers, dir)
+  -- expected: the plugin may not be installed
   local ok, path = pcall(require, "util.path")
   if not ok then
     return nil
@@ -167,6 +169,7 @@ end
 -- ── Bundler / debugger readiness ───────────────────────────────────────────
 
 local function mason_has(bin)
+  -- expected: the plugin may not be installed
   local ok, mason = pcall(require, "toolchain.mason")
   return ok and mason.bin_ok(bin) or false
 end
@@ -188,6 +191,7 @@ local function bundler_status(root)
     issues = {},
   }
   if v.lockfile then
+    -- expected: the file may be missing or unreadable
     local ok, lines = pcall(vim.fn.readfile, lock)
     if ok then
       for _, line in ipairs(lines) do

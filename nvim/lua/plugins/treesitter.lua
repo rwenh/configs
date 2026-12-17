@@ -1,4 +1,4 @@
--- lua/plugins/treesitter.lua
+-- lua/plugins/treesitter.lua — parsers, highlighting, text objects and the ts_disable list
 --
 
 local send_notice = require("util.notify").send
@@ -109,6 +109,7 @@ return {
       end, {
         nargs = "?",
         complete = function()
+          -- expected: the plugin may not be installed
           local ok_p, parsers = pcall(require, "nvim-treesitter.parsers")
           if ok_p then
             return parsers.available_parsers()
@@ -210,6 +211,7 @@ return {
       zindex = 20,
     },
     config = function(_, opts)
+      -- expected: the plugin may not be installed
       local ok, ctx = pcall(require, "treesitter-context")
       if ok then
         ctx.setup(opts)

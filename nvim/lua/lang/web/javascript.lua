@@ -13,10 +13,12 @@ local function read_package_type(root)
   if vim.fn.filereadable(pkg) ~= 1 then
     return nil
   end
+  -- expected: the file may be missing or unreadable
   local ok_read, lines = pcall(vim.fn.readfile, pkg)
   if not ok_read then
     return nil
   end
+  -- expected: a malformed package.json is treated as CommonJS
   local ok_json, obj = pcall(vim.json.decode, table.concat(lines, "\n"))
   if not ok_json or type(obj) ~= "table" then
     return nil

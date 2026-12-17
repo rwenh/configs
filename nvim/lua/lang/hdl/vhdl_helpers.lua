@@ -298,6 +298,7 @@ function M.run_cmd(file)
     return ghdl_missing()
   end
   local q = vim.fn.shellescape
+  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, file)
   local entity = ok and M.parse_entity(lines) or nil
   if not entity then

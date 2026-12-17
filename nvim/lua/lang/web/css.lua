@@ -4,6 +4,7 @@
 local send_notice = require("util.notify").send
 local lspreg = require("toolchain.lspreg")
 local shared = require("lang.shared")
+local try = require("util.notify").try
 
 -- stylelint lints only projects that configure it.
 shared.gate_linter({ "css", "scss", "less" }, "stylelint", {
@@ -66,12 +67,13 @@ vim.api.nvim_create_autocmd("LspAttach", {
         send_notice("css", "cursor is not on a CSS custom property (--var)", vim.log.levels.INFO)
         return
       end
+      -- expected: the plugin may not be installed
       local ok, tb = pcall(require, "telescope.builtin")
       if not ok then
         vim.lsp.buf.definition()
         return
       end
-      pcall(tb.live_grep, {
+      try("css", tb.live_grep, {
         default_text = word .. ":",
         cwd = shared.project_root(),
         prompt_title = "CSS variable definition: " .. word,

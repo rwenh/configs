@@ -264,6 +264,7 @@ cmd("MasonInstallAll", function(opts)
   if dry_run then
     local to_install, already = {}, {}
     for _, pkg_name in ipairs(pkgs) do
+      -- expected: the package may not be in the registry
       local ok_pkg, pkg = pcall(function()
         return registry.get_package(pkg_name)
       end)

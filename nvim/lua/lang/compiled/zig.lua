@@ -22,6 +22,7 @@ end
 ---@param file string
 ---@return string[]  lines of the file, or {} when it cannot be read
 local function read_lines(file)
+  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, file)
   return ok and lines or {}
 end
@@ -165,6 +166,7 @@ vim.api.nvim_create_autocmd("FileType", {
   pattern = "zig",
   group = vim.api.nvim_create_augroup("ZigDap", { clear = true }),
   callback = function()
+    -- expected: the plugin may not be installed
     local ok, dap = pcall(require, "dap")
     if not ok or dap.configurations.zig ~= nil then
       return

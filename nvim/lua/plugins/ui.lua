@@ -1,4 +1,4 @@
--- lua/plugins/ui.lua
+-- lua/plugins/ui.lua — colour schemes, the statusline and tabs, terminal, notifications and the theme drift check
 --
 
 local _active_theme = vim.g._nvim_active_theme or "tokyonight"
@@ -422,6 +422,7 @@ local plugin_specs = {
 -- ── Theme registration drift check ────────────────────────────────────────────
 --
 do
+  -- expected: the plugin may not be installed
   local ok_theme, theme = pcall(require, "config.theme")
   if ok_theme and type(theme.available) == "table" then
     local missing_from_ui, missing_from_theme = {}, {}

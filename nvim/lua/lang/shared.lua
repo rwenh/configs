@@ -56,8 +56,10 @@ end
 ---@return string
 function M.project_root(start)
   local root
+  -- expected: the plugin may not be installed
   local ok, path = pcall(require, "util.path")
   if ok then
+    -- expected: falls back to the current directory
     local ok_find, found = pcall(path.find_root, start)
     if ok_find then
       root = found
@@ -99,8 +101,10 @@ function M.has_project_config(root, spec)
   if not hit and spec.pkg_key then
     local pkg = root .. "/package.json"
     if vim.fn.filereadable(pkg) == 1 then
+      -- expected: the file may be missing or unreadable
       local ok_read, lines = pcall(vim.fn.readfile, pkg)
       if ok_read then
+        -- expected: a malformed package.json counts as no match
         local ok_json, obj = pcall(vim.json.decode, table.concat(lines, "\n"))
         hit = ok_json and type(obj) == "table" and obj[spec.pkg_key] ~= nil
       end

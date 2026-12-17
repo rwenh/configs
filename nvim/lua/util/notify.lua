@@ -25,4 +25,18 @@ function M.for_tag(tag, default)
   end
 end
 
+--- Call fn(...). A failure is reported as an error under `tag` instead of disappearing, so a user action that
+--- fails says so. Returns what pcall returns, so a caller can still branch on the result.
+---@param tag string
+---@param fn function
+---@return boolean ok
+---@return any res
+function M.try(tag, fn, ...)
+  local ok, res = pcall(fn, ...)
+  if not ok then
+    M.send(tag, tostring(res), vim.log.levels.ERROR)
+  end
+  return ok, res
+end
+
 return M

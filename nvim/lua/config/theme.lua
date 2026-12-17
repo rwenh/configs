@@ -38,6 +38,7 @@ local function apply_patches(theme_name)
     return
   end
   for key, val in pairs(patches) do
+    -- expected: the option may not exist in this Neovim version
     pcall(function()
       vim.o[key] = val
     end)
@@ -61,16 +62,15 @@ local function set_override(v)
 end
 
 local _bg = require("util.cache").new({ name = "theme.background", ttl = 60 })
+local try = require("util.notify").try
 
 local function resolve_background()
   local o = get_override()
   if o then
     return o
   end
-  local ok, h = pcall(function()
-    return tonumber(os.date("%H"))
-  end)
-  if not ok or not h then
+  local h = tonumber(os.date("%H"))
+  if not h then
     return "dark"
   end
   local hit, cached = _bg:lookup(tostring(h))
@@ -113,7 +113,7 @@ local function apply(bg)
       ),
       vim.log.levels.WARN
     )
-    pcall(vim.cmd.colorscheme, M.config.fallback)
+    try("theme", vim.cmd.colorscheme, M.config.fallback)
     return
   end
   apply_patches(M.config.theme)
@@ -123,6 +123,7 @@ end
 local function stop_timer()
   local t = _G._nvim_theme_timer
   if t then
+    -- expected: the timer may already be closed
     pcall(function()
       t:stop()
       t:close()

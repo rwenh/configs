@@ -79,7 +79,9 @@ local start_debugpy = H.start_debugpy
 
 local function doctor()
   local root = project_root()
+  -- expected: the plugin may not be installed
   local ok_dap, dap = pcall(require, "dap")
+  -- expected: the plugin may not be installed
   local ok_dp, dp = pcall(require, "dap-python")
   local rows = {}
   local function row(ok, label, detail)

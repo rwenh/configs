@@ -49,6 +49,7 @@ local AFTER = {
 }
 
 local notify = require("util.notify").for_tag("reload", vim.log.levels.INFO)
+local send_notice = require("util.notify").send
 
 ---@param name  string   module name, or "prefix.*" for a whole subtree
 ---@param force boolean? bypass the restart-only / plugin-spec guards
@@ -139,13 +140,20 @@ function M.reload(name, force)
     return false
   end
 
+  local failed = {}
   for _, t in ipairs(loaded) do
     local hook = AFTER[t]
     if hook then
-      pcall(hook, package.loaded[t])
+      local ok, err = pcall(hook, package.loaded[t])
+      if not ok then
+        failed[#failed + 1] = t .. " (" .. tostring(err) .. ")"
+      end
     end
   end
   notify(string.format("reloaded %d module(s): %s", #loaded, table.concat(loaded, ", ")))
+  if #failed > 0 then
+    send_notice("reload", "after-reload hook failed for " .. table.concat(failed, "; "), vim.log.levels.ERROR)
+  end
   return true
 end
 

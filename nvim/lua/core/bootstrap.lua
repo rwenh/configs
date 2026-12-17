@@ -11,6 +11,7 @@
 local flags = require("core.flags")
 local VERSION = (function()
   local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, root .. "/VERSION")
   local v = ok and lines[1] and vim.trim(lines[1]) or nil
   if not v or not v:match("^%d+%.%d+%.%d+$") then
@@ -23,9 +24,11 @@ local LAZY_URL = "https://github.com/folke/lazy.nvim.git"
 -- bootstrap with an error instead of guessing a commit.
 local LAZY_COMMIT = (function()
   local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, root .. "/lazy-lock.json")
   local ok_json, lock = false, nil
   if ok then
+    -- expected: an unreadable lock file is reported by the error below
     ok_json, lock = pcall(vim.json.decode, table.concat(lines, "\n"))
   end
   local entry = ok_json and type(lock) == "table" and lock["lazy.nvim"] or nil
@@ -43,6 +46,7 @@ vim.g.maplocalleader = " "
 
 -- ── Theme stamp ───────────────────────────────────────────────────────────────
 vim.g._nvim_active_theme = (function()
+  -- expected: the plugin may not be installed
   local ok, t = pcall(require, "config.theme")
   return (ok and t.config and t.config.theme) or "tokyonight"
 end)()

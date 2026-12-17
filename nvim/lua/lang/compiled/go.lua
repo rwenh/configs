@@ -3,6 +3,7 @@
 
 local send_notice = require("util.notify").send
 local shared = require("lang.shared")
+local try = require("util.notify").try
 local GO_FT = { "go", "gomod" }
 
 local _go_env_checked_root = nil
@@ -109,7 +110,7 @@ return {
           -- :GoMod does not exist; go.nvim ships GoModInit/Tidy/Vendor/Dnld/Graph/Why.
           vim.ui.select({ "Tidy", "Init", "Vendor", "Dnld", "Graph", "Why" }, { prompt = "go mod:" }, function(c)
             if c then
-              pcall(vim.cmd, "GoMod" .. c)
+              try("go", vim.cmd, "GoMod" .. c)
             end
           end)
         end,

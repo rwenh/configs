@@ -123,6 +123,7 @@ end
 ---@param buf integer?
 ---@return string
 function M.project_root(buf)
+  -- expected: the buffer may have been wiped
   local ok_name, name = pcall(vim.api.nvim_buf_get_name, buf or 0)
   local dir = (ok_name and name ~= "") and vim.fn.fnamemodify(name, ":p:h") or vim.fn.getcwd()
   return require("util.path").find_root(dir) or dir

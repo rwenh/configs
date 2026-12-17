@@ -88,10 +88,12 @@ local function read_package_json(root)
     return nil, "no package.json in " .. root
   end
   return _files:memo(file, file, function()
+    -- expected: the file may be missing or unreadable
     local ok, lines = pcall(vim.fn.readfile, file)
     if not ok then
       return nil, "cannot read " .. file
     end
+    -- expected: the failure is returned to the caller
     local okj, obj = pcall(vim.json.decode, table.concat(lines, "\n"))
     if not okj or type(obj) ~= "table" then
       return nil, "invalid JSON in " .. file

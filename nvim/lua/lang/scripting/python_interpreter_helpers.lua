@@ -73,6 +73,7 @@ end
 
 ---@return string
 local function project_root()
+  -- expected: the plugin may not be installed
   local ok, path = pcall(require, "util.path")
   return (ok and path.find_root()) or vim.fn.getcwd()
 end
@@ -88,6 +89,7 @@ local function system_env(root)
   if pyenv_root and pyenv_root ~= "" then
     local pinfile = vim.fn.findfile(".python-version", root .. ";")
     if pinfile ~= "" then
+      -- expected: the file may be missing or unreadable
       local ok, lines = pcall(vim.fn.readfile, pinfile)
       pyenv_version = ok and vim.trim(lines[1] or "") or nil
     end
@@ -131,6 +133,7 @@ local function probe(path, timeout_ms, done)
     end)
   end
 
+  -- expected: the interpreter may not run, so it is not a candidate
   local ok, handle = pcall(vim.system, { path, "-c", PROBE_SRC }, { text = true, timeout = timeout_ms }, function(res)
     local v = res.code == 0 and vim.trim(res.stdout or "") or ""
     settle(v ~= "" and v or nil)
@@ -143,6 +146,7 @@ local function probe(path, timeout_ms, done)
     if settled then
       return
     end
+    -- expected: the process may already have exited
     pcall(handle.kill, handle, 9)
     settle(nil)
   end, timeout_ms + 500)
@@ -222,13 +226,16 @@ local _wired = { entry = nil, configs_included = false }
 ---@return boolean ok
 ---@return string? err
 local function wire(path, why, version)
+  -- expected: the plugin may not be installed
   local ok_dap, dap = pcall(require, "dap")
+  -- expected: the plugin may not be installed
   local ok_dp, dp = pcall(require, "dap-python")
   if not (ok_dap and ok_dp) then
     return false, "nvim-dap / nvim-dap-python not loadable"
   end
 
   local previous = { python = dap.adapters.python, debugpy = dap.adapters.debugpy }
+  -- expected: the failure is returned to the caller
   local ok, err = pcall(dp.setup, path, { include_configs = not _wired.configs_included })
   if not ok then
     dap.adapters.python, dap.adapters.debugpy = previous.python, previous.debugpy

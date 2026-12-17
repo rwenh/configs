@@ -56,6 +56,7 @@ function M.distro()
   if M.os() ~= "linux" then
     return nil
   end
+  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, "/etc/os-release")
   if not ok then
     return nil

@@ -21,6 +21,7 @@ local M = {}
 --- The complete spec list: the plugin registry (plugins/registry.lua). A registry that fails to load is
 --- fatal. Failures inside individual language files are reported by lazy.nvim when it imports them.
 local function collect_specs()
+  -- expected: the plugin may not be installed
   local ok, registry = pcall(require, "plugins.registry")
   if not ok then
     error("cannot load the plugin registry (plugins.registry): " .. tostring(registry), 0)

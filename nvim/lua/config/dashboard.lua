@@ -45,6 +45,7 @@ end
 
 function M.build_header()
   if _custom_header then
+    -- expected: the plugin may not be installed
     local ok, Q = pcall(require, "util.quotes")
     if ok then
       local q = Q.session()
@@ -71,6 +72,7 @@ function M.build_header()
     "╚══════════════════════════════════════════════════════════════╝",
   }
   local header = table.concat(logo, "\n")
+  -- expected: the plugin may not be installed
   local ok, Q = pcall(require, "util.quotes")
   if ok then
     local q = Q.session()

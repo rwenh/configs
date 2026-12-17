@@ -8,6 +8,7 @@
 
 local send_notice = require("util.notify").send
 local flags = require("core.flags")
+local try = require("util.notify").try
 local M = {}
 
 local PALETTE = {
@@ -210,7 +211,7 @@ function M.apply()
   local merged = {}
   local function merge_into(entry)
     if type(entry) == "function" then
-      local ok, res = pcall(entry, P, bg)
+      local ok, res = try("highlights", entry, P, bg)
       entry = ok and res or nil
     end
     if type(entry) == "table" then
@@ -246,6 +247,7 @@ end
 vim.api.nvim_create_autocmd("ColorScheme", {
   group = vim.api.nvim_create_augroup("HighlightOverrides", { clear = true }),
   callback = function()
+    -- expected: the plugin may not be installed
     local ok, t = pcall(require, "config.theme")
     if ok and t.get_active_theme then
       vim.g._nvim_active_theme = t.get_active_theme()

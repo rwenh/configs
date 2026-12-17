@@ -110,14 +110,17 @@ return {
         DapLogPoint = { text = "◉", texthl = "DapLogPoint", linehl = "", numhl = "" },
       }
       for sign, cfg in pairs(signs) do
+        -- expected: the sign may already be defined
         pcall(vim.fn.sign_define, sign, cfg)
       end
 
       -- ── Listeners ────────────────────────────────────────────────────────────
       local function safe_open()
+        -- expected: the debugger UI is optional
         pcall(dapui.open)
       end
       local function safe_close()
+        -- expected: the debugger UI is optional
         pcall(dapui.close)
       end
       dap.listeners.after.event_initialized["dapui_config"] = safe_open
@@ -227,6 +230,7 @@ return {
       local function serialize_breakpoints(bp_data)
         local bps = {}
         for bufnr, buf_bps in pairs(bp_data) do
+          -- expected: the buffer may have been wiped
           local ok_name, bp_path = pcall(vim.api.nvim_buf_get_name, bufnr)
           if not ok_name then
             bp_path = ""
@@ -253,7 +257,10 @@ return {
           pcall(os.remove, bp_file)
           return
         end
-        pcall(vim.fn.writefile, { vim.json.encode(bps) }, bp_file)
+        local wrote, werr = pcall(vim.fn.writefile, { vim.json.encode(bps) }, bp_file)
+        if not wrote then
+          send_notice("dap", "breakpoints not saved: " .. tostring(werr), WARN)
+        end
       end
 
       local function set_bps_scheduled(bufnr, entries)
@@ -280,6 +287,7 @@ return {
         end
         local ok_j, bps = pcall(vim.json.decode, table.concat(lines, "\n"))
         if not ok_j or not bps then
+          send_notice("dap", "breakpoints file is not valid JSON, so none were restored: " .. get_bp_file(), WARN)
           return
         end
         for file, entries in pairs(bps) do
@@ -296,6 +304,7 @@ return {
                   return
                 end
                 set_bps_scheduled(e.buf, entries)
+                -- expected: the augroup may already be gone
                 pcall(vim.api.nvim_del_augroup_by_id, aug)
               end,
             })
@@ -313,6 +322,7 @@ return {
 
       local function stop_bp_autosave()
         if _bp_autosave_timer then
+          -- expected: the timer may already be closed
           pcall(function()
             _bp_autosave_timer:stop()
             _bp_autosave_timer:close()

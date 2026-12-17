@@ -42,6 +42,7 @@ return {
             vim.cmd("OverseerRun")
           end
 
+          -- expected: the template may not exist; the picker below is the fallback
           local ok = pcall(function()
             overseer.run_template({ name = "build" }, function(task)
               if not task then

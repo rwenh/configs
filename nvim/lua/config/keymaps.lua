@@ -3,6 +3,7 @@
 
 local send_notice = require("util.notify").send
 local flags = require("core.flags")
+local try = require("util.notify").try
 local function lazy(mod, tag)
   return function(fn)
     return function()
@@ -162,11 +163,14 @@ map("n", "<leader>sx", "<cmd>close<cr>", { desc = "Close split" })
 
 map("n", "<leader>sm", function()
   local win = vim.api.nvim_get_current_win()
+  -- expected: the window may have closed
   local ok, maximized = pcall(vim.api.nvim_win_get_var, win, "_maximized")
   if ok and maximized then
+    -- expected: the window may have closed
     pcall(vim.api.nvim_win_del_var, win, "_maximized")
     vim.cmd("wincmd =")
   else
+    -- expected: the window may have closed
     pcall(vim.api.nvim_win_set_var, win, "_maximized", true)
     vim.cmd("wincmd | wincmd _")
   end
@@ -228,15 +232,15 @@ local function dap(method)
 end
 
 local function conditional_breakpoint(d)
-  pcall(d.set_breakpoint, vim.fn.input("Breakpoint condition: "))
+  try("debug", d.set_breakpoint, vim.fn.input("Breakpoint condition: "))
 end
 
 local function log_point(d)
-  pcall(d.set_breakpoint, nil, nil, vim.fn.input("Log point message: "))
+  try("debug", d.set_breakpoint, nil, nil, vim.fn.input("Log point message: "))
 end
 
 local function toggle_repl(d)
-  pcall(function()
+  try("debug", function()
     d.repl.toggle()
   end)
 end
@@ -277,7 +281,7 @@ end
 
 -- ── Run & test ────────────────────────────────────────────────────────────────
 map("n", "<leader>'r", function()
-  pcall(function()
+  try("runner", function()
     require("toolchain.runner").run_file()
   end)
 end, { desc = "Run file" })
@@ -287,7 +291,7 @@ map("x", "<leader>'s", function()
     s, e = e, s
   end
   vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
-  pcall(function()
+  try("runner", function()
     require("toolchain.runner").run_selection(s, e)
   end)
 end, { desc = "Run selection" })

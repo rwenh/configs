@@ -88,6 +88,7 @@ end
 ---@return table|nil result
 ---@return string?   err
 function M.decode(text)
+  -- expected: the failure is returned to the caller
   local ok, res = pcall(vim.json.decode, M.strip(text))
   if ok and type(res) == "table" then
     return res
@@ -100,6 +101,7 @@ end
 ---@return table|nil
 ---@return string? err
 function M.read(path)
+  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, path)
   if not ok then
     return nil, "cannot read " .. path

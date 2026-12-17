@@ -221,10 +221,12 @@ end
 ---@return { ok: boolean, issues: string[] }
 function M.validate_lsp()
   local issues = {}
+  -- expected: the plugin may not be installed
   local ok_reg, registry = pcall(require, "mason-registry")
   -- nvim-lspconfig is lazy-loaded, so it is usually off the runtime path when health runs. Its directory
   -- comes from lazy's own plugin table, which is available once lazy is set up.
   local lspconfig_dir
+  -- expected: the plugin may not be installed
   local ok_cfg, lazy_cfg = pcall(require, "lazy.core.config")
   if ok_cfg and lazy_cfg.plugins and lazy_cfg.plugins["nvim-lspconfig"] then
     lspconfig_dir = lazy_cfg.plugins["nvim-lspconfig"].dir
@@ -240,6 +242,7 @@ function M.validate_lsp()
       if not has_config(row.server) then
         issues[#issues + 1] = ("  %s: no lsp/%s.lua in nvim-lspconfig"):format(row.server, row.server)
       end
+      -- expected: a missing registry entry is recorded as an issue
       if ok_reg and not pcall(registry.get_package, row.mason) then
         issues[#issues + 1] = ("  %s: Mason package '%s' is not in the registry"):format(row.server, row.mason)
       end

@@ -264,6 +264,7 @@ return {
         wt.setup()
       end, "run :Lazy update git-worktree.nvim")
 
+      -- expected: the plugin may not be installed
       local ok_t, telescope = pcall(require, "telescope")
       if ok_t then
         safe.run("git_worktree extension", function()

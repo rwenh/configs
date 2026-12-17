@@ -5,9 +5,11 @@ local send_notice = require("util.notify").send
 local au = vim.api.nvim_create_autocmd
 local flags = require("core.flags")
 local limits = require("util.limits")
+local try = require("util.notify").try
 local ag = vim.api.nvim_create_augroup
 
 local function is_real_buf(buf)
+  -- expected: the buffer may have been wiped
   local ok, bt = pcall(function()
     return vim.bo[buf].buftype
   end)
@@ -29,6 +31,7 @@ local EPHEMERAL_FT = {
 au("TextYankPost", {
   group = ag("HighlightYank", { clear = true }),
   callback = function()
+    -- expected: the buffer may have been wiped
     pcall(vim.hl.on_yank, { timeout = 200 })
   end,
 })
@@ -40,6 +43,7 @@ au("BufReadPost", {
     if not is_real_buf(e.buf) then
       return
     end
+    -- expected: the buffer may have been wiped
     local ok, mark = pcall(vim.api.nvim_buf_get_mark, e.buf, '"')
     if not ok or not mark then
       return
@@ -48,6 +52,7 @@ au("BufReadPost", {
     if mark[1] and mark[1] > 0 and mark[1] <= lcount then
       local wins = vim.fn.win_findbuf(e.buf)
       if #wins > 0 then
+        -- expected: the window may have closed
         pcall(vim.api.nvim_win_set_cursor, wins[1], mark)
       end
     end
@@ -62,11 +67,13 @@ au("VimResized", {
     for _, tabpage in ipairs(vim.api.nvim_list_tabpages()) do
       local wins = vim.api.nvim_tabpage_list_wins(tabpage)
       if #wins > 1 then
+        -- expected: the window may have closed
         pcall(vim.api.nvim_win_call, wins[1], function()
           vim.cmd("wincmd =")
         end)
       end
     end
+    -- expected: the tab may have closed
     pcall(vim.api.nvim_set_current_tabpage, current_tab)
   end,
 })
@@ -76,6 +83,7 @@ au("FileType", {
   group = ag("CloseWithQ", { clear = true }),
   pattern = EPHEMERAL_FT,
   callback = function(e)
+    -- expected: the buffer may have been wiped
     pcall(function()
       vim.bo[e.buf].buflisted = false
       vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = e.buf, silent = true })
@@ -119,6 +127,7 @@ au("BufWritePre", {
       return
     end
 
+    -- expected: the buffer may have been wiped
     pcall(vim.api.nvim_buf_call, e.buf, function()
       if vim.fn.search([[\s\+$]], "nw") == 0 then
         return
@@ -153,6 +162,7 @@ au({ "FocusGained", "TermClose", "TermLeave" }, {
       return
     end
 
+    -- expected: the buffer may have been wiped
     pcall(vim.cmd, "checktime")
   end,
 })
@@ -161,6 +171,7 @@ au({ "FocusGained", "TermClose", "TermLeave" }, {
 au("TermOpen", {
   group = ag("Terminal", { clear = true }),
   callback = function()
+    -- expected: the window may have closed
     pcall(function()
       vim.opt_local.number = false
       vim.opt_local.relativenumber = false
@@ -183,6 +194,7 @@ au("BufEnter", {
     if name == "" then
       return
     end
+    -- expected: the plugin may not be installed
     local ok, path_util = pcall(require, "util.path")
     if not ok then
       return
@@ -190,13 +202,14 @@ au("BufEnter", {
     local buf_dir = vim.fn.fnamemodify(name, ":h")
     local root = path_util.find_root(buf_dir)
     if root and root ~= vim.fn.getcwd() then
+      -- expected: the directory may have been removed
       pcall(vim.cmd.lcd, root)
     end
   end,
 })
 
 -- ── Filetype detection for COBOL and VHDL ────────────────────────────────────
-pcall(function()
+try("filetype", function()
   vim.filetype.add({
     extension = {
       cob = "cobol",
@@ -218,11 +231,13 @@ local large_file_group = ag("LargeFile", { clear = true })
 local function set_win_local_for_buf(buf, key, val)
   local wins = vim.fn.win_findbuf(buf)
   for _, win in ipairs(wins) do
+    -- expected: the window may have closed
     pcall(vim.api.nvim_set_option_value, key, val, { win = win, scope = "local" })
   end
 end
 
 local function apply_large_file_state(buf)
+  -- expected: the buffer may have been wiped
   pcall(function()
     set_win_local_for_buf(buf, "foldmethod", "manual")
     set_win_local_for_buf(buf, "spell", false)
@@ -230,10 +245,12 @@ local function apply_large_file_state(buf)
     vim.api.nvim_set_option_value("swapfile", false, { buf = buf })
     vim.api.nvim_set_option_value("syntax", "off", { buf = buf })
   end)
+  -- expected: the buffer may have been wiped
   pcall(vim.treesitter.stop, buf)
 end
 
 local function lift_large_file_state(buf)
+  -- expected: the buffer may have been wiped
   pcall(function()
     if flags.get("disable_treesitter_folds") then
       set_win_local_for_buf(buf, "foldmethod", "indent")
@@ -273,6 +290,7 @@ au("BufReadPost", {
   group = large_file_group,
   callback = function(e)
     if vim.b[e.buf] and vim.b[e.buf].large_file then
+      -- expected: the buffer may have been wiped
       pcall(vim.treesitter.stop, e.buf)
     end
   end,
@@ -281,6 +299,7 @@ au("BufWinEnter", {
   group = large_file_group,
   callback = function(e)
     if vim.b[e.buf] and vim.b[e.buf].large_file then
+      -- expected: the buffer may have been wiped
       pcall(function()
         vim.opt_local.foldmethod = "manual"
       end)

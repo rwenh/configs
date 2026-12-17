@@ -11,6 +11,7 @@
 -- 5. Layer edges and cycles: core, util, lang and plugins may require only the edges declared in scripts/check_graph.lua.
 -- 6. Paths in headers and docs: every lua/ file names its own path on line 1, and every repo path named in a
 --    comment or a markdown file resolves to a file. Paths outside the local layers belong to other projects.
+-- 7. Every pcall in lua/ reports its failure, or carries `-- expected: <reason>` on its line or in the two lines above.
 -- Exits 1 when any check fails.
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
@@ -391,6 +392,48 @@ for _, s in ipairs(sources) do
   for p in s.text:gmatch("lua/[%w_%-/]+%.lua") do
     if local_path(p) and not exists(root .. "/" .. p) then
       fail(("%s names %s, which does not exist"):format(s.path, p))
+    end
+  end
+end
+
+-- ── 7. every pcall reports its failure, or says why it may fail silently ───────
+
+-- A pcall is accounted for when one of these appears within 25 lines of it (the call and the 24 after it), or when a
+-- `-- expected: <reason>` comment sits on its line or in the two lines above. `return pcall(` hands its result to the
+-- caller, which decides, so it is not checked here.
+local REPORTS = { "send_notice", "vim.notify", ".send(", "notify(", "vim.health", "report(", "failed[" }
+for _, f in ipairs(files) do
+  local r = rel(f.path)
+  if r:sub(1, 4) == "lua/" then
+    local lines = {}
+    for l in (f.text .. "\n"):gmatch("([^\n]*)\n") do
+      lines[#lines + 1] = l
+    end
+    for i, l in ipairs(lines) do
+      if l:find("pcall(", 1, true) and not l:match("^%s*%-%-") and not l:find("return pcall(", 1, true) then
+        local window = table.concat(lines, "\n", i, math.min(i + 24, #lines))
+        local reported = false
+        for _, pat in ipairs(REPORTS) do
+          if window:find(pat, 1, true) then
+            reported = true
+            break
+          end
+        end
+        local explained = l:find("-- expected:", 1, true) ~= nil
+        for k = math.max(1, i - 2), i - 1 do
+          if lines[k]:find("-- expected:", 1, true) then
+            explained = true
+          end
+        end
+        if not reported and not explained then
+          fail(
+            ("%s:%d: a pcall whose failure is neither reported nor explained (add `-- expected: <reason>`)"):format(
+              r,
+              i
+            )
+          )
+        end
+      end
     end
   end
 end

@@ -75,8 +75,10 @@ end
 
 --- Nearest mix.exs above `buf`, or nil.
 local function mix_root(buf)
+  -- expected: the buffer may have been wiped
   local ok_name, name = pcall(vim.api.nvim_buf_get_name, buf or 0)
   local dir = (ok_name and name ~= "") and vim.fn.fnamemodify(name, ":p:h") or vim.fn.getcwd()
+  -- expected: the plugin may not be installed
   local ok, path = pcall(require, "util.path")
   if not ok then
     return nil

@@ -164,6 +164,7 @@ require("util.buf_keymap").keys("c", {
         send_notice("c", "ctest not found", vim.log.levels.ERROR)
         return
       end
+      -- expected: the plugin may not be installed
       local ok_path, path = pcall(require, "util.path")
       local root = (ok_path and path.find_root()) or vim.fn.getcwd()
       local build_dir = flags.get("cmake_build_dir")
@@ -205,6 +206,7 @@ return {
         callback = function(e)
           local client = vim.lsp.get_client_by_id(e.data.client_id)
           if client and client.name == "clangd" and client.server_capabilities.inlayHintProvider then
+            -- expected: this Neovim may not have the inlay hint API
             pcall(function()
               vim.lsp.inlay_hint.enable(true, { bufnr = e.buf })
             end)

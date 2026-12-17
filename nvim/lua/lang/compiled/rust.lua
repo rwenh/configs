@@ -112,8 +112,10 @@ return {
         server = {
           on_attach = function(client, bufnr)
             if client.server_capabilities.inlayHintProvider then
+              -- expected: this Neovim may not have the inlay hint API
               local ok, enabled = pcall(vim.lsp.inlay_hint.is_enabled, { bufnr = bufnr })
               if not (ok and enabled) then
+                -- expected: this Neovim may not have the inlay hint API
                 pcall(vim.lsp.inlay_hint.enable, true, { bufnr = bufnr })
               end
             end
@@ -179,6 +181,7 @@ return {
             return
           end
           local word = vim.fn.expand("<cword>")
+          -- expected: the plugin may not be installed
           local ok_path, path = pcall(require, "util.path")
           local root = (ok_path and path.find_root()) or vim.fn.getcwd()
           local cmd = "cd " .. vim.fn.shellescape(root) .. " && cargo expand"
@@ -209,6 +212,7 @@ return {
         end
         local found = "2021"
         for _, cargo in ipairs(vim.fs.find("Cargo.toml", { upward = true, path = dir, limit = math.huge })) do
+          -- expected: the file may be missing or unreadable
           local ok, lines = pcall(vim.fn.readfile, cargo)
           if ok then
             local hit

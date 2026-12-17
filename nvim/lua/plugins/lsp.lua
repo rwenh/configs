@@ -13,6 +13,7 @@ local function typescript_tools_present()
   if package.loaded["typescript-tools"] then
     return true
   end
+  -- expected: the plugin may not be installed
   local ok, lazy_cfg = pcall(require, "lazy.core.config")
   if ok and lazy_cfg.plugins and lazy_cfg.plugins["typescript-tools.nvim"] then
     return true
@@ -70,6 +71,7 @@ return {
           map("<leader>k", vim.lsp.buf.signature_help, "Signature Help")
 
           local function code_action()
+            -- expected: the fallback below runs when the plugin or command is missing
             if not pcall(function()
               require("actions-preview").code_actions()
             end) then
@@ -80,6 +82,7 @@ return {
           map("<leader>,a", code_action, "Code Action", "v")
 
           map("<leader>,r", function()
+            -- expected: the fallback below runs when the plugin or command is missing
             if not pcall(vim.cmd, "IncRename " .. vim.fn.expand("<cword>")) then
               vim.lsp.buf.rename()
             end
@@ -124,12 +127,15 @@ return {
             end, "Toggle Inlay Hints")
           end
           if client and client.server_capabilities.documentSymbolProvider then
+            -- expected: the plugin may not be installed
             local ok, navic = pcall(require, "nvim-navic")
             if ok then
+              -- expected: the server may provide no symbols for navic
               pcall(navic.attach, client, e.buf)
             end
           end
           map("<leader>,o", function()
+            -- expected: the fallback below runs when the plugin or command is missing
             if not pcall(vim.cmd, "Trouble lsp_document_symbols toggle") then
               vim.lsp.buf.document_symbol()
             end
@@ -287,7 +293,10 @@ return {
       end
       local ok, conform = pcall(require, "conform")
       if ok then
-        pcall(conform.setup, opts)
+        local set_ok, set_err = pcall(conform.setup, opts)
+        if not set_ok then
+          send_notice("lsp", "formatter setup failed: " .. tostring(set_err), vim.log.levels.ERROR)
+        end
       end
     end,
   },

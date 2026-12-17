@@ -69,6 +69,7 @@ local function restore(s)
     if v == nil then
       v = FALLBACK[e[1]]
     end
+    -- expected: the window may have closed
     pcall(function()
       vim.o[e[1]] = v
     end)
@@ -78,6 +79,7 @@ local function restore(s)
     if v == nil then
       v = FALLBACK[e[1]]
     end
+    -- expected: the window may have closed
     pcall(set_wo, win, e[1], v)
   end
 end
@@ -88,9 +90,11 @@ end
 local function apply(s)
   local undo = {}
   local function try(key, setter, restore_val)
+    -- expected: the failure is returned to the caller, which reports it
     local ok, err = pcall(setter)
     if not ok then
       for i = #undo, 1, -1 do
+        -- expected: the window may have closed
         pcall(undo[i])
       end
       return false, string.format("%s: %s", key, tostring(err))

@@ -32,6 +32,7 @@ local function java_major()
   end
 
   if vim.fn.executable("java") == 1 then
+    -- expected: java may not be installed, and the report then shows no JDK
     local ok, res = pcall(function()
       return vim.system({ "java", "-version" }, { text = true, timeout = 5000 }):wait()
     end)

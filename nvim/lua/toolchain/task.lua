@@ -1,4 +1,4 @@
--- lua/toolchain/task.lua
+-- lua/toolchain/task.lua — run a command as an Overseer task: in a float terminal, or as a background job
 
 local send_notice = require("util.notify").send
 local path = require("util.path")
@@ -64,6 +64,7 @@ function M.run(opts)
   end
 
   if not opts.interactive then
+    -- expected: the task list may already be closed
     pcall(overseer.open, { enter = false })
   end
   return t

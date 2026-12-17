@@ -27,8 +27,10 @@ local function capabilities()
   if _caps then
     return _caps
   end
+  -- expected: the plugin may not be installed
   local ok, blink = pcall(require, "blink.cmp")
   if ok then
+    -- expected: blink.cmp may not be installed; Neovim's own capabilities apply
     local ok_caps, caps = pcall(blink.get_lsp_capabilities)
     if ok_caps and type(caps) == "table" and caps.textDocument ~= nil then
       _caps = caps
@@ -86,7 +88,10 @@ function M.register(server, config)
   local user_init = config.before_init
   config.before_init = function(params, cfg)
     if type(user_init) == "function" then
-      pcall(user_init, params, cfg)
+      local ok, err = pcall(user_init, params, cfg)
+      if not ok then
+        send_notice("lsp", server .. ": before_init hook failed: " .. tostring(err), vim.log.levels.ERROR)
+      end
     end
     local ov = overrides_for(cfg and cfg.root_dir, server)
     if not ov then
@@ -105,12 +110,18 @@ function M.register(server, config)
   local user_attach = config.on_attach
   config.on_attach = function(client, bufnr)
     if type(user_attach) == "function" then
-      pcall(user_attach, client, bufnr)
+      local ok, err = pcall(user_attach, client, bufnr)
+      if not ok then
+        send_notice("lsp", server .. ": on_attach hook failed: " .. tostring(err), vim.log.levels.ERROR)
+      end
     end
     local overrides = flags.get("lsp_on_attach_overrides")
     local fn = type(overrides) == "table" and overrides[server] or nil
     if type(fn) == "function" then
-      pcall(fn, client, bufnr)
+      local ok, err = pcall(fn, client, bufnr)
+      if not ok then
+        send_notice("lsp", server .. ": lsp_on_attach_overrides hook failed: " .. tostring(err), vim.log.levels.ERROR)
+      end
     end
   end
 

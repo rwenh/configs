@@ -165,6 +165,7 @@ local WINDOW_LOCAL_OPTS = {
 
 local function apply_ft_opt(buf, key, val)
   if BUFFER_LOCAL_OPTS[key] then
+    -- expected: the option may not apply to this buffer
     pcall(function()
       vim.bo[buf][key] = val
     end)
@@ -174,20 +175,24 @@ local function apply_ft_opt(buf, key, val)
     local wins = vim.fn.win_findbuf(buf)
     if #wins == 0 then
       -- Buffer not yet displayed; fall back to current window (first open).
+      -- expected: the option may not apply to this window
       pcall(function()
         vim.wo[key] = val
       end)
     else
       for _, win in ipairs(wins) do
+        -- expected: the window may have closed
         pcall(vim.api.nvim_set_option_value, key, val, { win = win, scope = "local" })
       end
     end
   else
     -- Unknown scope: try buffer first, fall back to current window.
+    -- expected: the option may not apply to this buffer
     local ok = pcall(function()
       vim.bo[buf][key] = val
     end)
     if not ok then
+      -- expected: the option may not apply to this window
       pcall(function()
         vim.wo[key] = val
       end)

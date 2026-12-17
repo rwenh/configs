@@ -4,6 +4,7 @@
 local send_notice = require("util.notify").send
 local flags = require("core.flags")
 local shared = require("lang.shared")
+local try = require("util.notify").try
 local CMAKE_FT = { "cpp", "cmake" }
 
 -- ── compile_commands.json auto-symlink ─────────────────────────────────────
@@ -124,7 +125,7 @@ return {
       {
         "<leader>ccd",
         function()
-          pcall(function()
+          try("cpp", function()
             require("neogen").generate()
           end)
         end,

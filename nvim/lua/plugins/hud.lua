@@ -125,6 +125,7 @@ return {
     dependencies = { "SmiteshP/nvim-navic", "nvim-tree/nvim-web-devicons" },
     opts = { attach_navic = false, show_modified = true },
     config = function(_, opts)
+      -- expected: the plugin may not be installed
       local ok, barbecue = pcall(require, "barbecue")
       if not ok then
         return
@@ -139,6 +140,7 @@ return {
           local win = vim.api.nvim_get_current_win()
 
           if vim.bo[e.buf].buftype ~= "" then
+            -- expected: the window may have closed
             pcall(vim.api.nvim_set_option_value, "winbar", "", { win = win })
             return
           end
@@ -149,6 +151,7 @@ return {
             end
 
             local wb
+            -- expected: the window may have closed
             local ok_wb = pcall(function()
               wb = vim.api.nvim_get_option_value("winbar", { win = win })
             end)
@@ -159,6 +162,7 @@ return {
             local buf = vim.api.nvim_win_get_buf(win)
             local rel = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":~:.")
             if rel ~= "" then
+              -- expected: the window may have closed
               pcall(vim.api.nvim_set_option_value, "winbar", " " .. rel, { win = win })
             end
           end, 50)
@@ -204,6 +208,7 @@ return {
               if vim.b[bufnr] and vim.b[bufnr].large_file then
                 return true
               end
+              -- expected: the buffer may have been wiped
               local ok, count = pcall(vim.api.nvim_buf_line_count, bufnr)
               if ok and count > MAX_LINES then
                 return true

@@ -3,6 +3,7 @@
 
 local send_notice = require("util.notify").send
 local flags = require("core.flags")
+local try = require("util.notify").try
 return {
   {
     "saghen/blink.cmp",
@@ -93,7 +94,7 @@ return {
           vim.log.levels.WARN
         )
       else
-        pcall(function()
+        try("completion", function()
           require("luasnip.loaders.from_vscode").lazy_load()
         end)
       end
@@ -101,7 +102,7 @@ return {
       opts.snippets = {
         expand = function(snippet)
           if has_ls and ls then
-            pcall(function()
+            try("completion", function()
               ls.lsp_expand(snippet)
             end)
           else
@@ -138,6 +139,7 @@ return {
   {
     "L3MON4D3/LuaSnip",
     config = function()
+      -- expected: the plugin may not be installed
       local ok, snippets = pcall(require, "util.snippets")
       if ok then
         snippets.flush()

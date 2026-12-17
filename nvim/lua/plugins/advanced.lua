@@ -276,6 +276,7 @@ return {
     "echasnovski/mini.animate",
     event = "VeryLazy",
     config = function()
+      -- expected: the plugin may not be installed
       local ok, animate = pcall(require, "mini.animate")
       if not ok then
         return

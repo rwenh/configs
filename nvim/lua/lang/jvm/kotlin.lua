@@ -24,6 +24,7 @@ end
 
 ---@return string
 local function project_root()
+  -- expected: the plugin may not be installed
   local ok, path = pcall(require, "util.path")
   return (ok and path.find_root()) or vim.fn.getcwd()
 end

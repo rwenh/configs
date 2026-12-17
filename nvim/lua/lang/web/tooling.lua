@@ -3,6 +3,7 @@
 
 local send_notice = require("util.notify").send
 local shared = require("lang.shared")
+local try = require("util.notify").try
 
 -- ── Emmet ─────────────────────────────────────────────────────────────────────
 -- Insert mode only. With the default install mode, emmet also maps <C-e> in normal and visual mode,
@@ -13,7 +14,7 @@ vim.g.user_emmet_install_global = 0
 vim.g.user_emmet_mode = "i"
 
 -- ── PostCSS filetypes ─────────────────────────────────────────────────────────
-pcall(function()
+try("tooling", function()
   vim.filetype.add({
     extension = { pcss = "css", postcss = "css" },
     filename = {

@@ -952,6 +952,27 @@ case("dap sync: a default recorded while a project is open shows once the projec
   eq(dap.configurations.python, newer, "the newer default shows after leaving")
 end)
 
+case("notify.try: a failure is reported under its tag, and pcall's result is still returned", function()
+  local try = require("util.notify").try
+  local seen = {}
+  local real = vim.notify
+  vim.notify = function(msg)
+    seen[#seen + 1] = msg
+  end
+  local ok, res = try("probe", function()
+    error("boom")
+  end)
+  local ok2, val = try("probe", function()
+    return 5
+  end)
+  vim.notify = real
+  eq(ok, false, "a failure is not ok")
+  truthy(res ~= nil, "the error is returned")
+  truthy(#seen > 0 and tostring(seen[1]):find("boom", 1, true) ~= nil, "the failure is reported")
+  eq(ok2, true, "success is ok")
+  eq(val, 5, "the value is returned")
+end)
+
 -- ── report ────────────────────────────────────────────────────────────────────
 
 print(("tests: %d passed, %d failed"):format(results.passed, #results.failed))

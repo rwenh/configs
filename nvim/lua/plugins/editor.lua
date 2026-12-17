@@ -2,6 +2,7 @@
 --
 
 local send_notice = require("util.notify").send
+local try = require("util.notify").try
 return {
 
   -- ── Harpoon ────────────────────────────────────────────────────────────────
@@ -47,7 +48,7 @@ return {
       "nvim-tree/nvim-web-devicons",
     },
     config = function()
-      local ok, err = pcall(function()
+      local ok, err = try("telescope", function()
         require("telescope").setup({
           defaults = {
             layout_strategy = "horizontal",
@@ -124,11 +125,13 @@ return {
       {
         "<leader>fP",
         function()
+          -- expected: the plugin may not be installed
           local ok_path, path = pcall(require, "util.path")
           local root = (ok_path and path.find_root()) or vim.fn.getcwd()
+          -- expected: the plugin may not be installed
           local ok, tb = pcall(require, "telescope.builtin")
           if ok then
-            pcall(tb.live_grep, { cwd = root, prompt_title = "Grep: " .. vim.fn.fnamemodify(root, ":~") })
+            try("search", tb.live_grep, { cwd = root, prompt_title = "Grep: " .. vim.fn.fnamemodify(root, ":~") })
           end
         end,
         desc = "Live grep (project root)",
@@ -184,7 +187,7 @@ return {
             return
           end
 
-          pcall(tb.find_files, {
+          try("search", tb.find_files, {
             find_command = { "cat", tmpfile },
             prompt_title = "Recent files (frecency)",
             cwd = root,
@@ -192,8 +195,10 @@ return {
 
           vim.defer_fn(function()
             -- Only delete if the file still exists (not already cleaned up).
+            -- expected: the file may be missing or unreadable
             local ok_stat, _ = pcall(vim.uv.fs_stat, tmpfile)
             if ok_stat then
+              -- expected: the file may be missing or unreadable
               pcall(os.remove, tmpfile)
             end
           end, 30000)
@@ -380,6 +385,7 @@ return {
     "nvimdev/template.nvim",
     cmd = "Template",
     config = function()
+      -- expected: the plugin may not be installed
       local ok, template = pcall(require, "template")
       if not ok then
         return

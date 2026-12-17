@@ -97,6 +97,7 @@ end
 
 ---@return table[]
 local function history()
+  -- expected: the plugin may not be installed
   local ok, db = pcall(require, "kulala.db")
   local list = (ok and type(db) == "table" and db.global_data and db.global_data.responses) or {}
   local out = {}
@@ -117,6 +118,7 @@ local function scratch(name, body)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, "\n", { plain = true }))
   vim.bo[buf].filetype = text:match("^%s*[%[{]") and "json" or "text"
   vim.bo[buf].modifiable = false
+  -- expected: the buffer may have been wiped
   pcall(vim.api.nvim_buf_set_name, buf, string.format("%s#%d", name, buf))
   return buf
 end

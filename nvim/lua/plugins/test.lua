@@ -4,6 +4,7 @@
 local send_notice = require("util.notify").send
 local flags = require("core.flags")
 local _vitest_cache = require("util.cache").new({ name = "test.vitest", ttl = math.huge })
+local try = require("util.notify").try
 
 return {
   {
@@ -25,7 +26,7 @@ return {
       {
         "<leader>'n",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").run.run()
           end)
         end,
@@ -34,7 +35,7 @@ return {
       {
         "<leader>'f",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").run.run(vim.fn.expand("%"))
           end)
         end,
@@ -43,7 +44,7 @@ return {
       {
         "<leader>'a",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").run.run(vim.uv.cwd())
           end)
         end,
@@ -52,7 +53,7 @@ return {
       {
         "<leader>'u",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").summary.toggle()
           end)
         end,
@@ -61,7 +62,7 @@ return {
       {
         "<leader>'o",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").output.open({ enter = true })
           end)
         end,
@@ -70,7 +71,7 @@ return {
       {
         "<leader>'p",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").output_panel.toggle()
           end)
         end,
@@ -79,7 +80,7 @@ return {
       {
         "<leader>'d",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").run.run({ strategy = "dap" })
           end)
         end,
@@ -89,7 +90,7 @@ return {
         "<leader>'P",
         function()
           local concurrency = flags.get("neotest_concurrency")
-          pcall(function()
+          try("test", function()
             require("neotest").run.run({ suite = true, concurrency = concurrency })
           end)
         end,
@@ -98,7 +99,7 @@ return {
       {
         "<leader>'w",
         function()
-          pcall(function()
+          try("test", function()
             require("neotest").watch.toggle(vim.fn.expand("%"))
           end)
         end,
@@ -107,7 +108,7 @@ return {
       {
         "<leader>'W",
         function()
-          pcall(function()
+          try("test", function()
             local nt = require("neotest")
             nt.watch.stop()
             nt.watch.toggle(vim.uv.cwd())
@@ -118,7 +119,7 @@ return {
       {
         "<leader>'cv",
         function()
-          pcall(function()
+          try("test", function()
             require("coverage").load(true)
           end)
         end,
@@ -157,7 +158,9 @@ return {
 
     opts = function()
       local function jest_cmd()
+        -- expected: the plugin may not be installed
         local ok_path, path = pcall(require, "util.path")
+        -- expected: the plugin may not be installed
         local ok_runner, runner = pcall(require, "toolchain.runner")
         if not ok_runner then
           return "npm test --"
@@ -189,6 +192,7 @@ return {
       end
 
       local function lazy_knows_plugin(plugin_name)
+        -- expected: the plugin may not be installed
         local ok, lazy_config = pcall(require, "lazy.core.config")
         if not ok then
           return false
@@ -256,6 +260,7 @@ return {
         local jest = require("neotest-jest")({ jestCommand = jest_cmd })
         local orig = jest.is_test_file
         jest.is_test_file = function(file_path)
+          -- expected: the plugin may not be installed
           local ok_p, p = pcall(require, "util.path")
           local root = (ok_p and p.find_root(vim.fn.fnamemodify(file_path, ":h"))) or vim.fn.getcwd()
           if is_vitest_root(root) then
