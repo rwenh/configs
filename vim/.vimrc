@@ -172,7 +172,9 @@ let s:is_wsl = has('wsl') || (filereadable('/proc/version')
   \ && get(readfile('/proc/version', '', 1), 0, '') =~? 'microsoft')
 
 let s:platform    = s:is_mac ? 'macos' : s:is_wsl ? 'wsl' : has('unix') ? 'linux' : 'other'
-let s:has_display = !empty($DISPLAY) || !empty($WAYLAND_DISPLAY) || s:is_mac
+" $WAYLAND_DISPLAY alone is not a display here: Vim's + register uses X11 only,
+" so a Wayland-only session must fall through to a tool such as wl-copy.
+let s:has_display = !empty($DISPLAY) || s:is_mac
 let s:has_tmux    = !empty($TMUX)
 
 " Tools that gate whole features
