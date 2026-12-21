@@ -17,9 +17,7 @@ local M = {}
 ---@param name string
 ---@param min  integer
 ---@return integer
-local function int_flag(name, min)
-  return math.floor(flags.at_least(name, min))
-end
+local int_flag = flags.int_at_least
 
 ---@param name string
 ---@return boolean
@@ -73,9 +71,7 @@ end
 
 ---@return string
 local function project_root()
-  -- expected: the plugin may not be installed
-  local ok, path = pcall(require, "util.path")
-  return (ok and path.find_root()) or vim.fn.getcwd()
+  return require("util.path").root_or_cwd()
 end
 
 --- What the interpreter lookup can see on this machine for `root`. Every system read goes through here; the

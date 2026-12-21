@@ -32,10 +32,7 @@ local function find_up(markers, dir)
   return path.find_up(markers, dir)
 end
 
-local function is_file(p)
-  local st = vim.uv.fs_stat(p)
-  return st ~= nil and st.type == "file"
-end
+local is_file = require("util.fs").is_file
 
 local function stat_key(p)
   local st = vim.uv.fs_stat(p)

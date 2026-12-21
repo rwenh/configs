@@ -12,7 +12,7 @@ local notify = require("util.notify").for_tag("vhdl", vim.log.levels.INFO)
 ---@param start string?  directory to start from (default: the buffer's directory)
 ---@return string        project root, or the working directory when no marker is found
 local function project_root(start)
-  return path.find_root(start) or vim.fn.getcwd()
+  return path.root_or_cwd(start)
 end
 
 ---@return string|nil  absolute path of the current buffer, or nil (with a warning) when unnamed

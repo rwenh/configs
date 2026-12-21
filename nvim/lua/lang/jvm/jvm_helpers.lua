@@ -6,9 +6,7 @@ local M = {}
 local GRADLE_BUILD_FILES = { "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts" }
 local MAVEN_BUILD_FILE = "pom.xml"
 
-local function is_file(p)
-  return vim.fn.filereadable(p) == 1
-end
+local is_file = require("util.fs").is_file
 
 local function is_exec_file(p)
   return is_file(p) and vim.fn.executable(p) == 1

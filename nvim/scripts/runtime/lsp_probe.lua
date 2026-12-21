@@ -1,0 +1,53 @@
+-- scripts/runtime/lsp_probe.lua — attach each language server to its fixture, then check go-to-definition
+-- and diagnostics. A probe whose server is not installed is skipped, not failed.
+
+local here = debug.getinfo(1, "S").source:match("^@(.*/)")
+local C = dofile(here .. "common.lua")
+
+local function probe(label, fixture, tool, def_line, def_col, want_line, want_diagnostics)
+  if vim.fn.executable(tool) ~= 1 then
+    return C.skip(label .. ": " .. tool .. " is not on PATH")
+  end
+  vim.cmd("edit " .. vim.fn.fnameescape(here .. fixture))
+  local buf = vim.api.nvim_get_current_buf()
+  local attached = vim.wait(25000, function()
+    return #vim.lsp.get_clients({ bufnr = buf }) > 0
+  end, 100)
+  if not attached then
+    return C.fail(label .. ": no language server attached")
+  end
+  vim.wait(6000, function()
+    return false
+  end, 100)
+
+  vim.api.nvim_win_set_cursor(0, { def_line, def_col })
+  local params = vim.lsp.util.make_position_params(0, "utf-16")
+  local res = vim.lsp.buf_request_sync(buf, "textDocument/definition", params, 10000) or {}
+  local got
+  for _, r in pairs(res) do
+    if r.result and not vim.tbl_isempty(r.result) then
+      local loc = vim.islist(r.result) and r.result[1] or r.result
+      got = (loc.range or loc.targetSelectionRange).start.line + 1
+    end
+  end
+  if got == want_line then
+    C.pass(("%s: go-to-definition resolves to line %d"):format(label, got))
+  else
+    C.fail(("%s: go-to-definition gave line %s, expected %d"):format(label, tostring(got), want_line))
+  end
+
+  if want_diagnostics then
+    local n = #vim.diagnostic.get(buf)
+    if n > 0 then
+      C.pass(("%s: %d diagnostic(s) reported"):format(label, n))
+    else
+      C.fail(label .. ": expected a diagnostic, got none")
+    end
+  end
+end
+
+probe("python", "fixtures/python/main.py", "basedpyright-langserver", 6, 6, 1, true)
+probe("typescript", "fixtures/typescript/index.ts", "tsc", 4, 14, 1, false)
+
+C.finish()
+vim.cmd("qa!")

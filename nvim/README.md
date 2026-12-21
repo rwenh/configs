@@ -95,6 +95,10 @@ snippets and other shared helpers
 lazy-lock.json            pinned plugin commits
 scripts/gen_docs.lua      regenerates the flags and plugins tables in MANIFEST.md from the sources
 scripts/check.sh          runs every repository check; check_graph.lua and check_docs.lua hold the structure and docs checks
+docs checks
+scripts/check_size.lua    the 500-line module budget
+scripts/runtime.sh        headless probes against the real config; fixtures and
+probes live in scripts/runtime/
 tests/run.lua             unit tests for the pure modules
 
 ```
@@ -110,8 +114,12 @@ This repository has no CI workflow, so run the script before each commit.
 - `scripts/check_graph.lua`: every local require resolves, every spec file is registered, every `vim.g` read is registered, and core/ never requires lang/ or plugins/ (lang/ never requires plugins/)
 - `scripts/check_docs.lua`: every KEYMAPS.md key is bound, lazy-lock.json matches the plugin specs by exact name, both ways
 - the generated MANIFEST tables are current
+- `scripts/check_size.lua`: no module under `lua/` is over 500 lines (see
+COMPLEXITY.md)
 
 Startup smoke, which needs network for the first run: `nvim --headless -u scripts/startup_smoke.lua`. It starts the real `init.lua` with every plugin spec registered and nothing installed. `WRONG_FLAG=1` checks the wrong-type notice.
+
+Runtime probes run the real config against language servers, formatters and the keymap table: `sh scripts/runtime.sh`. They skip what is not installed. TESTING.md says what they prove and what they do not.
 
 In the editor, `:checkhealth core` reports the tools this config uses. Then open a file in each language you touched and run its build, run and test keys from KEYMAPS.md.
 
@@ -129,6 +137,9 @@ detection.
 keymaps. Helper modules beside it (`*_helpers.lua`) hold logic that needs no
 plugin. Core requires neither `lang/` nor `plugins/`, and `lang/` never requires
 `plugins/`; `scripts/check_graph.lua` enforces both.
+- External programs run through `util/exec.lua` from an argv list, never
+through a shell string. Values built from user input are escaped with
+`shellescape` or `fnameescape` before they reach a shell.
 - Notices go through `util/notify.lua` and carry a `[tag]` prefix, so a message names the module that raised it.
 - Language keymaps are buffer-local, declared with `util/buf_keymap.lua` `keys()` in the language spec.
 - Overseer templates come from the current project only, read through `util/project_templates.lua`.

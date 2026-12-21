@@ -973,6 +973,56 @@ case("notify.try: a failure is reported under its tag, and pcall's result is sti
   eq(val, 5, "the value is returned")
 end)
 
+-- ── shared helpers: util.exec, util.fs, flags.int_at_least, path.root_or_cwd ───
+
+case("exec.capture: a successful run returns trimmed stdout and code 0", function()
+  local ok, out, code = require("util.exec").capture({ "sh", "-c", "printf '  hi  \\n'" })
+  eq({ ok, out, code }, { true, "hi", 0 }, "success")
+end)
+
+case("exec.capture: a missing program is a failed run with code -1, not an error", function()
+  local ok, out, code = require("util.exec").capture({ "no-such-program-for-tests" })
+  eq({ ok, out, code }, { false, "", -1 }, "missing program")
+end)
+
+case("exec.capture: a nonzero exit keeps its code and reports failure", function()
+  local ok, _, code = require("util.exec").capture({ "sh", "-c", "exit 3" })
+  eq({ ok, code }, { false, 3 }, "exit code")
+end)
+
+case("exec.capture: a run past its timeout is a failed run", function()
+  local ok = require("util.exec").capture({ "sleep", "5" }, { timeout = 200 })
+  eq(ok, false, "timed out")
+end)
+
+case("fs.is_file: true for a readable file, false for a directory and a missing path", function()
+  local fs = require("util.fs")
+  local dir = tmpdir("fs")
+  local file = dir .. "/present.txt"
+  touch(file)
+  eq(fs.is_file(file), true, "file")
+  eq(fs.is_file(dir), false, "directory")
+  eq(fs.is_file(dir .. "/missing"), false, "missing")
+end)
+
+case("flags.int_at_least: floors a number and falls back to the default below the minimum", function()
+  local core_flags = require("core.flags")
+  core_flags.set("format_timeout_ms", 1500.9)
+  eq(core_flags.int_at_least("format_timeout_ms", 1000), 1500, "floored")
+  core_flags.set("format_timeout_ms", 10)
+  eq(core_flags.int_at_least("format_timeout_ms", 1000), core_flags.default("format_timeout_ms"), "below the minimum")
+  core_flags.set("format_timeout_ms", nil)
+end)
+
+case("path.root_or_cwd: the project root when a marker exists, the working directory otherwise", function()
+  local path_mod = require("util.path")
+  local project = tmpdir("root")
+  vim.fn.mkdir(project .. "/.git", "p")
+  vim.fn.mkdir(project .. "/src/deep", "p")
+  eq(path_mod.root_or_cwd(project .. "/src/deep"), project, "walks up to the marker")
+  eq(path_mod.root_or_cwd(tmpdir("bare")), vim.fn.getcwd(), "no marker falls back to the working directory")
+end)
+
 -- ── report ────────────────────────────────────────────────────────────────────
 
 print(("tests: %d passed, %d failed"):format(results.passed, #results.failed))

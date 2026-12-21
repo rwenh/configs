@@ -195,4 +195,11 @@ function M.find_up(markers, start_path)
   return walk_for(normalize(start_path or vim.fn.expand("%:p:h")), markers)
 end
 
+--- The project root for `start_path` (default: the current buffer), or the working directory when none is found.
+---@param start_path? string
+---@return string
+function M.root_or_cwd(start_path)
+  return M.find_root(start_path) or vim.fn.getcwd()
+end
+
 return M

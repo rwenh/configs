@@ -16,9 +16,7 @@ local ERROR, WARN, INFO = vim.log.levels.ERROR, vim.log.levels.WARN, vim.log.lev
 ---@param name string
 ---@param min  integer
 ---@return integer
-local function int_flag(name, min)
-  return math.floor(flags.at_least(name, min))
-end
+local int_flag = flags.int_at_least
 
 -- ── Facts ─────────────────────────────────────────────────────────────────────
 

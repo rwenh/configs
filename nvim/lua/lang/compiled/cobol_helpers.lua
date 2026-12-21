@@ -29,9 +29,7 @@ local COPYBOOK_DIRS = { "copy", "copybook", "copybooks", "COPY", "COPYBOOK", "li
 
 local notify = require("util.notify").for_tag("cobol", vim.log.levels.WARN)
 
-local function is_file(p)
-  return vim.fn.filereadable(p) == 1
-end
+local is_file = require("util.fs").is_file
 
 local function read_lines(p)
   -- expected: the file may be missing or unreadable

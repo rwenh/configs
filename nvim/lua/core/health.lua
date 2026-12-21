@@ -5,6 +5,7 @@
 
 local platform = require("toolchain.platform")
 local packages = require("toolchain.packages")
+local exec = require("util.exec")
 
 local M = {}
 
@@ -125,7 +126,7 @@ function M.check()
   )
 
   if vim.fn.executable("node") == 1 then
-    local node_ver = vim.trim(vim.fn.system("node --version 2>/dev/null"))
+    local _, node_ver = exec.capture({ "node", "--version" })
     local major = tonumber(node_ver:match("v(%d+)"))
     if major and major >= 18 then
       vim.health.ok("node " .. node_ver)

@@ -175,6 +175,14 @@ function M.at_least(name, min)
   return M.default(name)
 end
 
+--- `at_least`, floored to an integer.
+---@param name string
+---@param min  number
+---@return integer
+function M.int_at_least(name, min)
+  return math.floor(M.at_least(name, min))
+end
+
 --- Write an escape hatch at runtime. `nil` clears it. Unregistered names and wrong types are errors.
 ---@param name  string
 ---@param value any

@@ -359,7 +359,10 @@ with no purpose, or one longer than 110 characters, fails the check.
 | `lua/util/cache.lua` | the one TTL + file-signature memo used by the config |
 | `lua/util/dap_overlay.lua` | per-project debug configurations, laid over each filetype's configurations. |
 | `lua/util/dburl.lua` | database connection resolution for vim-dadbod and vim-dadbod-ui |
+| `lua/util/exec.lua` | run an external program from an argv list, never
+through a shell. |
 | `lua/util/format.lua` | single source of truth for formatting |
+| `lua/util/fs.lua` | filesystem predicates shared by two or more modules. |
 | `lua/util/icons.lua` | shared Nerd Font icon constants |
 | `lua/util/jsonc.lua` | string-aware JSONC (JSON with comments / trailing commas) |
 | `lua/util/limits.lua` | single source for size thresholds |

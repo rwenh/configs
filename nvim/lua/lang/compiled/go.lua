@@ -4,6 +4,7 @@
 local send_notice = require("util.notify").send
 local shared = require("lang.shared")
 local try = require("util.notify").try
+local exec = require("util.exec")
 local GO_FT = { "go", "gomod" }
 
 local _go_env_checked_root = nil
@@ -146,7 +147,8 @@ return {
             require("toolchain.task").run({ cmd = "go env", interactive = false })
           end)
           if not ok_t then
-            vim.notify(vim.fn.system("go env 2>/dev/null"), vim.log.levels.INFO)
+            local _, env_out = exec.capture({ "go", "env" })
+            vim.notify(env_out ~= "" and env_out or "go env failed: is Go installed?", vim.log.levels.INFO)
           end
         end,
         desc = "Go Env",

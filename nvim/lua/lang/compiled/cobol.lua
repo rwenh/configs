@@ -53,7 +53,7 @@ require("util.snippets").register("cobol", function(s, t, i, _, _ref)
 end)
 
 local function show_dialect()
-  send_notice("cobol", cobol.describe(path.find_root() or vim.fn.getcwd()), vim.log.levels.INFO)
+  send_notice("cobol", cobol.describe(path.root_or_cwd()), vim.log.levels.INFO)
 end
 
 require("util.buf_keymap").keys("cobol", {

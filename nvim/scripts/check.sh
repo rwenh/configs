@@ -57,4 +57,7 @@ nvim --headless -u NONE -l scripts/check_docs.lua
 echo "== MANIFEST.md generated tables are current"
 GEN_DOCS=check nvim --headless -u NONE "+luafile scripts/gen_docs.lua"
 
+echo "== complexity budget: no module over 500 lines"
+nvim --headless -u NONE -l scripts/check_size.lua
+
 echo "all checks passed"
