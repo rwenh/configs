@@ -2,7 +2,7 @@
 --
 
 local shared = require("lang.shared")
-local exec = require("toolchain.detect")
+local detect = require("toolchain.detect")
 
 local function path()
   return require("util.path")
@@ -187,7 +187,7 @@ vim.api.nvim_create_autocmd("FileType", {
 
 -- ── Build, test, run ──────────────────────────────────────────────────────────
 local function zig_ready()
-  return exec.require_bin("zig", "See https://ziglang.org/download/")
+  return detect.require_bin("zig", "See https://ziglang.org/download/")
 end
 
 ---@param cmd string  shell command, run from the directory holding build.zig

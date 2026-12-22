@@ -2,7 +2,12 @@
 
 A generic Vim configuration in one file (`.vimrc`), with small local hook files for machine- and OS-specific settings. Each feature is wired only when the tool it needs is installed, so a bare machine starts cleanly and a fully equipped one gets everything.
 
-> **Status:** The hook files and their OS selection were tested in Vim 9.1 with simulated environments. Not yet tested: a full `.vimrc` startup on a clean machine with plugins installed, and macOS. Native Windows is not supported; see [Platforms](#platforms). If something fails, run `:messages` and note the first error and its line number.
+> **Status:** Tested in Vim 9.1 on Linux. The hook files ran with simulated
+environments, and a headless startup on a clean profile with the full plugin set
+produced no errors. Not yet tested: interactive use (coc and its language
+servers, clipboard on a desktop), WSL, and macOS. Native Windows is not
+supported; see [Platforms](#platforms). If something fails, run `:messages` and
+note the first error and its line number.
 
 ## Platforms
 
@@ -161,8 +166,10 @@ Themes: `catppuccin_mocha`, `catppuccin_macchiato`, `catppuccin_frappe`, `catppu
 Vimspire picks one mode at startup, in this order:
 
 1. If `g:vimspire_clipboard` is `'none'`, the mode is **none**.
-2. Unless the setting is `'mirror'`, Vim has `+clipboard`, and a display is set (`$DISPLAY`, `$WAYLAND_DISPLAY`, or macOS), the mode is **system**. The `+` and `*` registers use Vim's own clipboard.
-3. Otherwise the first tool found is used, in this order: `clip.exe` (WSL), `pbcopy` (macOS), `wl-copy` (Wayland), `xclip`, then `xsel` (X11, which needs `$DISPLAY`). The mode is **mirror**.
+2. Unless the setting is `'mirror'`, Vim has `+clipboard`, and `$DISPLAY` is set or the platform is macOS, the mode is **system**. The `+` and `*` registers use Vim's own clipboard.
+3. Otherwise the first tool found is used, in this order: `clip.exe` (WSL),
+`pbcopy` (macOS), `wl-copy` (Wayland, which needs `$WAYLAND_DISPLAY`), then
+`xclip` and `xsel` (X11, which need `$DISPLAY`). The mode is **mirror**.
 4. Otherwise the mode is **none**, and yanks stay inside Vim.
 
 To check your setup:
@@ -173,7 +180,9 @@ To check your setup:
 
 To force mirror mode, set `let g:vimspire_clipboard = 'mirror'` in `before.vim`. The Linux file does this on Wayland when `wl-copy` is installed, unless you set the flag yourself.
 
-**Known gap:** A Wayland session with no `$DISPLAY` and no `wl-copy` picks system mode, because `$WAYLAND_DISPLAY` counts as a display. Vim's `+` register uses X11 only, so yanks never reach the desktop. Install `wl-clipboard`, or set `'mirror'`.
+**Wayland without XWayland:** Vim's `+` register talks to X11 only, so a
+session with no `$DISPLAY` never gets system mode. Vimspire uses mirror mode
+through `wl-copy` when it is installed, and none otherwise.
 
 Over SSH, the mode depends on what the remote machine has. `ssh -X` with a Vim that has clipboard support gives system mode. Without forwarding, your local clipboard is not reached. Vimspire does not use OSC 52.
 
@@ -246,7 +255,12 @@ Other keys:
 - **Plugin changes need a restart.** `:Vimspire reload` re-reads settings only.
 - **Missing tools switch features off.** `:Vimspire doctor` reports what is off and why.
 - **Mappings in `after.vim` are plain Vim mappings.** They do not appear in `:Vimspire keys`, and they skip the duplicate-key check.
+- **The duplicate-key check covers Vimspire's own bindings only.** Keys that a
+plugin maps are not checked.
 - **Large files** (over 500 KB) lose context, matchup, gitgutter, and coc. Over 10 MB, swap and undo are also off.
-- **Tags skip coc's languages** when Node.js is present: Python, JavaScript, TypeScript, Go, Rust, and C-family. Edit `s:coc_covered` in `.vimrc` to change this.
+- **Tags skip coc's languages** when coc is installed and Node.js is present.
+Python, JavaScript, and TypeScript are always skipped. Go, Rust, and C-family
+are skipped only when their language server is on PATH. Edit `s:coc_servers` in
+`.vimrc` to change this.
 - **Markdown preview** needs its npm step. If `:PlugInstall` fails there, run `npm install` in `~/.vim/plugged/markdown-preview.nvim/app`.
 - **`]e` and `[e`** move lines (vim-unimpaired). Use `]g` and `[g` for diagnostics.

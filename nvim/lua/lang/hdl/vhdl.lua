@@ -3,7 +3,7 @@
 
 local flags = require("core.flags")
 local shared = require("lang.shared")
-local exec = require("toolchain.detect")
+local detect = require("toolchain.detect")
 local path = require("util.path")
 local vhdl = require("lang.hdl.vhdl_helpers")
 
@@ -109,7 +109,7 @@ require("toolchain.runner").register("vhdl", {
 })
 
 local function ghdl_ready()
-  return exec.require_bin("ghdl", "install ghdl")
+  return detect.require_bin("ghdl", "install ghdl")
 end
 
 ---@param cmd string  shell command, run from the project root

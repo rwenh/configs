@@ -14,7 +14,8 @@ plugins tables are generated | `lazy-lock.json` (versions), `lua/core/flags.lua`
 | complexity.md | module sizes, startup time, mapping counts, the split plan
 for large modules | the measurements listed in the file; refresh them when they
 move |
-| KEYMAPS.md | every key, by context | `lua/config/keymaps.lua` and `lua/plugins/` |
+| KEYMAPS.md | every key, by context | `lua/config/keymaps/` and `lua/plugins/`
+|
 
 ## Generated tables
 

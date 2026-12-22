@@ -5,8 +5,8 @@ last section before you rely on a result.
 
 | Layer | Command | Needs | What it proves |
 |---|---|---|---|
-| Static | `sh scripts/check.sh` | StyLua, luacheck, nvim 0.11+ | Formatting,
-lint, every Lua file parses, 79 unit tests, module graph, docs and lock
+| Static | `sh scripts/check.sh` | StyLua, luacheck, Neovim 0.13+ | Formatting,
+lint, every Lua file parses, 88 unit tests, module graph, docs and lock
 agreement, generated tables, module-size budget |
 | Startup smoke | `nvim --headless -u scripts/startup_smoke.lua` | network on first run | The real `init.lua` starts with every plugin spec registered |
 | Runtime probes | `sh scripts/runtime.sh` | the tools each probe names (see below) | Language servers attach and answer, formatters change buffers, `%` matches, no keymap is set from two config files |
@@ -44,17 +44,19 @@ holds the reporter. To add a probe, call `common.lua` the same way and add one `
 
 ## Last recorded run
 
-Sandbox, Linux, Neovim 0.11.4, TypeScript 5.9.3, basedpyright, black, prettier,
-stylua 2.6.0, luacheck 0.23.0, fd-find. Run 2026-12-22 after the audit fixes.
-Run again after any change to a language module, the LSP setup, or the formatter
-table.
+Sandbox, Linux, Neovim 0.13.0 (the latest stable release, which Arch packages),
+tree-sitter-cli 0.26.1, TypeScript 5.9.3, basedpyright, black, prettier, stylua
+2.6.0, luacheck 0.23.0 (run under Neovim with a small lfs shim), fd-find. Run
+2026-12-22 after the move to 0.13.
 
-- static: all checks pass (`sh scripts/check.sh`, exit 0), including the size budget
-- runtime: startup smoke, LSP (python and typescript), formatters (5 filetypes), matchup (2 checks) and keymaps all pass
-- keymap trace: 2928 registrations across 2038 distinct mappings, no conflicts. The earlier figure (2107 from 2997) came from a machine with more language tools installed, so the count moves with the tools present.
-- with TypeScript 7 installed, the LSP probe reports SKIP and the config leaves typescript-tools off with a notice. It does not fail.
-- with `fd` absent, opening a Python buffer shows one notice and no error.
-
+- `sh scripts/check.sh` exits 0, and the unit tests report 90 passed.
+- `sh scripts/runtime.sh` reports no failures: startup smoke, LSP (python and typescript), formatters, matchup, treesitter (highlighting, indent, text objects, selection, toggle), keymaps.
+- Keymap trace: 2822 registrations across 1992 distinct mappings, no conflicts.
+- Global keymap diff against the pre-migration snapshot: only this migration's keys, plus Neovim's own defaults (`grx`, `[n`/`]n`, `an`/`in`). `]c`, `[c`, `]a` and `[a` are not overridden globally.
+- Kulala prompts for a license token when the tree-sitter CLI is present. `runtime.sh` sets a placeholder, because headless runs have no terminal and the prompt loops otherwise.
+- The gitcommit parser could not be built with `tree-sitter build` in the sandbox (the compiler was killed). It was built with gcc and placed by hand. A normal machine should build it through the CLI.
+- An earlier run on 0.12.2 counted 613 keymap registrations. That version is no longer supported, and the config refuses to start on it, so the figure is not carried forward.
+ 
 Before the formatter fix, format-on-save failed for every filetype whose entry in `formatters_by_ft` was a bare
 string. The format probe was written to catch that class of error.
 

@@ -6,6 +6,7 @@ local au = vim.api.nvim_create_autocmd
 local flags = require("core.flags")
 local limits = require("util.limits")
 local try = require("util.notify").try
+local ts = require("toolchain.treesitter")
 local ag = vim.api.nvim_create_augroup
 
 local function is_real_buf(buf)
@@ -245,8 +246,7 @@ local function apply_large_file_state(buf)
     vim.api.nvim_set_option_value("swapfile", false, { buf = buf })
     vim.api.nvim_set_option_value("syntax", "off", { buf = buf })
   end)
-  -- expected: the buffer may have been wiped
-  pcall(vim.treesitter.stop, buf)
+  ts.disable(buf)
 end
 
 local function lift_large_file_state(buf)
@@ -267,7 +267,7 @@ local function lift_large_file_state(buf)
     vim.b[buf]._ts_size_checked = nil
     vim.b[buf]._ts_large = nil
   end)
-  pcall(vim.treesitter.start, buf)
+  ts.enable(buf)
 end
 
 au("BufReadPre", {
@@ -290,8 +290,7 @@ au("BufReadPost", {
   group = large_file_group,
   callback = function(e)
     if vim.b[e.buf] and vim.b[e.buf].large_file then
-      -- expected: the buffer may have been wiped
-      pcall(vim.treesitter.stop, e.buf)
+      ts.disable(e.buf)
     end
   end,
 })

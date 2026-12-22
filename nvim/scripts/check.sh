@@ -3,7 +3,7 @@
 #
 #   sh scripts/check.sh
 #
-# Tools: stylua (a version listed in .stylua-version), luacheck, nvim 0.11+. Exits non-zero on the first failing check.
+# Tools: stylua (a version listed in .stylua-version), luacheck, Neovim 0.13+. Exits non-zero on the first failing check.
 # StyLua is taken from $STYLUA, then from Mason's bin directory, then from PATH.
 set -eu
 

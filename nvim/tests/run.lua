@@ -1069,6 +1069,165 @@ case("tsserver_path is nil when no tsserver.js is reachable", function()
   eq(found, nil, "nothing reachable gives nil")
 end)
 
+-- ── util: limits, safe_setup, quotes ─────────────────────────────────────────
+
+case("limits: the size label follows vim.g.large_file_bytes", function()
+  local limits = require("util.limits")
+  local saved = vim.g.large_file_bytes
+  vim.g.large_file_bytes = 2 * 1024 * 1024
+  eq(limits.large_file_bytes(), 2 * 1024 * 1024, "bytes come from the flag")
+  eq(limits.large_file_label(), "2 MB", "whole megabytes read as MB")
+  vim.g.large_file_bytes = 500 * 1024
+  eq(limits.large_file_label(), "500 KB", "smaller sizes read as KB")
+  vim.g.large_file_bytes = -1
+  truthy(limits.large_file_bytes() >= 1, "an invalid value falls back to a positive default")
+  vim.g.large_file_bytes = saved
+end)
+
+case("safe_setup: a failing setup returns false and reports once", function()
+  local safe = require("util.safe_setup")
+  local seen = {}
+  local saved_notify = vim.notify
+  vim.notify = function(msg)
+    seen[#seen + 1] = msg
+  end
+  local name = "probe-" .. tostring(vim.uv.hrtime())
+  eq(safe.run(name, function() end), true, "a clean setup returns true")
+  eq(
+    safe.run(name .. "-bad", function()
+      error("boom")
+    end, "run :Lazy"),
+    false,
+    "a failing setup returns false"
+  )
+  safe.run(name .. "-bad", function()
+    error("boom again")
+  end)
+  vim.notify = saved_notify
+  eq(#seen, 1, "a second failure for the same name is not reported again")
+  truthy(seen[1]:find("fix: run :Lazy", 1, true) ~= nil, "the fix hint is included")
+end)
+
+case("quotes: formatted adds the author unless the quote is anonymous", function()
+  local quotes = require("util.quotes")
+  eq(
+    quotes.formatted({ text = "Keep it simple.", author = "Anon", category = "craft" }),
+    "Keep it simple.\n— Anon",
+    "named author is appended"
+  )
+  eq(
+    quotes.formatted({ text = "Ship it.", author = "anonymous", category = "craft" }),
+    "Ship it.",
+    "anonymous is omitted"
+  )
+end)
+
+case("quotes: random honours the category and falls back for an unknown one", function()
+  local quotes = require("util.quotes")
+  for _ = 1, 20 do
+    eq(quotes.random("systems").category, "systems", "a category filter is respected")
+  end
+  eq(quotes.random("no-such-category"), quotes.quotes[1], "an unknown category falls back to the first quote")
+end)
+
+case("quotes: session returns the stored quote once one is set", function()
+  local quotes = require("util.quotes")
+  local saved = vim.g.nvim_session_quote_text
+  vim.g.nvim_session_quote_text = "stored"
+  vim.g.nvim_session_quote_author = "Test"
+  vim.g.nvim_session_quote_category = nil
+  local q = quotes.session()
+  eq(q.text, "stored", "the stored text is reused")
+  eq(q.category, "craft", "a missing category defaults to craft")
+  vim.g.nvim_session_quote_text = saved
+end)
+
+-- ── lang/web: tsconfig lookup and barrel lists ──────────────────────────────
+
+case("ts barrel_lines exports source files only, once per stem, sorted", function()
+  local ts = require("lang.web.ts_helpers")
+  local dir = tmpdir("barrel")
+  for _, name in ipairs({
+    "b.tsx",
+    "a.ts",
+    "a.tsx",
+    "index.ts",
+    "c.test.ts",
+    "d.spec.tsx",
+    "e.stories.ts",
+    "types.d.ts",
+    "readme.md",
+  }) do
+    touch(dir .. "/" .. name)
+  end
+  eq(ts.barrel_lines(dir), { 'export * from "./a";', 'export * from "./b";' }, "barrel lines")
+end)
+
+case("ts find_tsconfig prefers tsconfig.json and returns nil when there is none", function()
+  local ts = require("lang.web.ts_helpers")
+  local proj = tmpdir("tsconfig-find")
+  eq(ts.find_tsconfig(proj), nil, "empty directory has no tsconfig")
+  touch(proj .. "/tsconfig.app.json")
+  eq(ts.find_tsconfig(proj), proj .. "/tsconfig.app.json", "a candidate is found")
+  touch(proj .. "/tsconfig.json")
+  eq(ts.find_tsconfig(proj), proj .. "/tsconfig.json", "tsconfig.json wins over the others")
+end)
+
+case("ts load_tsconfig merges a relative extends, child values winning", function()
+  local ts = require("lang.web.ts_helpers")
+  local proj = tmpdir("tsconfig-extends")
+  vim.fn.writefile({ '{ "compilerOptions": { "strict": true, "target": "ES2020" } }' }, proj .. "/tsconfig.base.json")
+  vim.fn.writefile(
+    { '{ "extends": "./tsconfig.base", "compilerOptions": { "target": "ES2022" } }' },
+    proj .. "/tsconfig.json"
+  )
+  local cfg = ts.load_tsconfig(proj .. "/tsconfig.json")
+  eq(cfg.compilerOptions.strict, true, "inherited option is merged in")
+  eq(cfg.compilerOptions.target, "ES2022", "the child's own value is kept")
+end)
+
+case("ts load_tsconfig skips a package extends and a child that sets paths", function()
+  local ts = require("lang.web.ts_helpers")
+  local proj = tmpdir("tsconfig-skip")
+  vim.fn.writefile({ '{ "compilerOptions": { "strict": true } }' }, proj .. "/tsconfig.base.json")
+  vim.fn.writefile({ '{ "extends": "@tsconfig/node20/tsconfig.json" }' }, proj .. "/pkg.json")
+  eq(ts.load_tsconfig(proj .. "/pkg.json").compilerOptions, nil, "a package extends is not followed")
+  vim.fn.writefile(
+    { '{ "extends": "./tsconfig.base.json", "compilerOptions": { "paths": { "@/*": ["src/*"] } } }' },
+    proj .. "/paths.json"
+  )
+  eq(
+    ts.load_tsconfig(proj .. "/paths.json").compilerOptions.strict,
+    nil,
+    "a child with paths keeps its own options only"
+  )
+end)
+
+-- ── toolchain.treesitter ─────────────────────────────────────────────────────
+
+case("treesitter: bundled parsers load, unknown names do not", function()
+  local ts = require("toolchain.treesitter")
+  truthy(ts.parser_available("lua"), "lua ships with Neovim 0.13")
+  eq(ts.parser_available("no_such_language_xyz"), false, "an unknown language is not available")
+end)
+
+case("treesitter: disabled_reason names the rule that applies", function()
+  local ts = require("toolchain.treesitter")
+  local buf = vim.api.nvim_create_buf(false, true)
+  eq(ts.disabled_reason(buf, "lua"), nil, "nothing rules out a fresh buffer")
+  local saved = vim.g.ts_disable
+  vim.g.ts_disable = { "lua" }
+  eq(ts.disabled_reason(buf, "lua"), "disabled by the ts_disable flag", "the flag wins")
+  vim.g.ts_disable = saved
+  vim.b[buf].large_file = true
+  eq(ts.disabled_reason(buf, "lua"), "large file", "large files are off")
+  vim.b[buf].large_file = nil
+  vim.b[buf].ts_disabled_lua = true
+  eq(ts.disabled_reason(buf, "lua"), "toggled off for this buffer", "the per-buffer toggle is respected")
+  vim.api.nvim_buf_delete(buf, { force = true })
+end)
+
+
 -- ── report ────────────────────────────────────────────────────────────────────
 
 print(("tests: %d passed, %d failed"):format(results.passed, #results.failed))

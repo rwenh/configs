@@ -4,7 +4,7 @@
 |-------|-------|
 | Name | nvim-ide |
 | Version | 2.6.1 (`VERSION`, read by `lua/core/bootstrap.lua`) |
-| Requires | Neovim 0.11 or later |
+| Requires | Neovim 0.13 (latest stable) or later |
 | Source | `rwenh/configs`, directory `nvim/` |
 | Entry point | `init.lua` |
 | Plugin lock | `lazy-lock.json`: commit and branch for each plugin |
@@ -14,15 +14,18 @@
 
 | Tool | Minimum | Needed for |
 |------|---------|------------|
-| neovim | 0.11 | `vim.lsp.config()` and `vim.lsp.enable()` |
+| neovim | 0.13 | latest stable; `vim.lsp.config()`, `vim.lsp.enable()`, and
+the treesitter main-branch API |
 | git, gcc or clang, make | any | plugin bootstrap, treesitter parsers, telescope-fzf |
 | node, npm | 18, 8 | LSP servers, formatters, JS debug adapter |
+| typescript | 5.x, not 7 | typescript-tools and typescript-language-server
+both need `tsserver.js`, which the TypeScript 7 npm package no longer ships |
 | complexity.md | module sizes, startup time, mapping counts, the split plan
 | python3, pip | 3.9 | basedpyright, debugpy |
 | rust, cargo | stable | rust-analyzer, stylua, vhdl_ls |
-| ripgrep, fd, lazygit | any | Telescope, LazyGit; fd also for venv-selector
-(Python) |
-| tree-sitter CLI | any | parser auto-install; kulala builds its parser with it |
+| ripgrep, fd, lazygit | any | Telescope, LazyGit; fd also for venv-selector (Python) |
+| tree-sitter CLI | 0.26.1+ (not npm) | nvim-treesitter builds every parser
+with it; kulala builds its parser with it too |
 | Nerd Font | v3 | icons (FiraCode Nerd Font Mono recommended) |
 | tmux | 3.2 | optional pane navigation |
 | stylua, luacheck | stylua 2.4.1 or 2.6.0 (`.stylua-version`); luacheck 0.23.0
@@ -132,7 +135,6 @@ Plugins are declared in `lua/plugins/` and managed by lazy.nvim. The table below
 | markview.nvim | `OXY2DEV/markview.nvim` | lang/docs/markdown | event+ft+keys |
 | nvim-dap-python | `mfussenegger/nvim-dap-python` | lang/scripting/python | ft |
 | nvim-jdtls | `mfussenegger/nvim-jdtls` | lang/jvm/java | ft |
-| nvim-treesitter-endwise | `RRethy/nvim-treesitter-endwise` | lang/scripting/ruby | event |
 | nvim-ts-autotag | `windwp/nvim-ts-autotag` | lang/web/tooling | ft |
 | package-info.nvim | `vuki656/package-info.nvim` | lang/web/javascript | event+keys (gated) |
 | peek.nvim | `toppair/peek.nvim` | lang/docs/markdown | ft+keys |
@@ -142,6 +144,7 @@ Plugins are declared in `lua/plugins/` and managed by lazy.nvim. The table below
 | venv-selector.nvim | `linux-cultist/venv-selector.nvim` | lang/scripting/python | cmd+ft+keys |
 | vim-dadbod-completion | `kristijanhusak/vim-dadbod-completion` | lang/data/database | ft |
 | vim-dadbod-ui | `kristijanhusak/vim-dadbod-ui` | lang/data/database | cmd+keys |
+| vim-endwise | `tpope/vim-endwise` | lang/scripting/ruby | ft |
 | vim-markdown | `preservim/vim-markdown` | lang/docs/markdown | ft |
 | vim-python-pep8-indent | `Vimjas/vim-python-pep8-indent` | lang/scripting/python | ft |
 | vim-rails | `tpope/vim-rails` | lang/scripting/ruby | ft |
@@ -295,8 +298,21 @@ with no purpose, or one longer than 110 characters, fails the check.
 | `lua/config/diagnostics.lua` | how diagnostics look, in every buffer and for every language server. |
 | `lua/config/focus.lua` | deep focus mode |
 | `lua/config/highlights.lua` | theme- and background-aware highlight overrides |
-| `lua/config/keymaps.lua` | global keymaps |
-| `lua/config/options.lua` | Neovim options (Nvim 0.11+) |
+| `lua/config/keymaps.lua` | global keymaps. The bindings live in lua/config/keymaps/, one file per area, |
+| `lua/config/keymaps/base.lua` | shared helpers for the keymap areas: conflict tracking, the |
+| `lua/config/keymaps/basics.lua` | Basic editing, window and buffer management. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/debug.lua` | Debugger (DAP) and run and test. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/flash.lua` | Flash jumps. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/git.lua` | Git. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/harpoon.lua` | Harpoon file marks. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/search.lua` | Search and replace. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/telescope.lua` | Telescope pickers. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/terminal.lua` | Terminal. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/todo.lua` | TODO comments. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/ui_plugins.lua` | Noice messages and Focus mode. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/ui_toggles.lua` | UI toggles. Loaded in order by config/keymaps.lua. |
+| `lua/config/keymaps/utilities.lua` | Utilities. Loaded in order by config/keymaps.lua. |
+| `lua/config/options.lua` | Neovim options (Neovim 0.13+) |
 | `lua/config/theme.lua` | theme management with auto dark/light switching |
 | `lua/core/bootstrap.lua` | bootstrap configuration (loads FIRST) |
 | `lua/core/flags.lua` | registry of every user-facing escape hatch (vim.g.*) |
@@ -336,6 +352,8 @@ with no purpose, or one longer than 110 characters, fails the check.
 | `lua/lang/web/html.lua` | HTML development |
 | `lua/lang/web/javascript.lua` | JavaScript development |
 | `lua/lang/web/tooling.lua` | shared web tooling: emmet, tag autoclose, Vite, postcss filetypes |
+| `lua/lang/web/ts_helpers.lua` | pure TypeScript helpers: tsconfig lookup with
+`extends`, and barrel |
 | `lua/lang/web/typescript.lua` | TypeScript development (typescript-tools.nvim) |
 | `lua/plugins/advanced.lua` | editing enhancements |
 | `lua/plugins/completion.lua` | blink.cmp completion |
@@ -347,7 +365,8 @@ with no purpose, or one longer than 110 characters, fails the check.
 | `lua/plugins/lsp.lua` | language servers, LSP keymaps, diagnostics, formatting and linting |
 | `lua/plugins/registry.lua` | plugin spec registry |
 | `lua/plugins/test.lua` | neotest + coverage |
-| `lua/plugins/treesitter.lua` | parsers, highlighting, text objects and the ts_disable list |
+| `lua/plugins/treesitter.lua` | parsers (nvim-treesitter, main branch),
+highlighting, text objects, incremental |
 | `lua/plugins/ui.lua` | colour schemes, the statusline and tabs, terminal, notifications and the theme drift check |
 | `lua/plugins/workflow.lua` | Overseer task runner. Project templates come from util/project_templates.lua. |
 | `lua/toolchain/detect.lua` | executable presence guards and version detection |
@@ -358,6 +377,8 @@ with no purpose, or one longer than 110 characters, fails the check.
 | `lua/toolchain/runner.lua` | run and check the current file, or a selection |
 | `lua/toolchain/system_pkgs.lua` | tool name to package name, per package manager |
 | `lua/toolchain/task.lua` | run a command as an Overseer task: in a float terminal, or as a background job |
+| `lua/toolchain/treesitter.lua` | when a buffer gets treesitter, and the
+parser install helpers. |
 | `lua/util/buf_keymap.lua` | buffer-local keymap registration helper |
 | `lua/util/cache.lua` | the one TTL + file-signature memo used by the config |
 | `lua/util/dap_overlay.lua` | per-project debug configurations, laid over each filetype's configurations. |
@@ -377,4 +398,6 @@ through a shell. |
 | `lua/util/safe_setup.lua` | run one plugin setup; report a failure once, with the error |
 | `lua/util/secure.lua` | trusted loading of per-project Lua config files |
 | `lua/util/snippets.lua` | LuaSnip snippet factory helpers |
+| `lua/util/ts_select.lua` | incremental selection by syntax node.
+nvim-treesitter's own module for this was |
 <!-- END GENERATED:modules -->

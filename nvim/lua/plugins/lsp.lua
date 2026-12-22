@@ -232,17 +232,21 @@ return {
         end
       end
 
-      -- TypeScript fallback when typescript-tools.nvim is not present.
-      if not typescript_tools_present() then
-        if vim.fn.executable("typescript-language-server") == 1 then
+      -- TypeScript. Both typescript-tools.nvim and typescript-language-server run tsserver.js, which TypeScript 7
+      -- does not ship, so with no tsserver.js there is no server to fall back to. The check looks at the working
+      -- directory, which is where the plugin would start.
+      local detect = require("toolchain.detect")
+      local tsserver = detect.tsserver_path(vim.fn.getcwd())
+      local ts_tools_live = typescript_tools_present() and tsserver ~= nil
+      if not ts_tools_live then
+        if tsserver and vim.fn.executable("typescript-language-server") == 1 then
           lspreg.register("ts_ls", {})
         else
+          local msg = tsserver
+              and "typescript-tools.nvim is absent or idle and typescript-language-server is not on PATH."
+            or "No TypeScript server: typescript-tools and typescript-language-server both need tsserver.js (npm i -g typescript@5)."
           vim.schedule(function()
-            send_notice(
-              "lsp",
-              "typescript-tools.nvim not found and typescript-language-server not on PATH.",
-              vim.log.levels.WARN
-            )
+            send_notice("lsp", msg, vim.log.levels.WARN)
           end)
         end
       end

@@ -1,6 +1,8 @@
 # Keymaps — v2.6.1
 
-**Leader:** `Space`. Buffer-local maps activate on `LspAttach` / `FileType`. Maintained by hand: the bindings live in `lua/config/keymaps.lua` and `lua/plugins/*`.
+**Leader:** `Space`. Buffer-local maps activate on `LspAttach` / `FileType`.
+Maintained by hand: the bindings live in `lua/config/keymaps/` (one file per
+area) and `lua/plugins/*`.
 
 ---
 

@@ -55,9 +55,13 @@ probe() {
 }
 
 smoke
+# kulala.nvim asks for a license token with inputsecret() when the tree-sitter CLI is present. Headless runs have no
+# terminal, so the prompt would loop. A placeholder token stops the prompt; kulala's own download then fails harmlessly.
+export KULALA_CORE_LICENSE_TOKEN="${KULALA_CORE_LICENSE_TOKEN:-runtime-probe}"
 probe lsp -c "lua dofile('$ROOT/scripts/runtime/lsp_probe.lua')"
 probe format -c "lua dofile('$ROOT/scripts/runtime/format_probe.lua')"
 probe matchup -c "lua dofile('$ROOT/scripts/runtime/matchup_probe.lua')"
+probe treesitter -c "lua dofile('$ROOT/scripts/runtime/treesitter_probe.lua')"
 probe keymaps --cmd "lua dofile('$ROOT/scripts/runtime/keymap_hook.lua')" \
   -c "lua dofile('$ROOT/scripts/runtime/keymap_trace.lua')"
 

@@ -12,7 +12,7 @@
 
 local send_notice = require("util.notify").send
 local task = require("toolchain.task")
-local exec = require("toolchain.detect")
+local detect = require("toolchain.detect")
 local cache = require("util.cache")
 local flags = require("core.flags")
 
@@ -63,7 +63,7 @@ end
 --- Sanitised build flags from vim.g[var]. Strips and warns on anything outside the allow-list.
 local function build_flags(var)
   local raw = flags.get(var)
-  local clean, changed = exec.sanitize_build_flags(raw)
+  local clean, changed = detect.sanitize_build_flags(raw)
   if changed then
     vim.notify(
       ("[runner] %s contained unsafe characters, stripped.\n  original : %s\n  sanitised: %s"):format(

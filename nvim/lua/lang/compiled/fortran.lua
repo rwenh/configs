@@ -2,7 +2,7 @@
 --
 
 local shared = require("lang.shared")
-local exec = require("toolchain.detect")
+local detect = require("toolchain.detect")
 local path = require("util.path")
 
 local CONFIG_NAME = ".fprettify.rc"
@@ -56,7 +56,7 @@ end
 
 -- ── Format buffer ─────────────────────────────────────────────────────────────
 local function format_buffer()
-  if not exec.require_bin("fprettify", "pip install fprettify") then
+  if not detect.require_bin("fprettify", "pip install fprettify") then
     return
   end
   require("util.format").run({})

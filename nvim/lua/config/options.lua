@@ -1,4 +1,4 @@
--- lua/config/options.lua — Neovim options (Nvim 0.11+)
+-- lua/config/options.lua — Neovim options (Neovim 0.13+)
 --
 
 local flags = require("core.flags")

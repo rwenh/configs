@@ -20,20 +20,29 @@ local function probe(label, fixture, tool, def_line, def_col, want_line, want_di
   if not attached then
     return C.fail(label .. ": no language server attached")
   end
-  vim.wait(6000, function()
-    return false
-  end, 100)
 
+  -- Poll until the server answers, with a deadline. A fixed sleep was too short for a cold index on a fresh Neovim.
   vim.api.nvim_win_set_cursor(0, { def_line, def_col })
-  local params = vim.lsp.util.make_position_params(0, "utf-16")
-  local res = vim.lsp.buf_request_sync(buf, "textDocument/definition", params, 10000) or {}
   local got
-  for _, r in pairs(res) do
-    if r.result and not vim.tbl_isempty(r.result) then
-      local loc = vim.islist(r.result) and r.result[1] or r.result
-      got = (loc.range or loc.targetSelectionRange).start.line + 1
+  local deadline = vim.uv.now() + 30000
+  repeat
+    local params = vim.lsp.util.make_position_params(0, "utf-16")
+    local res = vim.lsp.buf_request_sync(buf, "textDocument/definition", params, 5000) or {}
+    got = nil
+    for _, r in pairs(res) do
+      if r.result and not vim.tbl_isempty(r.result) then
+        local loc = vim.islist(r.result) and r.result[1] or r.result
+        got = (loc.range or loc.targetSelectionRange).start.line + 1
+      end
     end
-  end
+    if got then
+      break
+    end
+    vim.wait(500, function()
+      return false
+    end, 50)
+  until vim.uv.now() > deadline
+
   if got == want_line then
     C.pass(("%s: go-to-definition resolves to line %d"):format(label, got))
   else
@@ -41,6 +50,9 @@ local function probe(label, fixture, tool, def_line, def_col, want_line, want_di
   end
 
   if want_diagnostics then
+    vim.wait(30000, function()
+      return #vim.diagnostic.get(buf) > 0
+    end, 200)
     local n = #vim.diagnostic.get(buf)
     if n > 0 then
       C.pass(("%s: %d diagnostic(s) reported"):format(label, n))

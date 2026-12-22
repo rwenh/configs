@@ -5,7 +5,7 @@
 "  Vim 8.2+ (9.0+ recommended) on Linux, WSL or macOS. Optional tools are
 "  detected, never required: each feature is wired only when its tool exists.
 "
-"  Sections (each has a banner; this file is written in four parts)
+"  Sections (each has a banner)
 "    0  Flags and first hook      defaults you can override in ~/.vim/local/
 "    1  Core                      reporting, keymap registry, which-key tree
 "    2  Environment               platform, tools, clipboard, theme, databases
@@ -181,6 +181,7 @@ let s:has_tmux    = !empty($TMUX)
 let s:want_node = executable('node')    " coc.nvim and markdown preview run on Node
 let s:want_coc  = s:want_node
 let s:want_go   = executable('go')
+let s:coc_installed = isdirectory(s:home . '/plugged/coc.nvim')
 
 " ctags: only Universal Ctags understands the flags gutentags passes
 let s:ctags           = get(g:, 'vimspire_ctags', 'ctags')
@@ -209,9 +210,15 @@ function! s:DetectClipboard() abort
     return {'mode': 'system', 'provider': {}}
   endif
   for l:p in s:clip_providers
-    if executable(split(l:p['copy'])[0]) && (l:p['name'] !=# 'x11' || !empty($DISPLAY))
-      return {'mode': 'mirror', 'provider': l:p}
+    if !executable(split(l:p['copy'])[0])
+      continue
     endif
+    " A tool is used only in the session it talks to: X11 tools need $DISPLAY and
+    " Wayland tools need $WAYLAND_DISPLAY, so wl-copy is never picked on plain X11.
+    if (l:p['name'] ==# 'x11' && empty($DISPLAY)) || (l:p['name'] ==# 'wayland' && empty($WAYLAND_DISPLAY))
+      continue
+    endif
+    return {'mode': 'mirror', 'provider': l:p}
   endfor
   return {'mode': 'none', 'provider': {}}
 endfunction
@@ -658,16 +665,38 @@ let s:tag_excludes = ['.git', '.hg', '.svn', 'node_modules', 'bower_components',
   \ 'dist', 'build', 'out', 'target', '__pycache__', '.cache', '*.min.js', '*.min.css']
 " Never tagged: data and prose formats
 let s:tags_skip = ['json', 'jsonc', 'yaml', 'graphql', 'csv', 'markdown', 'text']
-" Tagged by coc instead, but only when coc is wired (node is present)
-let s:coc_covered = ['python', 'javascript', 'javascriptreact', 'typescript',
-  \ 'typescriptreact', 'go', 'rust', 'c', 'cpp']
+
+" Language servers coc can use: [binary, coc extension, filetypes]. Section 9
+" installs an extension only when its binary is on PATH, and the same check
+" decides which filetypes coc handles (see s:CocCovered below).
+let s:coc_servers = [
+  \ ['clangd',        'coc-clangd',        ['c', 'cpp']],
+  \ ['rust-analyzer', 'coc-rust-analyzer', ['rust']],
+  \ ['gopls',         'coc-go',            ['go']],
+  \ ]
+
+" Filetypes that coc handles, which gutentags leaves untagged. Python, JavaScript
+" and TypeScript always count (their extensions come with coc). The others count
+" only when their server is installed. Empty unless coc is wired.
+function! s:CocCovered() abort
+  if !s:want_coc || !s:coc_installed
+    return []
+  endif
+  let l:fts = ['python', 'javascript', 'javascriptreact', 'typescript', 'typescriptreact']
+  for [l:bin, l:ext, l:langs] in s:coc_servers
+    if executable(l:bin)
+      call extend(l:fts, l:langs)
+    endif
+  endfor
+  return l:fts
+endfunction
 
 let g:gutentags_enabled                   = s:universal_ctags
 let g:gutentags_ctags_executable          = s:ctags
 let g:gutentags_cache_dir                 = s:home . '/tags'
 let g:gutentags_add_default_project_roots = 0
 let g:gutentags_project_root              = g:vimspire_root_markers
-let g:gutentags_exclude_filetypes         = s:want_coc ? s:tags_skip + s:coc_covered : s:tags_skip
+let g:gutentags_exclude_filetypes         = s:tags_skip + s:CocCovered()
 let g:gutentags_ctags_extra_args          = ['--tag-relative=yes', '--fields=+ailmnS']
   \ + map(copy(s:tag_excludes), '"--exclude=" . v:val')
 if executable('rg')
@@ -1158,8 +1187,6 @@ endfunction
 " s:Map, so they join the registry and the duplicate check.
 " =============================================================================
 
-let s:coc_installed = isdirectory(s:home . '/plugged/coc.nvim')
-
 if s:want_coc && s:coc_installed
 
   " --- Settings ------------------------------------------------------------
@@ -1176,12 +1203,7 @@ if s:want_coc && s:coc_installed
       \ 'python', 'javascript', 'typescript', 'go', 'rust', 'c', 'cpp']
   endif
 
-  " --- Extensions: a language server's extension is added only when its binary exists
-  let s:coc_servers = [
-    \ ['clangd',        'coc-clangd'],
-    \ ['rust-analyzer', 'coc-rust-analyzer'],
-    \ ['gopls',         'coc-go'],
-    \ ]
+  " --- Extensions: a language server's extension is added only when its binary exists (table in section 5)
   let g:coc_global_extensions = ['coc-json', 'coc-yaml', 'coc-pyright',
     \ 'coc-tsserver', 'coc-eslint', 'coc-snippets']
   call extend(g:coc_global_extensions,

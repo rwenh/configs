@@ -56,6 +56,16 @@ local function safe_require(mod, prefixes)
   return false, err
 end
 
+-- Latest stable Neovim is required (0.13, the release Arch packages). nvim-treesitter (main branch) needs it.
+if vim.fn.has("nvim-0.13") == 0 then
+  local v = vim.version()
+  vim.notify(
+    ("This config needs Neovim 0.13 or later, the latest stable release (found %d.%d)."):format(v.major, v.minor),
+    vim.log.levels.ERROR
+  )
+  return
+end
+
 -- ── Steps ─────────────────────────────────────────────────────────────────────
 
 --- Require one module. A failure is reported by name, and startup carries on.

@@ -122,7 +122,7 @@ function M.check()
   if ver.major > 0 or ver.minor >= 11 then
     vim.health.ok(string.format("Neovim v%d.%d.%d", ver.major, ver.minor, ver.patch))
   else
-    vim.health.error(string.format("Neovim v%d.%d.%d — v0.11+ required", ver.major, ver.minor, ver.patch))
+    vim.health.error(string.format("Neovim v%d.%d.%d — v0.13+ required", ver.major, ver.minor, ver.patch))
   end
   vim.health.info("nvim-ide version: " .. tostring(vim.g.nvim_ide_version or "unknown"))
   vim.health.info(
@@ -326,7 +326,6 @@ function M.check()
 
   for _, mod in ipairs({
     { "mason.nvim", "mason" },
-    { "nvim-treesitter", "nvim-treesitter" },
     { "blink.cmp", "blink.cmp" },
     { "conform.nvim", "conform" },
     { "nvim-lint", "lint" },
@@ -337,6 +336,31 @@ function M.check()
       vim.health.ok(mod[1] .. " loaded")
     else
       vim.health.error(mod[1] .. " not loaded")
+    end
+  end
+
+  -- nvim-treesitter (main) builds parsers with the tree-sitter CLI, 0.26.1 or later.
+  local ts_mod = require("toolchain.treesitter")
+  if pcall(require, "nvim-treesitter") then
+    vim.health.ok("nvim-treesitter loaded (main branch)")
+  else
+    vim.health.error("nvim-treesitter not loaded", { "Run :Lazy sync, then :TSUpdate" })
+  end
+  if not ts_mod.cli_available() then
+    vim.health.error(
+      "tree-sitter CLI not on PATH",
+      { "Install tree-sitter-cli 0.26.1+ with your package manager (not npm)" }
+    )
+  else
+    local out = vim.fn.system({ "tree-sitter", "--version" })
+    local cli_ver = out:match("(%d+%.%d+%.%d+)")
+    if cli_ver and vim.version.ge(cli_ver, "0.26.1") then
+      vim.health.ok("tree-sitter CLI " .. cli_ver)
+    else
+      vim.health.warn(
+        "tree-sitter CLI is " .. (cli_ver or "unknown") .. ", needs 0.26.1+",
+        { "Update tree-sitter-cli" }
+      )
     end
   end
 

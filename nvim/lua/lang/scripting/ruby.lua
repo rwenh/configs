@@ -297,11 +297,9 @@ return {
     end,
   },
 
-  {
-    "RRethy/nvim-treesitter-endwise",
-    event = "InsertEnter",
-    dependencies = "nvim-treesitter/nvim-treesitter",
-  },
+  -- Adds `end` after do, def, if and friends. Regex based, so it does not need treesitter. The Ruby endwise
+  -- plugin this replaced called nvim-treesitter.endwise, which the main branch removed.
+  { "tpope/vim-endwise", ft = { "ruby", "lua", "vim", "sh", "bash", "zsh", "elixir", "julia" } },
 
   shared.treesitter({ "ruby" }),
 }

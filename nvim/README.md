@@ -2,7 +2,7 @@
 
 A modular Neovim IDE: lazy-loaded, LSP-first, 20+ languages.
 
-**Neovim 0.11+** · Linux and macOS · **v2.6.1**
+**Neovim 0.13+** (latest stable) · Linux and macOS · **v2.6.1**
 
 - [MANIFEST.md](MANIFEST.md): identity, requirements, plugin dependencies, configuration flags
 - [KEYMAPS.md](KEYMAPS.md): every key, by context
@@ -160,4 +160,6 @@ through a shell string. Values built from user input are escaped with
 | Java workspace is stale | delete `~/.local/share/nvim/jdtls-workspace/` and restart |
 | `.http` files fail to load | install the tree-sitter CLI (`:checkhealth core` prints the command for your system) |
 | Format silently does nothing | read the WARN notice; raise `vim.g.format_timeout_ms` or `vim.g.format_timeout_by_ft` |
-| Neovim older than 0.11 | install 0.11+ from your package manager, the release tarball or an AppImage; check with `nvim --version` |
+| Neovim older than 0.13 | the config stops at startup with a message. Install the latest stable release (0.13), which Arch packages too, from your package manager, the release tarball or an AppImage; check with `nvim --version` |
+| Treesitter parsers do not build | install `tree-sitter-cli` 0.26.1+ with your
+package manager (not npm); `:checkhealth core` shows the version |

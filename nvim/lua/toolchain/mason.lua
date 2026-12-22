@@ -4,7 +4,7 @@
 local send_notice = require("util.notify").send
 local M = {}
 
-local exec = require("toolchain.detect")
+local detect = require("toolchain.detect")
 
 local function normalize(p)
   local n = vim.fn.exepath(p)
@@ -61,7 +61,7 @@ end
 
 --- Clear the shared version cache (call after :MasonUpdate or tool upgrades).
 function M.clear_version_cache()
-  exec.clear_version_cache()
+  detect.clear_version_cache()
 end
 
 local function register_registry_hooks()
