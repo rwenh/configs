@@ -8,6 +8,10 @@ local function probe(label, fixture, tool, def_line, def_col, want_line, want_di
   if vim.fn.executable(tool) ~= 1 then
     return C.skip(label .. ": " .. tool .. " is not on PATH")
   end
+  -- typescript-tools needs tsserver.js, which TypeScript 7 does not ship. The config then leaves it off on purpose.
+  if tool == "tsc" and not require("toolchain.detect").tsserver_path(here) then
+    return C.skip(label .. ": no tsserver.js (typescript-tools needs TypeScript 5)")
+  end
   vim.cmd("edit " .. vim.fn.fnameescape(here .. fixture))
   local buf = vim.api.nvim_get_current_buf()
   local attached = vim.wait(25000, function()

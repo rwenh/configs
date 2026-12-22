@@ -98,5 +98,29 @@ function M.sanitize_build_flags(flags)
   local clean = raw:gsub("[^%w %-%._=/+:,@]", "")
   return clean, clean ~= raw
 end
+-- ── TypeScript server ─────────────────────────────────────────────────────────
+
+--- Path to tsserver.js for typescript-tools: the project's own install first, then a global one.
+--- The TypeScript 7 npm package (native port) does not ship tsserver.js, so this is nil after a fresh install of it.
+---@param root string
+---@return string|nil path
+function M.tsserver_path(root)
+  local local_copy = root .. "/node_modules/typescript/lib/tsserver.js"
+  if vim.uv.fs_stat(local_copy) then
+    return local_copy
+  end
+  for _, bin in ipairs({ "tsserver", "tsc" }) do
+    local exe = vim.fn.exepath(bin)
+    if exe ~= "" then
+      -- <prefix>/bin/tsc sits beside <prefix>/lib/tsserver.js; resolve first so npm's symlinks are followed.
+      local prefix = vim.fn.fnamemodify(vim.fn.resolve(exe), ":h:h")
+      local global = prefix .. "/lib/tsserver.js"
+      if vim.uv.fs_stat(global) then
+        return global
+      end
+    end
+  end
+  return nil
+end
 
 return M

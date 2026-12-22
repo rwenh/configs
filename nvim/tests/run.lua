@@ -1049,6 +1049,26 @@ case("path.root_or_cwd: the project root when a marker exists, the working direc
   eq(path_mod.root_or_cwd(tmpdir("bare")), vim.fn.getcwd(), "no marker falls back to the working directory")
 end)
 
+-- ── TypeScript server locator ─────────────────────────────────────────────────
+
+case("tsserver_path finds a project-local tsserver.js", function()
+  local detect = require("toolchain.detect")
+  local project = tmpdir("ts-local")
+  local file = project .. "/node_modules/typescript/lib/tsserver.js"
+  touch(file)
+  eq(detect.tsserver_path(project), file, "a local install is found")
+end)
+
+case("tsserver_path is nil when no tsserver.js is reachable", function()
+  local detect = require("toolchain.detect")
+  local saved = vim.env.PATH
+  vim.env.PATH = tmpdir("empty-path") -- no tsc or tsserver on PATH
+  local ok, found = pcall(detect.tsserver_path, tmpdir("no-ts"))
+  vim.env.PATH = saved
+  truthy(ok, "must not raise when nothing is installed")
+  eq(found, nil, "nothing reachable gives nil")
+end)
+
 -- ── report ────────────────────────────────────────────────────────────────────
 
 print(("tests: %d passed, %d failed"):format(results.passed, #results.failed))

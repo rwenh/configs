@@ -11,7 +11,7 @@ plugins tables are generated | `lazy-lock.json` (versions), `lua/core/flags.lua`
 (flags), `lua/plugins/` and `lua/lang/` (plugins) |
 | README.md | what it is, install, first use, layout, verification, design, troubleshooting | the code |
 | TESTING.md | what each check and probe proves, what none of them prove, how to run them, the last recorded run | `scripts/check.sh`, `scripts/runtime.sh`, `scripts/runtime/` |
-| COMPLEXITY.md | module sizes, startup time, mapping counts, the split plan
+| complexity.md | module sizes, startup time, mapping counts, the split plan
 for large modules | the measurements listed in the file; refresh them when they
 move |
 | KEYMAPS.md | every key, by context | `lua/config/keymaps.lua` and `lua/plugins/` |

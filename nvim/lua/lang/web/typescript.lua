@@ -186,6 +186,15 @@ return {
       },
     },
     config = function(_, opts)
+      -- Without tsserver.js the plugin fails on every attach, so leave it unconfigured and say why.
+      if not require("toolchain.detect").tsserver_path(shared.project_root()) then
+        notify(
+          "typescript-tools is off: no tsserver.js found. Install TypeScript 5 (npm i -g typescript@5), "
+            .. "or add typescript as a project devDependency. TypeScript 7 does not ship tsserver.js.",
+          vim.log.levels.WARN
+        )
+        return
+      end
       local ok, err = pcall(function()
         require("typescript-tools").setup(opts)
       end)

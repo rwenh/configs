@@ -254,6 +254,18 @@ return {
       { "<leader>pyv", "<cmd>VenvSelect<cr>", desc = "Python select venv" },
     },
     config = function(_, opts)
+      -- venv-selector searches with fd, fdfind or fd_find. With none of them its FileType hook errors on every Python buffer.
+      local has_fd = vim.fn.executable("fd") == 1
+        or vim.fn.executable("fdfind") == 1
+        or vim.fn.executable("fd_find") == 1
+      if not has_fd then
+        send_notice(
+          "python",
+          "venv-selector is off: no fd binary on PATH (apt: fd-find, brew: fd)",
+          vim.log.levels.WARN
+        )
+        return
+      end
       local ok, err = pcall(function()
         require("venv-selector").setup(opts)
       end)

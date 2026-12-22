@@ -205,7 +205,7 @@ local read_anywhere = {}
 for _, f in ipairs(files) do
   local r = rel(f.path)
   local is_flags = r == "lua/core/flags.lua"
-    -- A registry part only declares entries; it is not a reader, so its entries do not count as a use of a flag.
+  -- A registry part only declares entries; it is not a reader, so its entries do not count as a use of a flag.
   local is_part = r:match("^lua/core/flags_[%w_]+%.lua$") ~= nil
   if r:sub(1, 4) == "lua/" and not is_flags then
     local code = code_only(f.text)

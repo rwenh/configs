@@ -115,7 +115,7 @@ This repository has no CI workflow, so run the script before each commit.
 - `scripts/check_docs.lua`: every KEYMAPS.md key is bound, lazy-lock.json matches the plugin specs by exact name, both ways
 - the generated MANIFEST tables are current
 - `scripts/check_size.lua`: no module under `lua/` is over 500 lines (see
-COMPLEXITY.md)
+complexity.md)
 
 Startup smoke, which needs network for the first run: `nvim --headless -u scripts/startup_smoke.lua`. It starts the real `init.lua` with every plugin spec registered and nothing installed. `WRONG_FLAG=1` checks the wrong-type notice.
 

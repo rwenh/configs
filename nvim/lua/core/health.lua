@@ -101,6 +101,15 @@ local function ts_tools_check()
         .. "devDependency; for a global install, see the typescript package in the npm docs"
     )
   end
+
+  -- typescript-tools needs tsserver.js, which TypeScript 7 does not ship (see toolchain/detect.lua).
+  local detect = require("toolchain.detect")
+  local root = require("util.path").root_or_cwd(vim.fn.getcwd())
+  if detect.tsserver_path(root) then
+    vim.health.ok("TypeScript   (tsserver.js found)")
+  else
+    vim.health.warn("TypeScript   (tsserver.js not found; typescript-tools stays off)", { "npm i -g typescript@5" })
+  end
 end
 
 -- ── Checks ────────────────────────────────────────────────────────────────────

@@ -17,13 +17,16 @@
 | neovim | 0.11 | `vim.lsp.config()` and `vim.lsp.enable()` |
 | git, gcc or clang, make | any | plugin bootstrap, treesitter parsers, telescope-fzf |
 | node, npm | 18, 8 | LSP servers, formatters, JS debug adapter |
+| complexity.md | module sizes, startup time, mapping counts, the split plan
 | python3, pip | 3.9 | basedpyright, debugpy |
 | rust, cargo | stable | rust-analyzer, stylua, vhdl_ls |
-| ripgrep, fd, lazygit | any | Telescope, LazyGit |
+| ripgrep, fd, lazygit | any | Telescope, LazyGit; fd also for venv-selector
+(Python) |
 | tree-sitter CLI | any | parser auto-install; kulala builds its parser with it |
 | Nerd Font | v3 | icons (FiraCode Nerd Font Mono recommended) |
 | tmux | 3.2 | optional pane navigation |
-| stylua, luacheck | stylua 2.6.0 (`.stylua-version`); luacheck 0.23.0 (CI pins it) | `sh scripts/check.sh` only; not needed to run the editor |
+| stylua, luacheck | stylua 2.4.1 or 2.6.0 (`.stylua-version`); luacheck 0.23.0
+(CI pins it) | `sh scripts/check.sh` only; not needed to run the editor |
 
 Per language, only when used: Go 1.21 with goimports and gofumpt · Java 17 · Ruby 3.0 with solargraph, rubocop, debug · Elixir with mix · gfortran with fprettify · GnuCOBOL · ghdl with gtkwave, vhdl_ls, vsg · zig · curl (REST client) · deno (Markdown preview).
 
