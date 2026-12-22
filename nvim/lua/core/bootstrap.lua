@@ -127,7 +127,17 @@ local function schedule_cache_update()
             tmp,
             lazypath,
             cache,
-          }, {}, function() end)
+          }, {}, function(r)
+            -- A failed refresh leaves the previous cache in place; say so, once per session, from the main loop.
+            if r.code ~= 0 then
+              vim.schedule(function()
+                vim.notify(
+                  "Could not refresh the offline lazy.nvim cache at " .. cache .. ":\n" .. vim.trim(r.stderr or ""),
+                  vim.log.levels.WARN
+                )
+              end)
+            end
+          end)
         end)
       end)
     end,

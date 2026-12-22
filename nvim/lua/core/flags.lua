@@ -4,6 +4,9 @@
 -- Add a flag here before any code reads it. Read with flags.get(name), write with flags.set(name, value).
 -- Add a flag to its registry part (core/flags_core.lua or core/flags_project.lua) before any code reads it. Read with flags.get(name), write with flags.set(name, value).
 -- Code never touches vim.g.<name> directly; scripts/check_graph.lua enforces that.
+-- Add a flag to its registry part (core/flags_core.lua or core/flags_project.lua) before any code reads it.
+-- Read with flags.get(name), write with flags.set(name, value). Code never touches vim.g.<name> directly;
+-- scripts/check_graph.lua enforces that.
 
 local send_notice = require("util.notify").send
 local M = {}
