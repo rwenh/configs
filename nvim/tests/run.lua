@@ -758,6 +758,32 @@ case("trust: recheck asks again about a declined file", function()
   end)
 end)
 
+case("trust: a decision made after a decline takes effect on the next load", function()
+  local dir = new_project()
+  local text = "return { python = {} }"
+  write_project_file(dir, text)
+  local state = new_project() -- a scratch state directory: the trust database lives here, never the real one
+  local orig_stdpath = vim.fn.stdpath
+  vim.fn.stdpath = function(what)
+    if what == "state" then
+      return state
+    end
+    return orig_stdpath(what)
+  end
+  local ok, err = pcall(function()
+    with_prompt(function(p)
+      eq(projconf.load(dir, ".nvim-dap.lua").ok, false, "declined at first")
+      p.allow(text)
+      vim.fn.writefile({ "allowed" }, state .. "/trust") -- what :trust does to the database
+      eq(projconf.load(dir, ".nvim-dap.lua").ok, true, "trusted on the next load, without :ProjConfRecheck")
+    end)
+  end)
+  vim.fn.stdpath = orig_stdpath
+  if not ok then
+    error(err, 0)
+  end
+end)
+
 case(
   "trust: each project file is decided on its own, so identical files in two projects are both asked about",
   function()

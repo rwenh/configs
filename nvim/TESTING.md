@@ -5,7 +5,9 @@ last section before you rely on a result.
 
 | Layer | Command | Needs | What it proves |
 |---|---|---|---|
-| Static | `sh scripts/check.sh` | StyLua, luacheck, nvim 0.11+ | Formatting, lint, every Lua file parses, 76 unit tests, module graph, docs and lock agreement, generated tables, module-size budget |
+| Static | `sh scripts/check.sh` | StyLua, luacheck, nvim 0.11+ | Formatting,
+lint, every Lua file parses, 77 unit tests, module graph, docs and lock
+agreement, generated tables, module-size budget |
 | Startup smoke | `nvim --headless -u scripts/startup_smoke.lua` | network on first run | The real `init.lua` starts with every plugin spec registered |
 | Runtime probes | `sh scripts/runtime.sh` | the tools each probe names (see below) | Language servers attach and answer, formatters change buffers, `%` matches, no keymap is set from two config files |
 | Manual | in your own terminal | your machine | Everything the sandbox cannot show: colours, fonts, clipboard, real projects, debuggers |

@@ -5,7 +5,7 @@ growth, not a promise about any machine.
 
 ## Size
 
-- Lua modules under `lua/`: 87, 17242 lines in total
+- Lua modules under `lua/`: 87, 17,175 lines in total
 - Plugins locked in `lazy-lock.json`: 117
 - Plugins loaded eagerly at startup: 7 of 117
 - Repo modules loaded at startup: 44

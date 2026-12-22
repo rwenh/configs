@@ -118,13 +118,13 @@ end, { desc = "Re-check declined project files (after :trust)" })
 --   n — delete without saving
 --   c — cancel the rest of the operation
 
---- Handle one buffer. Returns "deleted", "skipped" (kept; the operation goes on) or "cancel".
+--- Handle one buffer. Returns "deleted", "skipped" (kept, or could not be deleted; the operation goes on) or "cancel".
 ---@param buf integer
 ---@return "deleted"|"skipped"|"cancel"
 local function bufonly_one(buf)
   if not vim.bo[buf].modified then
-    pcall(vim.api.nvim_buf_delete, buf, { force = false })
-    return "deleted"
+    local ok_del = pcall(vim.api.nvim_buf_delete, buf, { force = false })
+    return ok_del and "deleted" or "skipped"
   end
 
   local name = vim.api.nvim_buf_get_name(buf)
@@ -141,13 +141,13 @@ local function bufonly_one(buf)
       send_notice("BufOnly", "Could not save '" .. label .. "': " .. tostring(save_err), vim.log.levels.WARN)
       return "skipped"
     end
-    pcall(vim.api.nvim_buf_delete, buf, { force = false })
-    return "deleted"
+    local ok_del = pcall(vim.api.nvim_buf_delete, buf, { force = false })
+    return ok_del and "deleted" or "skipped"
   end
 
   if answer == "n" or answer == "N" then
-    pcall(vim.api.nvim_buf_delete, buf, { force = true })
-    return "deleted"
+    local ok_del = pcall(vim.api.nvim_buf_delete, buf, { force = true })
+    return ok_del and "deleted" or "skipped"
   end
 
   -- 'c', empty, or any other input cancels the operation.

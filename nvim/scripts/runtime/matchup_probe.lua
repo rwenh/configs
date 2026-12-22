@@ -32,4 +32,3 @@ end
 
 C.finish()
 vim.cmd("qa!")
-

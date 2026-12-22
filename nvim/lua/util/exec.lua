@@ -24,4 +24,3 @@ function M.capture(argv, opts)
 end
 
 return M
-

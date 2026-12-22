@@ -5,6 +5,11 @@
 -- The outcome is cached against the file signature:
 --   * a valid file, trusted or declined, is kept until the file changes or :ProjConfRecheck runs;
 --   * a declined file is not asked about again on every :cd, which was the old behaviour.
+-- The outcome is cached against the file signature and the trust database's signature:
+--   * a valid file, trusted or declined, is kept until the file changes, the trust database changes
+--     (:trust, or a decision made at the prompt), or :ProjConfRecheck runs;
+--   * a declined file is not asked about again on every :cd, which was the old behaviour;
+--   * a decision made after a decline takes effect on the next load, because :trust rewrites the database.
 -- Nothing is read when vim.g.disable_project_configs is set.
 --
 -- The cache is keyed by file path, so each file is always loaded with the same validator.
@@ -26,6 +31,12 @@ local _store = cache.new({ name = "projconf", ttl = OK_TTL, on_dirchange = false
 ---@field reason string?  why the file was not used, when neither ok nor absent
 
 local ABSENT = { ok = false, absent = true }
+
+--- Signature of Neovim's trust database. :trust rewrites it, so a decision made after a decline changes it.
+---@return string
+local function trust_sig()
+  return cache.file_sig(vim.fn.stdpath("state") .. "/trust")
+end
 
 --- Default shape check: the file must return a table.
 ---@param v any
@@ -63,10 +74,11 @@ function M.load(root, name, validate)
     return ABSENT
   end
   local file = root .. "/" .. name
-  local sig = cache.file_sig(file)
-  if sig == "absent" then
+  local file_sig = cache.file_sig(file)
+  if file_sig == "absent" then
     return ABSENT
   end
+  local sig = file_sig .. "|" .. trust_sig()
   local hit, res = _store:lookup(file, sig)
   if hit then
     return res
@@ -76,7 +88,7 @@ function M.load(root, name, validate)
   return res
 end
 
---- Forget every decision, so each project file is checked again on next use (run :trust first if needed).
+--- Forget every decision, so each project file is asked about again on next use.
 function M.recheck()
   _store:clear_all()
 end

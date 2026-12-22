@@ -14,26 +14,7 @@ local send_notice = require("util.notify").send
 local flags = require("core.flags")
 local path = require("util.path")
 local safe = require("util.safe_setup")
--- ── Configuration layers ──────────────────────────────────────────────────────
----@param dap table
----@return table
---- Record a filetype's default configurations. A project overlay can replace them while it applies.
----@param dap     table
----@param ft      string
----@param configs table
---- Make the overlay match the current buffer's project. The overlay decides whether anything changed.
----@param dap table
---- Sync on the next loop tick, so buffer and window state have settled.
----@param dap table
--- ── Adapter helpers ───────────────────────────────────────────────────────────
---- Register an adapter and its configurations. A failed check reports once and leaves the filetypes alone.
----@param dap       table
----@param name      string
----@param filetypes string[]
----@param check     fun(): table|nil  returns the adapter, or nil when its tool is missing
----@param configs   table
----@param warn_msg  string
--- ── Exception-breakpoint picker ───────────────────────────────────────────────
+
 -- ── Language setups ───────────────────────────────────────────────────────────
 local WARN = vim.log.levels.WARN
 local H = require("plugins.dap_setup_helpers")

@@ -31,4 +31,3 @@ if #over > 0 then
   os.exit(1)
 end
 print("check_size: every module is within budget")
-

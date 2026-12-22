@@ -9,59 +9,10 @@
 local send_notice = require("util.notify").send
 local bkm = require("util.buf_keymap")
 local pylib = require("lang.scripting.python_helpers")
--- ── Settings ──────────────────────────────────────────────────────────────────
----@param name string
----@param min  integer
----@return integer
----@param name string
----@return boolean
----@return string
--- ── Guards ────────────────────────────────────────────────────────────────────
---- Require `mod` and call `fn` with it. Errors surface as a notification instead of vanishing.
----@param mod string
----@param fn  fun(m: table)
----@return fun()
--- ── Interpreter discovery ─────────────────────────────────────────────────────
----@class PyCandidate
----@field path string  interpreter to probe
----@field why  string  label shown in messages
----@return string
---- What the interpreter lookup can see on this machine for `root`. Every system read goes through here; the
---- ordering itself lives in lua/lang/scripting/python.lua and is tested there.
----@param root string
----@return table
----@param root string
----@return PyCandidate[]
---- Import debugpy in `path` and report its version. Always answers, and never synchronously.
----@param path       string
----@param timeout_ms integer
----@param done       fun(version: string|nil)
----@class PyResolution
----@field path    string
----@field why     string
----@field version string
----@field at      integer  os.time() at verification
----@type table<string, { hit: PyResolution|nil, tried: string[], at: integer }>
--- Concurrent requests for one root share a single probe run.
----@type table<string, fun(hit: PyResolution|nil, tried: string[])[]>
----@param root string
----@param done fun(hit: PyResolution|nil, tried: string[])
--- ── Adapter wiring ────────────────────────────────────────────────────────────
----@class PyWiring
----@field path    string
----@field why     string
----@field version string  debugpy version, or "unverified" for the provisional interpreter
----@type { entry: PyWiring|nil, configs_included: boolean }
---- Point nvim-dap-python's adapter at `path`. Transactional: on failure the previous adapters return.
----@param path    string
----@param why     string
----@param version string
----@return boolean ok
----@return string? err
+
 -- Roots already reported as "no debugpy" this session, so buffer switches do not repeat the warning.
 -- The most recently requested root. A verdict for any other root is stale by the time it arrives
 -- (the user has moved on), and must not re-wire the adapter.
----@param reason "startup"|"context"
 local H = require("lang.scripting.python_interpreter_helpers")
 local int_flag = H.int_flag
 local bool_flag = H.bool_flag

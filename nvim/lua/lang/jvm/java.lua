@@ -8,25 +8,7 @@ local send_notice = require("util.notify").send
 local bkm = require("util.buf_keymap")
 local jvm = require("lang.jvm.jvm_helpers")
 
----@param name string
----@param min  integer
----@return integer
 -- ── Facts ─────────────────────────────────────────────────────────────────────
----@return integer|nil
----@param cb fun(major: integer|nil)  runs on the main loop
----@return { root: string, launcher: string|nil, config_dir: string }
----@return { debug: string[], test: string[] }
----@param major integer|nil
----@return table
----@param f table
----@return { level: integer, msg: string }[]
--- Messages shown on the previous check. Only new ones are notified, so every attach stays quiet.
----@type table<string, true>
---- Notify on the transition into each problem. Returns true when a blocking problem is present.
----@param list { level: integer, msg: string }[]
----@return boolean blocking
----@param root string
----@return string
 local F = require("lang.jvm.java_facts_helpers")
 local ERROR = F.ERROR
 local WARN = F.WARN
