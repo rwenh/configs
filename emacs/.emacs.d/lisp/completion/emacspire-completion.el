@@ -1,0 +1,98 @@
+;;; emacspire-completion.el --- Minibuffer and in-buffer completion -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; Vertico, Orderless, Marginalia and Consult for the minibuffer; Corfu and Cape
+;; for in-buffer completion; Embark for acting on candidates.  Vertico and Corfu
+;; are needed as soon as Emacs asks for input, so they start immediately.  The
+;; rest starts on first use.  Fuzzy matching follows completion.fuzzy-matching.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'emacspire-kernel)
+(require 'emacspire-config)
+
+(defvar savehist-file)
+(defvar vertico-count)
+(defvar corfu-auto)
+(defvar corfu-auto-delay)
+(defvar corfu-auto-prefix)
+(defvar corfu-count)
+(defvar corfu-preview-current)
+(defvar corfu-cycle)
+(defvar embark-file-map)
+(defvar embark-identifier-map)
+
+(defun emacspire-completion-styles (fuzzy)
+  "Return `completion-styles' for FUZZY matching: Orderless with basic, or plain."
+  (if fuzzy '(orderless basic) '(basic partial-completion)))
+
+(savehist-mode 1)
+(setq savehist-file (expand-file-name "history" emacspire-var-directory))
+
+(use-package vertico
+  :demand t
+  :config
+  (setq vertico-count (emacspire-config-get "completion.popup-height" 16)
+        vertico-cycle t)
+  (vertico-mode 1))
+
+(use-package vertico-directory
+  :straight nil
+  :after vertico
+  :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
+
+(use-package orderless
+  :demand t
+  :config
+  (setq completion-styles
+        (emacspire-completion-styles (emacspire-config-get "completion.fuzzy-matching" t))
+        completion-category-defaults nil
+        completion-category-overrides '((file (styles partial-completion)))))
+
+(use-package marginalia
+  :demand t
+  :config
+  (marginalia-mode 1))
+
+(use-package consult
+  :commands (consult-buffer consult-project-buffer consult-yank-pop consult-goto-line
+             consult-imenu consult-line consult-ripgrep)
+  :init
+  (setq xref-show-xrefs-function #'consult-xref
+        xref-show-definitions-function #'consult-xref))
+
+(use-package embark
+  :commands (embark-act embark-prefix-help-command)
+  :init
+  (setq prefix-help-command #'embark-prefix-help-command)
+  :config
+  (define-key embark-file-map (kbd "g") #'magit-status)
+  (define-key embark-identifier-map (kbd "d") #'xref-find-definitions)
+  (define-key embark-identifier-map (kbd "r") #'xref-find-references))
+
+(use-package embark-consult
+  :after (embark consult)
+  :hook (embark-collect-mode . consult-preview-at-point-mode))
+
+(use-package corfu
+  :demand t
+  :init
+  (setq corfu-auto t
+        corfu-auto-delay (emacspire-config-get "completion.delay" 0.15)
+        corfu-auto-prefix (emacspire-config-get "completion.auto-prefix" 1)
+        corfu-count (emacspire-config-get "completion.popup-height" 16)
+        corfu-preview-current (emacspire-config-get "completion.preview" t)
+        corfu-cycle t)
+  :config
+  (global-corfu-mode 1))
+
+(use-package cape
+  :demand t
+  :config
+  (add-hook 'completion-at-point-functions #'cape-file)
+  (add-hook 'completion-at-point-functions #'cape-dabbrev))
+
+(provide 'emacspire-completion)
+;;; emacspire-completion.el ends here

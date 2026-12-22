@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        emacs: ["29.4", "30.1"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Emacs ${{ matrix.emacs }}
+        uses: purcell/setup-emacs@master
+        with:
+          version: ${{ matrix.emacs }}
+
+      # The network tests clone straight.el at the pinned commit, and boot the
+      # configuration with its packages installed.
+      - name: Byte-compile, test, validate config, safe-mode boot
+        env:
+          EMACSPIRE_NETWORK_TESTS: "1"
+        run: ./scripts/check.sh

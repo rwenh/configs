@@ -1,0 +1,26 @@
+;;; emacspire-modeline-doom.el --- Doom modeline, when features.modeline asks for it -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; The Doom mode line is a package, so it lives apart from the built-in mode
+;; line in emacspire-look.  When features.modeline is `simple', this file does
+;; nothing.  Doom has its own segments, so the health segment shows in the
+;; simple mode line only; `C-c i h' gives the full report in either case.
+
+;;; Code:
+
+(require 'emacspire-config)
+
+(when (eq (emacspire-config-get "features.modeline" 'doom-modeline) 'doom-modeline)
+  (use-package nerd-icons)
+
+  (use-package doom-modeline
+    :demand t
+    :init
+    (setq doom-modeline-height (emacspire-config-get "features.modeline-height" 32)
+          doom-modeline-buffer-file-name-style 'truncate-upto-project)
+    :config
+    (doom-modeline-mode 1)))
+
+(provide 'emacspire-modeline-doom)
+;;; emacspire-modeline-doom.el ends here

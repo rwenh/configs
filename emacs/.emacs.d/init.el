@@ -1,222 +1,111 @@
-;;; init.el --- Enterprise Emacs IDE Bootstrap -*- lexical-binding: t -*-
-;;; Version: 3.5.0
-;;;
+;;; init.el --- emacspire boot sequence -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; Boot order, and why it is in this order:
+;;
+;;   1. kernel      primitives, config, security, recovery, health    (no packages)
+;;   2. bootstrap   pinned straight.el                                 (skipped in safe mode)
+;;   3. built-in    modules that need nothing beyond Emacs
+;;   4. packages    modules that need straight.el (only when packages are ready)
+;;   5. keys        last, so every command it binds already exists
+;;
+;; Every module loads through `emacspire-require', so one failure cannot stop the
+;; rest.  Packages are lazy by default: each module states how each package starts.
+;; Safe mode (EMACSPIRE_SAFE=1) skips packages; the built-in modules still load.
+
 ;;; Code:
 
-;;;; ── Version ─────────────────────────────────────────────────────────────────
+(add-to-list 'load-path (expand-file-name "lisp/kernel" user-emacs-directory))
+(require 'emacspire-kernel)
+(emacspire-extend-load-path user-emacs-directory)
 
-(defconst emacs-ide-version "3.5.0")
+(dolist (dir '("backups/" "auto-save-list/" "eln-cache/" "recovery/"))
+  (make-directory (expand-file-name dir emacspire-var-directory) t))
 
-;;;; ── Directory layout ────────────────────────────────────────────────────────
+;;;; Kernel
 
-(defvar emacs-ide-core-dir
-  (expand-file-name "core" user-emacs-directory))
-(defvar emacs-ide-modules-dir
-  (expand-file-name "modules" user-emacs-directory)
-  "Directory containing feature modules (modules/ and modules/langs/).")
-(defvar emacs-ide-langs-dir
-  (expand-file-name "modules/langs" user-emacs-directory))
-(defvar emacs-ide-lib-dir
-  (expand-file-name "lib" user-emacs-directory))
-(defvar emacs-ide-var-dir
-  (expand-file-name "var" user-emacs-directory))
+(emacspire-require 'emacspire-config)
+(when (featurep 'emacspire-config)
+  (emacspire-config-load))
 
-(dolist (dir (list emacs-ide-core-dir emacs-ide-modules-dir
-                   emacs-ide-langs-dir emacs-ide-lib-dir
-                   emacs-ide-var-dir
-                   (expand-file-name "backups" emacs-ide-var-dir)))
-  (unless (file-directory-p dir)
-    (make-directory dir t)))
+(emacspire-require 'emacspire-safety)
+(emacspire-guard "safety" (emacspire-safety-apply))
+(emacspire-require 'emacspire-health)
+(emacspire-require 'emacspire-recovery)
+(emacspire-guard "recovery" (emacspire-recovery-begin))
+(emacspire-require 'emacspire-telemetry-record)
 
-(dolist (dir (list emacs-ide-core-dir emacs-ide-modules-dir
-                   emacs-ide-langs-dir emacs-ide-lib-dir))
-  (add-to-list 'load-path dir))
+;;;; Packages
 
-;;;; ── Startup phase tracking ──────────────────────────────────────────────────
+(defvar emacspire-packages-ready nil
+  "Non-nil when straight.el is available and the package modules were loaded.")
 
-(defvar emacs-ide--startup-start-time (current-time))
-(defvar emacs-ide--startup-phases nil)
+(emacspire-require 'emacspire-bootstrap)
+(setq emacspire-packages-ready
+      (and (not emacspire-safe-mode)
+           (emacspire-guard "bootstrap" (emacspire-bootstrap-ensure))
+           t))
 
-(defun emacs-ide--startup-phase (phase-name body-fn)
-  "Execute BODY-FN, recording elapsed time under PHASE-NAME."
-  (let ((start (current-time)))
-    (funcall body-fn)
-    (push (cons phase-name
-                (float-time (time-subtract (current-time) start)))
-          emacs-ide--startup-phases)))
+;;;; Built-in modules
 
-;;;; ── straight.el bootstrap ──────────────────────────────────────────────────
+(defconst emacspire-builtin-modules
+  '(emacspire-project emacspire-text emacspire-windows emacspire-registers
+    emacspire-pairs emacspire-search emacspire-spelling emacspire-look
+    emacspire-font emacspire-theme emacspire-org emacspire-notes
+    emacspire-lang-registry emacspire-lazy emacspire-repl
+    emacspire-test-runner emacspire-debug emacspire-rest emacspire-database
+    emacspire-devops emacspire-terminal)
+  "Modules that need nothing beyond Emacs.  They load in every mode.
+Languages are not here: emacspire-lazy loads each one when its files open.")
 
-(defvar bootstrap-version)
-(let ((bootstrap-file
-       (expand-file-name "straight/repos/straight.el/bootstrap.el"
-                         user-emacs-directory))
-      (bootstrap-version 7))
-  (unless (file-exists-p bootstrap-file)
-    (with-current-buffer
-        (url-retrieve-synchronously
-         "https://raw.githubusercontent.com/radian-software/straight.el/develop/install.el"
-         'silent 'inhibit-cookies)
-      (goto-char (point-max))
-      (eval-print-last-sexp)))
-  (load bootstrap-file nil 'nomessage))
+(dolist (feature emacspire-builtin-modules)
+  (emacspire-require feature))
 
-(setq straight-use-package-by-default t
-      straight-check-for-modifications '(check-on-save find-when-checking)
-      straight-vc-git-default-clone-depth 1)
+;;;; Package modules
 
-(straight-use-package 'use-package)
-(setq use-package-always-defer nil
-      use-package-expand-minimally t
-      use-package-verbose nil)
+(defconst emacspire-package-modules
+  '(emacspire-editing emacspire-completion emacspire-snippets emacspire-lsp
+    emacspire-git emacspire-format emacspire-look-packages emacspire-modeline-doom
+    emacspire-dashboard emacspire-workspace emacspire-hydra)
+  "Modules that need straight.el.  They are skipped in safe and degraded mode.")
 
-;;;; ── Core module: config — must load first ───────────────────────────────────
+(when emacspire-packages-ready
+  (dolist (feature emacspire-package-modules)
+    (emacspire-require feature))
+  (emacspire-guard "theme" (emacspire-theme-start)))
 
-(emacs-ide--startup-phase "config"
-  (lambda ()
-    (require 'emacs-ide-config)
-    (emacs-ide-config-load)))
+;;;; Keys, always last
 
-;;;; ── Core + feature modules, in dependency order ────────────────────────────
+(emacspire-require 'emacspire-keys)
 
-(defvar emacs-ide-feature-modules
-  '("emacs-ide-health" "emacs-ide-diagnose" "emacs-ide-package"
-    "emacs-ide-profiler" "emacs-ide-security" "emacs-ide-telemetry"
-    "emacs-ide-recovery"
-    "ui-core" "ui-theme" "ui-modeline" "ui-dashboard" "ui-workspace"
-    "completion-core" "completion-snippets" "editing-core" "core-dev"
-    "tools-lsp" "tools-project" "tools-git" "tools-terminal"
-    "tools-format" "apheleia-langs-patch"
-    "tools-org" "tools-spelling" "tools-notes" "tools-rest"
-    "tools-test-runner-registry" "tools-test" "debug-core"
-    "tools-repl" "tools-project-detect" "tools-hydra"
-    "tools-database" "tools-devops" "emacs-ide-analytics"
-    "keybindings")
-  "Feature modules loaded eagerly in order.
-Language modules (modules/langs/*.el) load lazily via tools-project-detect.")
+;;;; Runtime settings from config.yml and Emacs defaults
 
-(emacs-ide--startup-phase "feature-modules"
-  (lambda ()
-    (dolist (mod emacs-ide-feature-modules)
-      (condition-case err
-          (require (intern mod))
-        (error
-         (message "init: %s failed to load: %s" mod
-                  (error-message-string err)))))))
+(setq make-backup-files t
+      backup-by-copying t
+      version-control t
+      delete-old-versions t
+      kept-new-versions 6
+      kept-old-versions 2
+      vc-make-backup-files t
+      backup-directory-alist
+      `(("." . ,(expand-file-name "backups/" emacspire-var-directory)))
+      auto-save-default t
+      auto-save-timeout 30
+      auto-save-interval 300
+      auto-save-list-file-prefix
+      (expand-file-name "auto-save-list/.saves-" emacspire-var-directory))
 
-;;;; ── Diagnostics — loaded last, after everything they verify ─────────────────
+(setq read-process-output-max
+      (emacspire-config-get "performance.read-process-output-max" (* 4 1024 1024)))
 
-(emacs-ide--startup-phase "diagnostics"
-  (lambda ()
-    (require 'emacs-ide-spot-check)
-    (require 'emacs-ide-test)))
+(when (boundp 'native-comp-async-jobs-number)
+  (setq native-comp-async-jobs-number
+        (emacspire-config-get "performance.native-comp-jobs" 4)))
 
-;;;; ── custom-file ─────────────────────────────────────────────────────────────
-
-(when (and (boundp 'custom-file) (file-exists-p custom-file))
+(when (file-exists-p custom-file)
   (load custom-file 'noerror 'nomessage))
 
-;;;; ── Backups (re-enabled after early-init disabled them) ────────────────────
-
-(setq make-backup-files       t
-      backup-by-copying       t
-      delete-old-versions     t
-      kept-new-versions       6
-      kept-old-versions       2
-      version-control         t
-      vc-make-backup-files    t
-      backup-directory-alist
-      `(("." . ,(expand-file-name "backups" emacs-ide-var-dir))))
-
-;;;; ── Core init helpers ───────────────────────────────────────────────────────
-
-(defun emacs-ide-show-version ()
-  "Show IDE version, Emacs version, and package count."
-  (interactive)
-  (message "Emacs IDE v%s | Emacs %s | %d packages"
-           emacs-ide-version emacs-version
-           (condition-case nil
-               (if (and (boundp 'straight--build-cache)
-                        (hash-table-p straight--build-cache))
-                   (hash-table-count straight--build-cache) 0)
-             (error 0))))
-
-(defun emacs-ide-startup-report ()
-  "Display a benchmark buffer showing per-phase startup timings."
-  (interactive)
-  (let ((total (float-time (time-subtract (current-time)
-                                           emacs-ide--startup-start-time))))
-    (with-output-to-temp-buffer "*Startup Benchmark*"
-      (princ (format "=== EMACS IDE v%s STARTUP  (total %.3fs) ===\n\n"
-                     emacs-ide-version total))
-      (dolist (phase (reverse emacs-ide--startup-phases))
-        (princ (format "  %-20s %.3fs  (%4.1f%%)\n"
-                       (car phase) (cdr phase)
-                       (if (zerop total) 0.0
-                         (* 100 (/ (cdr phase) total))))))
-      (princ "\nSee also: M-x emacs-ide-early-init-report\n"))))
-
-(defun emacs-ide-reload ()
-  "Reload init.el from disk."
-  (interactive)
-  (when (y-or-n-p "Reload init.el? Some state may not reset cleanly. ")
-    (load-file user-init-file)
-    (message "✓ init.el reloaded")))
-
-(defun emacs-ide-purge-bytecode-cache ()
-  "Delete eln-cache and straight build artifacts for a clean rebuild."
-  (interactive)
-  (when (y-or-n-p "Purge eln-cache and straight build artifacts? ")
-    (let ((eln-dir  (expand-file-name "var/eln-cache" user-emacs-directory))
-          (bld-dir  (expand-file-name "straight/build" user-emacs-directory)))
-      (when (file-directory-p eln-dir) (delete-directory eln-dir t))
-      (when (file-directory-p bld-dir) (delete-directory bld-dir t))
-      (message "✓ Bytecode caches purged — restart Emacs to rebuild"))))
-
-(defun emacs-ide-update ()
-  "Update all straight.el-managed packages."
-  (interactive)
-  (if (fboundp 'straight-pull-all)
-      (progn (message "⏳ Updating…") (straight-pull-all)
-             (message "✓ Packages updated — restart to use new versions"))
-    (message "init: straight.el not loaded")))
-
-(defun emacs-ide-freeze-versions ()
-  "Freeze current package versions to straight.el's lockfile."
-  (interactive)
-  (if (fboundp 'straight-freeze-versions)
-      (progn (straight-freeze-versions)
-             (message "✓ Versions frozen to straight/versions/"))
-    (message "init: straight.el not loaded")))
-
-;;;; ── kill-emacs-hook: cancel the session timer from emacs-ide-recovery ───────
-
-(add-hook 'kill-emacs-hook
-          (lambda ()
-            (when (and (boundp 'emacs-ide-recovery--session-timer)
-                       (timerp emacs-ide-recovery--session-timer))
-              (cancel-timer emacs-ide-recovery--session-timer))))
-
-;;;; ── Post-startup ────────────────────────────────────────────────────────────
-
-(add-hook 'emacs-startup-hook
-          (lambda ()
-            (push (cons "startup-complete"
-                        (float-time (time-subtract (current-time)
-                                                    emacs-ide--startup-start-time)))
-                  emacs-ide--startup-phases)
-            (when (fboundp 'emacs-ide-telemetry-log-startup)
-              (emacs-ide-telemetry-log-startup
-               (cdr (assoc "startup-complete" emacs-ide--startup-phases))
-               gcs-done
-               (condition-case nil
-                   (if (and (boundp 'straight--build-cache)
-                            (hash-table-p straight--build-cache))
-                       (hash-table-count straight--build-cache) 0)
-                 (error 0))))
-            (message "Emacs IDE v%s ready in %.2fs"
-                     emacs-ide-version
-                     (cdr (assoc "startup-complete" emacs-ide--startup-phases))))
-          80)
+(add-hook 'emacs-startup-hook #'emacspire-report-ready 95)
 
 ;;; init.el ends here

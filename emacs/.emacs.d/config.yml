@@ -1,47 +1,50 @@
 # ============================================================================
-# Enterprise Emacs IDE Configuration — v3.5.0
-# ============================================================================
-# Edit here, then: M-x emacs-ide-config-reload  (C-c R)
+# emacspire configuration
+# ----------------------------------------------------------------------------
+# Check your edits:   M-x emacspire-config-show      (or C-c i c)
+# Apply your edits:   M-x emacspire-config-reload    (or C-c R)
+# Every key is listed in lisp/kernel/emacspire-config.el (emacspire-config-schema).
+# Use two-space indentation.  Tabs are rejected.
 # ============================================================================
 
+# Which environment applies.  "auto" matches whole words in the host name
+# against environments.<name>.match.  Force one with EMACSPIRE_ENV=work.
+environment: auto
+
 general:
-  theme: ef-dark               # ef-dark ef-light ef-cherie ef-winter ef-spring …
-  icons: nerd-icons            # Run: M-x nerd-icons-install-fonts (once, first launch)
+  theme: ef-dark
   font: JetBrains Mono
   font-size: 11
-  safe-mode: false
   show-dashboard: true
-  restore-session: false
+
+theme:
+  auto-switch: false
+  dark: ef-dark
+  light: ef-light
+  dark-hour: 19
+  light-hour: 7
 
 completion:
   backend: corfu
+  snippets: true
   delay: 0.15
-  auto: true
-  snippet-expansion: true
-  fuzzy-matching: true
-  popup-height: 16
-  preview: true
   auto-prefix: 1
+  fuzzy-matching: true
+  preview: true
+  popup-height: 16
 
 lsp:
   enable: true
+  backend: eglot
   large-file-threshold: 100000
   idle-delay: 0.3
   inlay-hints: true
-  semantic-tokens: true
-  symbol-highlighting: true
-  lens: true
-  headerline-breadcrumb: true
-  sideline: true
-  signature-help: true
-  hover-docs: true
+  file-watch-threshold: 1000
   diagnostics-provider: flycheck
-  organize-imports: true
 
 formatting:
   on-save: true
   show-errors: errors
-
   python: black
   javascript: prettier
   typescript: prettier
@@ -50,63 +53,29 @@ formatting:
   rust: rustfmt
   go: gofmt
   c: clang-format
-  cpp: clang-format
-  csharp: csharpier
-  java: google-java-format
-  kotlin: ktlint
-  lua: stylua
   shell: shfmt
-  sql: pg_format
-  haskell: ormolu
-  elixir: mix-format
-  ruby: rubocop
-  php: php-cs-fixer
-  dart: dart-format
-  nix: nixpkgs-fmt
-  zig: zigfmt
-  clojure: cljfmt
-  scala: scalafmt
-  json: prettier
-  markdown: prettier
-  yaml: prettier
-  toml: taplo
-  terraform: terraform-fmt
+  lua: stylua
 
 performance:
-  gc-threshold: 16777216
-  gc-percentage: 0.1
-  startup-time-target: 3.0
-  defer-heavy-packages: true
-  native-comp-jobs: 4
-  large-file-threshold: 10000000
   read-process-output-max: 4194304
-  slow-package-threshold: 2.0
+  native-comp-jobs: 4
 
 features:
   dashboard: true
   which-key: true
   beacon: true
   rainbow-delimiters: true
-  rainbow-mode: true
   highlight-indent-guides: true
-  dimmer: true
   pulsar: true
   line-numbers: true
   relative-line-numbers: false
-  column-number: true
-  file-size: true
   modeline: doom-modeline
   modeline-height: 32
 
 editing:
-  meow: false
-  hydra: true
   surround: true
-
-theme:
-  auto-switch: false
-  dark-hour: 19
-  light-hour: 7
+  smartparens: true
+  trim-on-save: true
 
 workspace:
   enable: true
@@ -120,14 +89,11 @@ workspace:
 
 project:
   enable: true
-  caching: true
-  indexing: alien
-  default-search: ripgrep
   search-paths:
     - ~/projects
     - ~/work
     - ~/code
-  globally-ignored-directories:
+  ignored-directories:
     - .git
     - node_modules
     - __pycache__
@@ -140,40 +106,62 @@ project:
     - .nuxt
     - coverage
     - .cache
+  indexing: alien
 
 git:
   enable: true
-  auto-revert: true
-  gutter: true
-  gutter-update-interval: 0.3
   blame: true
-  time-machine: true
+  gutter: true
+  auto-revert: true
   fill-column: 72
   summary-max-length: 50
 
 terminal:
   enable: true
-  shell:
   max-scrollback: 100000
-  timer-delay: 0.01
   kill-buffer-on-exit: true
-  multi-term: true
 
 debug:
   enable: true
-  auto-configure-features: true
-  auto-show-output: true
-  python: true
-  node: true
-  go: true
-  rust: true
-  cpp: true
-  java: true
-  csharp: true
+
+windows:
+  split-width-threshold: 160
+
+search:
+  long-line-length: 100
+
+spelling:
+  enable: true
+  language: en_US
+
+recovery:
+  max-crashes: 3
+  keep-last-good: true
+
+repl:
+  window-height: 0.35
+  side: bottom
+  auto-focus: true
+
+org:
+  directory: ~/org
 
 languages:
+  cpp: true
+  scala: true
+  groovy: true
+  r: true
+  julia: true
+  haskell: true
+  clojure: true
+  elixir: true
+  erlang: true
+  ocaml: true
+  terraform: true
+  zig: true
+  nix: true
+  d: true
   python: true
-  python-jupyter: false
   javascript: true
   typescript: true
   html: true
@@ -183,183 +171,31 @@ languages:
   c: true
   java: true
   kotlin: true
-  scala: false
-  groovy: true
   lua: true
   shell: true
   sql: true
-  r: false
-  julia: false
-  haskell: false
-  clojure: false
-  elixir: false
-  erlang: false
-  ocaml: false
-  zig: false
-  nix: false
-  d: false
-  v: false
-  # Previously had modules missing — now available
   ruby: false
   php: false
-  # New languages
   csharp: false
   dart: false
   prose: true
 
-lang-settings:
-  python:
-    lsp-server: pyright
-    linter: flake8
-    formatter: black
-    venv-path: ~/.virtualenvs
-    imports-on-save: true
-
-  javascript:
-    lsp-server: typescript-language-server
-    formatter: prettier
-    test-runner: jest
-
-  typescript:
-    lsp-server: typescript-language-server
-    formatter: prettier
-    test-runner: jest
-
-  html:
-    lsp-server: vscode-html-language-server
-    formatter: prettier
-
-  css:
-    lsp-server: vscode-css-language-server
-    formatter: prettier
-
-  rust:
-    lsp-server: rust-analyzer
-    formatter: rustfmt
-    cargo-watch: clippy
-
-  go:
-    lsp-server: gopls
-    formatter: gofmt
-    imports-on-save: true
-
-  c:
-    lsp-server: clangd
-    formatter: clang-format
-
-  csharp:
-    lsp-server: omnisharp
-    formatter: csharpier
-    # OmniSharp: dotnet tool install -g OmniSharp
-    # csharp-ls: dotnet tool install -g csharp-ls (lighter weight, free)
-    # csharpier: dotnet tool install -g csharpier
-
-  java:
-    lsp-server: jdtls
-    formatter: google-java-format
-    build-tool: auto
-
-  kotlin:
-    lsp-server: kotlin-language-server
-    formatter: ktlint
-
-  scala:
-    lsp-server: metals
-    formatter: scalafmt
-
-  groovy:
-    lsp-server: ~
-    formatter: ~
-
-  lua:
-    lsp-server: lua-language-server
-    formatter: stylua
-
-  shell:
-    lsp-server: bash-language-server
-    formatter: shfmt
-    linter: shellcheck
-
-  sql:
-    lsp-server: sqls
-    formatter: pg_format
-    dialect: postgres
-
-  haskell:
-    lsp-server: haskell-language-server
-    formatter: ormolu
-
-  clojure:
-    lsp-server: clojure-lsp
-    formatter: cljfmt
-
-  elixir:
-    lsp-server: elixir-ls
-    formatter: mix-format
-
-  ruby:
-    lsp-server: solargraph
-    # or: ruby-lsp (install: gem install ruby-lsp)
-    formatter: rubocop
-    # or: standardrb (install: gem install standardrb)
-    test-runner: rspec
-
-  php:
-    lsp-server: intelephense
-    # or: phpactor (composer global require phpactor/phpactor)
-    formatter: php-cs-fixer
-    # or: phpcbf (composer global require squizlabs/php_codesniffer)
-    test-runner: phpunit
-    # or: pest (composer require pestphp/pest)
-
-  dart:
-    lsp-server: dart
-    formatter: dart-format
-    test-runner: flutter-test
-
-  nix:
-    lsp-server: nil
-    formatter: nixpkgs-fmt
-
-  zig:
-    lsp-server: zls
-    formatter: zigfmt
-
-  r:
-    lsp-server: r-languageserver
-    formatter: ~
-
-  julia:
-    lsp-server: julia-language-server
-    formatter: ~
-
-repl:
-  window-height: 0.35
-  side: bottom
-  auto-focus: true
-
-registers:              # populated into Emacs registers at startup (C-c q j / C-c q l)
-  init: ~/.emacs.d/init.el
-  config: ~/.emacs.d/config.yml
-  todo: ~/org/todo.org
-
 database:
-  default-connection: ~              # name of default connection, ~ = none
-  connections:                       # add named connections here, e.g.:
-                                      #   mydb:
-                                      #     type: postgres
-                                      #     host: localhost
-                                      #     port: 5432
-                                      #     dbname: mydb
-                                      #     user: someone
+  default-connection: ~
+  # Connections, one block each.  Passwords are never written here: they come
+  # from auth-sources (~/.authinfo.gpg), matched on host and user.
+  # connections:
+  #   scratch:
+  #     product: sqlite
+  #     database: /home/you/scratch.db
 
 devops:
   docker-enable: true
-  kubernetes-enable: false           # requires kubectl on PATH
+  kubernetes-enable: false
   terraform-enable: true
 
 analytics:
-  loc-tool: auto                     # auto → tokei → cloc → elisp
+  loc-tool: auto
   exclude-dirs:
     - .git
     - node_modules
@@ -374,74 +210,39 @@ analytics:
 security:
   tls-verify: true
   tls-min-prime-bits: 3072
-  package-signatures: allow-unsigned
+  package-signatures: require
+  network-security-level: high
   auth-sources:
     - ~/.authinfo.gpg
     - ~/.netrc
-  network-security-level: high
 
 telemetry:
   enabled: true
-  usage-stats: true
-  startup-times: true
-  crash-reports: true
-  anonymous: true
-  local-only: true
   max-log-size: 10485760
 
+registers:
+  init: ~/.emacs.d/init.el
+  config: ~/.emacs.d/config.yml
+  todo: ~/org/todo.org
+
+# Environments override general settings for one machine or context.
+# match: whole words from the host name that select this environment.
 environments:
   work:
+    match: [work, corp]
+    theme: ef-light
     org-directory: ~/work/org
     org-agenda-files:
       - ~/work/org/work.org
       - ~/work/org/meetings.org
-    project-search-paths:
-      - ~/work/projects
-      - ~/work/repos
     git-user-name: Your Name
     git-user-email: you@company.com
-    theme: ef-light
-
   home:
+    match: [home, personal]
+    theme: ef-dark
     org-directory: ~/personal/org
     org-agenda-files:
       - ~/personal/org/personal.org
       - ~/personal/org/projects.org
-    project-search-paths:
-      - ~/code
-      - ~/projects
-      - ~/github
     git-user-name: Your Name
     git-user-email: you@personal.com
-    theme: ef-dark
-
-advanced:
-  custom-load-path:
-  custom-requires:
-  experimental:
-    use-tree-sitter-everywhere: false
-    aggressive-indent: false
-    auto-save-on-idle: false
-
-# ============================================================================
-# QUICK REFERENCE
-# ============================================================================
-# M-x emacs-ide-config-reload      Reload after editing  (C-c R)
-# M-x emacs-ide-config-show        View current values
-# M-x emacs-ide-diagnose           Comprehensive diagnostics
-# M-x emacs-ide-health-check-all   System health report
-# M-x emacs-ide-spot-check         Command/keybinding integrity
-# M-x emacs-ide-lsp-check-servers  Which LSP servers are on PATH
-# M-x emacs-ide-check-formatters   Which formatters are on PATH
-# F12                              Toggle dark ↔ light theme
-# M-x emacs-ide-theme-enable-auto  Auto dark/light by time of day
-#
-# INSTALL NEW LANG SERVERS:
-#   C#:   dotnet tool install -g OmniSharp
-#         dotnet tool install -g csharpier
-#   Ruby: gem install solargraph rubocop
-#   PHP:  npm install -g intelephense
-#         composer global require friendsofphp/php-cs-fixer
-#   Dart: install Flutter SDK (includes dart + analysis server)
-#   HTML: npm install -g vscode-langservers-extracted
-#   CSS:  npm install -g vscode-langservers-extracted

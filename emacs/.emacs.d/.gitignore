@@ -1,0 +1,6 @@
+# Runtime state: never commit these.
+var/
+straight/
+eln-cache/
+*.elc
+*.eln

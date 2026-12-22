@@ -1,0 +1,113 @@
+# Architecture
+
+## Directory structure
+
+```
+~/.emacs.d/
+├── early-init.el          startup tuning. No packages. Runs before the first frame.
+├── init.el                the boot sequence. The only place module order is decided.
+├── config.yml             the one file users edit. Validated against the schema.
+├── lisp/
+│   ├── kernel/            the spine: loader, config, security, health, bootstrap
+│   ├── util/              pure helpers: project root, text, windows, registers
+│   ├── ui/                look and feel: font, theme, modeline, dashboard, workspace
+│   ├── editing/           text editing: pairs, editing commands, spelling
+│   ├── completion/        minibuffer and in-buffer completion, snippets
+│   ├── tools/             Org, Git, LSP, formatting, terminal, REPL, tests, DevOps, databases
+│   ├── lang/              one file per language family, loaded only when a file of that kind opens
+│   ├── keys/              the key registry, loaded last
+│   └── diagnostics/       self-inspection: spot checks, profiler, telemetry. Never on the boot path.
+├── test/                  ERT suites. Never loaded at runtime.
+├── scripts/check.sh       the one gate for local work and CI
+├── docs/                  this directory
+├── .github/workflows/     CI
+├── emacspire.lock.el      committed record of package commits, written by M-x emacspire-lock-freeze
+└── .gitignore             excludes var/, straight/, eln-cache/, *.elc, *.eln
+```
+
+Two directories are runtime state and are never committed: `var/` (backups, auto-save files, `custom.el`, native-compilation cache) and `straight/` (installed packages).
+
+The names say when code runs and what it may touch. A module that needs no package loads in every mode, and a module that needs one is grouped as a package module in `init.el`:
+
+| Directory | Loads when | May depend on | Must not depend on |
+|---|---|---|---|
+| `kernel/` | first, always | Emacs only | any other emacspire module, any package |
+| `util/` | after the kernel | kernel, Emacs | UI, packages |
+| `ui/` | at startup | kernel, util | tools, keys |
+| `editing/`, `completion/` | at startup or first use | kernel, util, ui | tools |
+| `tools/` | at startup, or first use of the command | kernel, util, ui, editing | lang, keys |
+| `lang/` | when a file of that language opens | kernel, util, tools | other lang files |
+| `keys/` | the registry last; the hydra menus with the package modules | every module | nothing; it only names commands |
+| `diagnostics/` | on demand only | everything | the boot path |
+
+## Boot sequence
+
+`early-init.el` runs first. It sets the safe-mode flag, defers the garbage collector and file-name handlers, and sets frame defaults. It does not touch packages.
+
+`init.el` then runs in five steps:
+
+1. **Kernel.** Load `emacspire-config`, read `config.yml`, apply the security policy, start crash recovery, and register the health checks.
+2. **Bootstrap.** Make straight.el available at the pinned commit. Skipped in safe mode. If git is missing, or the checkout does not match the pin, emacspire enters degraded mode.
+3. **Built-in modules.** These need nothing beyond Emacs, so they load in every mode, safe mode included.
+4. **Package modules.** These load only when packages are ready. In degraded and safe mode they are skipped, and the key reference marks the commands as not loaded.
+5. **Keys.** The registry loads last. Each key is recorded, and bound when its command exists.
+
+Every module loads through `emacspire-require`, so one failure cannot stop the others.
+
+When startup finishes, the garbage-collection threshold rises to 100 MB, an idle collection is scheduled, and a one-line summary is shown.
+
+## Naming
+
+- Files: `emacspire-<area>-<topic>.el`. The feature name equals the file name without `.el`.
+- Public functions: `emacspire-<topic>-<verb>`, for example `emacspire-org-configure`.
+- Private functions and variables: `emacspire-<topic>--<name>`.
+- Configuration keys: lowercase, dotted by section, for example `lsp.idle-delay`. Each key is declared in `emacspire-config-schema`.
+
+## Configuration model
+
+`config.yml` is parsed by a strict YAML subset (`emacspire-config.el`). The parser keeps every scalar as text. The schema then coerces each value to its declared type: `string`, `symbol` (with optional choices), `boolean`, `integer`, `float`, `path`, `paths` and `strings`. Nothing becomes a symbol or a path by accident.
+
+Problems never stop startup. Syntax errors carry line numbers. Bad values and unknown keys fall back to the schema default and are listed by `C-c i c` and by the health report.
+
+Environments: `environment: auto` selects an environment by matching whole words in the host name against `environments.<name>.match`. `EMACSPIRE_ENV` overrides that. A module reads an environment-specific value only through `emacspire-config-env-get`, so every override has one entry point.
+
+## Package model
+
+- **Pinned.** straight.el is cloned at a commit listed in `emacspire-bootstrap.el`. The checkout is verified to match before it is loaded. Nothing is evaluated from the network.
+- **Lazy by default.** `use-package-always-defer` is on. A package that must run at startup says so with `:demand t`. Everything else starts on first use.
+- **Locked.** `M-x emacspire-lock-freeze` writes `emacspire.lock.el`. Commit it. `M-x emacspire-lock-thaw` reproduces exactly those commits.
+- **Bumped on purpose.** `M-x emacspire-bootstrap-check-upstream` shows the upstream tip. Moving the pin is a reviewed change.
+
+## Failure model
+
+There are three layers, and each is visible.
+
+1. **Module.** `emacspire-require` records a failing module and carries on.
+2. **Hook.** `emacspire-guard` wraps any hook body. An error is recorded and the hook returns nil, so one hook cannot break the rest.
+3. **Whole session.** Degraded mode keeps the built-in modules when packages are unavailable. Safe mode keeps the kernel alone.
+
+`C-c i t` lists every load time and every recorded failure. `C-c i h` checks the state of the whole system.
+
+## Rules that keep the structure sound
+
+1. A module begins with `(require 'emacspire-…)` for each dependency it uses, and nothing else.
+2. Every package states how it starts: `:demand t`, `:hook`, `:commands` or `:bind`. A package with no trigger is a bug.
+3. A hook body is wrapped in `emacspire-guard`.
+4. A global command is bound only through `emacspire-keys-define`, in `lisp/keys/`. A package's own keymap, such as Markdown's or Surround's, stays in the module that owns it, through `define-key` or `use-package :bind-keymap`.
+5. A setting is read only through `emacspire-config-get` or `emacspire-config-env-get`, and only for a key declared in the schema.
+6. No shell command is built by joining strings. Use `call-process` with an argument list.
+7. Pure logic is separated from effects, so it can be tested without a display or a package.
+8. Test files never load at runtime, and diagnostics never load at boot.
+9. A tool that needs a package installs it the first time its command runs, through a guard that says when packages are not ready. Nothing is installed at startup for a tool that is not used.
+10. A language is a declaration in its feature file, and its routing (file patterns and project markers) is in `emacspire-lazy-index`. A test checks that the two agree. Packages a language needs install when the first file of that language opens.
+
+## Languages
+
+Each language is one `emacspire-lang-define` call. The registry gives every language the same behaviour: `C-c x` keys in its buffers, a run command, a REPL, test commands, a debug provider, a language server through Eglot, and tree-sitter modes wherever their grammar is installed. The language's classic mode is used when its grammar is missing, so a missing grammar never leaves a buffer without highlighting.
+11. Diagnostics stay off the boot path. Their commands load on first use, through `autoload` declarations in the key file. The one exception is the boot-log recorder, `lisp/kernel/emacspire-telemetry-record.el`, which must run at startup, so it sits in the kernel as a small file. Nothing in diagnostics writes outside `var/`.
+
+## Diagnostics and the boot budget
+
+`scripts/boot-check.sh` boots the configuration twice, with packages installed. The first boot installs what is needed and must finish with no failures. The second must start in under `EMACSPIRE_BOOT_BUDGET` seconds (2.0 by default). CI runs this check.
+
+The diagnostic tools are the spot check (`C-c i x`), the report (`C-c i d`), the profiler (`C-c i p` and `C-c i r`), the local boot log (`C-c i l`), and the metrics (`C-c m l`, `C-c m g`). The spot check compares every declared key with what Emacs binds, so it is the first place to look after a key or package change.
