@@ -1208,6 +1208,8 @@ function! s:ApplyTheme() abort
     execute 'colorscheme ' . s:theme_name
   catch
     colorscheme default
+    " colorscheme default resets 'background', so set it again for the chosen theme
+    let &background = s:theme.background
     call s:Report('warn', 'colourscheme ' . s:theme_name . ' is not installed: run :PlugInstall')
   endtry
   silent! call lightline#update()

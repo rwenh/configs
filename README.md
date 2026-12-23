@@ -7,7 +7,8 @@ Editor configurations for three editors in one repository: Vim, Neovim and Emacs
 | Folder | [`vim/`](vim/) | [`nvim/`](nvim/) | [`emacs/.emacs.d/`](emacs/.emacs.d/) |
 | Version | Vim 8.2+ (9.0+ recommended) | Neovim 0.11+ | Emacs 29.1+ |
 | Config | `.vimrc`, plus hook files in `~/.vim/local/` | `init.lua` and `lua/` | `init.el`, `config.yml` and `modules/` |
-| Language intelligence | coc.nvim (needs Node.js) | Built-in LSP client | lsp-mode, through straight.el |
+| Language intelligence | coc.nvim (needs Node.js) | Built-in LSP client |
+Eglot (built in), or lsp-mode with `lsp.backend` |
 | Plugin manager | vim-plug | lazy.nvim | straight.el |
 | Platforms | Linux, WSL, macOS | Linux, macOS | See the Emacs README |
 | Guide | [vim/README.md](vim/README.md) | [nvim/README.md](nvim/README.md) | [emacs/.emacs.d/README.md](emacs/.emacs.d/README.md) |
@@ -24,10 +25,12 @@ configs/
 │   ├── init.lua, lua/        core, config, lang, plugins, toolchain, util
 │   ├── scripts/, tests/      checks and docs generators
 │   └── README.md, MANIFEST.md, KEYMAPS.md
-└── emacs/.emacs.d/           Enterprise Emacs IDE 3.5.0: straight.el, YAML config
+└── emacs/.emacs.d/           Enterprise Emacs IDE 4.0: straight.el, YAML
+config
     ├── init.el, early-init.el
     ├── config.yml            the settings to edit
-    ├── core/, modules/, lib/
+    ├── lisp/kernel, util, ui, editing, completion, tools, lang, keys,
+diagnostics
     └── README.md
 ```
 
@@ -35,7 +38,9 @@ configs/
 
 Vim is an editor that gets IDE features from plugins. Vimspire makes it a working daily editor, but LSP depends on coc.nvim, and each language server and debugger has to be installed separately.
 
-Neovim has an LSP client and Tree-sitter built in, and its config is written in Lua. Emacs has Tree-sitter built in from version 29.1. This Emacs config adds LSP with lsp-mode.
+Neovim has an LSP client and Tree-sitter built in, and its config is written in
+Lua. Emacs has Tree-sitter built in from version 29.1. This Emacs config adds
+LSP through Eglot, or through lsp-mode when `lsp.backend` is set.
 
 Pick the editor you already use. Each folder works on its own, and nothing in one folder depends on another.
 
