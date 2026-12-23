@@ -13,6 +13,7 @@
 (require 'cl-lib)
 (require 'emacspire-kernel)
 (require 'emacspire-config)
+(require 'emacspire-text)
 
 (defvar use-package-always-defer)
 (declare-function use-package-autoload "use-package")
@@ -37,9 +38,10 @@
   (electric-pair-mode 1))
 
 (defun emacspire-editing--trim-on-save ()
-  "Delete trailing whitespace before saving, when editing.trim-on-save is on."
+  "Delete trailing whitespace before saving, when editing.trim-on-save is on.
+Markdown, Org and diff files keep it, because there it is content."
   (when (emacspire-config-get "editing.trim-on-save" t)
-    (delete-trailing-whitespace)))
+    (emacspire-text-trim-trailing-whitespace)))
 
 (add-hook 'before-save-hook #'emacspire-editing--trim-on-save)
 

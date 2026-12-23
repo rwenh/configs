@@ -65,10 +65,15 @@
   (emacspire-devops--terraform "terraform validate"))
 
 (defun emacspire-devops-terraform-apply ()
-  "Apply the Terraform configuration, after asking."
+  "Plan, then apply that exact plan, after asking.
+Terraform's own apply waits for a typed \"yes\", and the compile buffer cannot
+answer it, so the command hangs.  The plan is saved to a file and applied from
+that file, which needs no answer.  A saved plan can hold secret values, so the
+file is removed afterwards, whether or not the apply succeeded."
   (interactive)
   (when (yes-or-no-p "Apply the Terraform plan?  This changes real infrastructure. ")
-    (emacspire-devops--terraform "terraform apply")))
+    (emacspire-devops--terraform
+     "terraform plan -input=false -out=emacspire.tfplan && terraform apply -input=false emacspire.tfplan; status=$?; rm -f emacspire.tfplan; exit $status")))
 
 (provide 'emacspire-devops)
 ;;; emacspire-devops.el ends here

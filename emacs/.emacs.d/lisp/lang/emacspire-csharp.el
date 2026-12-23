@@ -11,8 +11,10 @@
 (require 'emacspire-lang-registry)
 
 (emacspire-lang-define "csharp"
-  :modes '(csharp-ts-mode)
+  ;; csharp-mode is the classic fallback for a missing grammar.
+  :modes '(csharp-mode csharp-ts-mode)
   :grammar 'c-sharp
+  :packages '(csharp-mode)
   :servers '(("csharp-ls"))
   :run "dotnet run"
   :repl '("dotnet-script")

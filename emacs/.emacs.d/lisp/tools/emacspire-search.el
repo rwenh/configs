@@ -59,12 +59,5 @@
          'grep-mode)))
      (t (user-error "Install ripgrep (rg), or the consult package")))))
 
-(defun emacspire-search-isearch-other-end ()
-  "Finish the search at the opposite end of the current match."
-  (interactive)
-  (let ((other isearch-other-end))
-    (isearch-exit)
-    (when other (goto-char other))))
-
 (provide 'emacspire-search)
 ;;; emacspire-search.el ends here

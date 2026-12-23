@@ -5,7 +5,8 @@
 ;; Each effect is switched by a features.* key.  Pulsar and beacon are global
 ;; modes, rainbow delimiters and indent guides start in programming buffers,
 ;; and which-key shows key hints after a prefix.  Changing a key and reloading
-;; config.yml turns the effect on or off without a restart.
+;; Pulsar, beacon and which-key follow a config.yml reload.  Rainbow delimiters
+;; and indent guides are read at startup only.
 
 ;;; Code:
 

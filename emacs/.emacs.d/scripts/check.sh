@@ -46,6 +46,7 @@ echo "==> 2/4 running tests"
   -l test/emacspire-diagnostics-test.el \
   -l test/emacspire-calibration-test.el \
   -l test/emacspire-modes-test.el \
+  -l test/emacspire-audit-test.el \
   -l test/emacspire-bootstrap-test.el \
   -f ert-run-tests-batch-and-exit
 

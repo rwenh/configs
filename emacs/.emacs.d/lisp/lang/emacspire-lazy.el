@@ -109,21 +109,24 @@ index and the language files agree.")
 (defun emacspire-lazy-entry-for-file (file)
   "Return the enabled index entry that handles FILE, or nil.
 A file pattern is tried first.  Project markers apply to files that no
-pattern claims, such as a Makefile or a file with no extension."
+pattern claims, such as a Makefile or a file with no extension.  A remote
+file (TRAMP) is routed by its name only: marker checks would cross the
+network on every open."
   (let ((name (file-name-nondirectory file))
         (entries (emacspire-lazy--enabled-entries)))
     (or (cl-find-if (lambda (entry)
                       (cl-some (lambda (pattern) (string-match-p pattern name))
                                (nth 2 entry)))
                     entries)
-        (let ((root (emacspire-project-root (file-name-directory file))))
-          (and root
-               (cl-find-if (lambda (entry)
-                             (cl-some (lambda (marker)
-                                        (emacspire-lazy--marker-present-p
-                                        root marker))
-                                      (nth 3 entry)))
-                           entries))))))
+        (and (not (file-remote-p file))
+             (let ((root (emacspire-project-root (file-name-directory file))))
+               (and root
+                    (cl-find-if (lambda (entry)
+                                  (cl-some (lambda (marker)
+                                             (emacspire-lazy--marker-present-p
+                                              root marker))
+                                           (nth 3 entry)))
+                                entries)))))))
 
 (defun emacspire-lazy-load (feature)
   "Load the language file FEATURE once.  Return non-nil when it is loaded."
@@ -135,19 +138,21 @@ pattern claims, such as a Makefile or a file with no extension."
 (defun emacspire-lazy--on-find-file ()
   "Load and prepare the language of the file being opened, then select its mode.
 Loading is idempotent, and so is preparing, so this is cheap for a language that
-is already in use."
-  (when buffer-file-name
-    (let ((entry (emacspire-lazy-entry-for-file buffer-file-name)))
-      (when entry
-        (emacspire-lazy-load (nth 1 entry))
-        (emacspire-lang-prepare (nth 0 entry))
-        ;; Select the mode again when it is blank, or when a remap now applies
-        ;; (for example tree-sitter to classic, because the grammar is missing).
-        (if (or (eq major-mode 'fundamental-mode)
-                (let ((remap (alist-get major-mode major-mode-remap-alist)))
-                  (and remap (not (eq remap major-mode)))))
-            (normal-mode)
-          (emacspire-lang-enable-here))))))
+is already in use.  This runs on every `find-file', so an error here must not
+stop the file from opening: it is recorded by `emacspire-guard' instead."
+  (emacspire-guard "lazy"
+    (when buffer-file-name
+      (let ((entry (emacspire-lazy-entry-for-file buffer-file-name)))
+        (when entry
+          (emacspire-lazy-load (nth 1 entry))
+          (emacspire-lang-prepare (nth 0 entry))
+          ;; Select the mode again when it is blank, or when a remap now applies
+          ;; (for example tree-sitter to classic, because the grammar is missing).
+          (if (or (eq major-mode 'fundamental-mode)
+                  (let ((remap (alist-get major-mode major-mode-remap-alist)))
+                    (and remap (not (eq remap major-mode)))))
+              (normal-mode)
+            (emacspire-lang-enable-here)))))))
 
 (add-hook 'find-file-hook #'emacspire-lazy--on-find-file)
 

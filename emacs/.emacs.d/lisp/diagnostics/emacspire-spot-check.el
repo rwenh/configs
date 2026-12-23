@@ -70,8 +70,7 @@ when something else holds it, and warn when the command or map is not loaded."
       feature)))
                   (packages (list 'fail "module" (format "%s is not loaded"
                   feature)))
-                  (t (list 'warn "module" (format "%s skipped: packages not
-                  ready"
+                  (t (list 'warn "module" (format "%s skipped: packages not ready"
                                                   feature))))
             results))
     (nreverse results)))
@@ -83,8 +82,7 @@ when something else holds it, and warn when the command or map is not loaded."
             user-emacs-directory)))
               (if (member dir load-path)
                   (list 'ok "load-path" (format "lisp/%s" sub))
-                (list 'fail "load-path" (format "lisp/%s is missing from
-                load-path" sub)))))
+                (list 'fail "load-path" (format "lisp/%s is missing from load-path" sub)))))
           emacspire-lisp-subdirs))
 
 (defun emacspire-spot-check--config ()
@@ -104,8 +102,7 @@ when something else holds it, and warn when the command or map is not loaded."
                         (insert-file-contents file)
                         (buffer-string)))
       (list (list 'ok "docs" "docs/KEYS.md matches the key registry")))
-     (t (list (list 'warn "docs" "docs/KEYS.md is out of date: run
-     scripts/gen-keys.sh"))))))
+     (t (list (list 'warn "docs" "docs/KEYS.md is out of date: run scripts/gen-keys.sh"))))))
 
 (defun emacspire-spot-check-run ()
   "Run every check.  Return a list of (STATUS CATEGORY MESSAGE)."

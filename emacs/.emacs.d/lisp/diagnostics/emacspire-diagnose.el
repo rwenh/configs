@@ -28,11 +28,20 @@
   "Folder where saved reports are written.")
 
 (defun emacspire-diagnose--redact (text)
-  "Return TEXT with the home folder replaced by ~."
-  (let ((home (directory-file-name (expand-file-name "~"))))
-    (if (string-empty-p home)
-        text
-      (replace-regexp-in-string (regexp-quote home) "~" text t t))))
+  "Return TEXT with personal details removed.
+The home folder becomes ~, other users' home folders are shortened, and a
+password in a URL is removed.  Error messages come from Emacs unchanged, so they
+can still hold other details: read a report before attaching it."
+  (let* ((home (directory-file-name (expand-file-name "~")))
+         (text (if (string-empty-p home)
+                   text
+                 (replace-regexp-in-string (regexp-quote home) "~" text t t)))
+         (text (replace-regexp-in-string
+                "\\(://\\)[^/@ \t\n\"']+@" "\\1REDACTED@" text t))
+         (text (replace-regexp-in-string
+                "/\\(home\\|Users\\)/[^/ \t\n\"']+" "/\\1/<user>" text t)))
+    text))
+
 
 (defun emacspire-diagnose--section (title lines)
   "Return a report section titled TITLE, with LINES indented under it."

@@ -8,18 +8,13 @@
 
 (defvar package-check-signature)
 
-(ert-deftest emacspire-safety-audit-does-not-pass-allow-unsigned ()
-  (let* ((package-check-signature 'allow-unsigned)
-         (item (cl-find-if (lambda (r) (string-match-p "unsigned" (cdr r)))
-                           (emacspire-safety-audit))))
-    (should item)
-    (should (eq 'warn (car item)))))
-
-(ert-deftest emacspire-safety-audit-passes-required-signatures ()
-  (let* ((package-check-signature t)
-         (item (cl-find-if (lambda (r) (string-match-p "must be signed" (cdr r)))
-                           (emacspire-safety-audit))))
-    (should (eq 'ok (car item)))))
+(ert-deftest emacspire-safety-audit-never-claims-signatures-are-verified ()
+  (dolist (value '(t allow-unsigned nil))
+    (let* ((package-check-signature value)
+           (item (cl-find-if (lambda (r) (string-match-p "not verified" (cdr r)))
+                             (emacspire-safety-audit))))
+      (should item)
+      (should (eq 'warn (car item))))))
 
 (ert-deftest emacspire-safety-apply-enforces-the-configured-policy ()
   (let ((file (emacspire-test-write-file

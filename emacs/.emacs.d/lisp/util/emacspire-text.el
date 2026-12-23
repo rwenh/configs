@@ -11,6 +11,21 @@
 (require 'cl-lib)
 (require 'emacspire-project)
 
+(defun emacspire-text-whitespace-sensitive-p ()
+  "Return non-nil when trailing whitespace in this buffer is content.
+Markdown and Org use two trailing spaces for a line break, and a unified diff
+keeps the trailing spaces of its lines.  Trimming those changes the file."
+  (or (derived-mode-p 'diff-mode 'markdown-mode 'org-mode)
+      (and buffer-file-name
+           (string-match-p "\\.\\(patch\\|diff\\|md\\|markdown\\|org\\)\\'" buffer-file-name))))
+
+(defun emacspire-text-trim-trailing-whitespace ()
+  "Delete trailing whitespace, except in files where it is content.
+Return non-nil when it trimmed the buffer."
+  (unless (emacspire-text-whitespace-sensitive-p)
+    (delete-trailing-whitespace)
+    t))
+
 (defun emacspire-text-escape ()
   "Back out of whatever is in the way: the minibuffer, a region, or a command."
   (interactive)

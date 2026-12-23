@@ -53,19 +53,5 @@
     (when (window-parameter window 'window-side)
       (ignore-errors (delete-window window)))))
 
-(defun emacspire-windows-display-bottom (buffer alist)
-  "Display BUFFER in a bottom side window.  Use as a `display-buffer-alist' action."
-  (display-buffer-in-side-window
-   buffer (append alist '((side . bottom) (slot . 0) (window-height . 0.35)))))
-
-(defmacro emacspire-windows-with-restored-layout (&rest body)
-  "Run BODY, then put back the window layout that was on screen before it."
-  (declare (indent 0))
-  (let ((config (make-symbol "layout")))
-    `(let ((,config (current-window-configuration)))
-       (unwind-protect
-           (progn ,@body)
-         (set-window-configuration ,config)))))
-
 (provide 'emacspire-windows)
 ;;; emacspire-windows.el ends here

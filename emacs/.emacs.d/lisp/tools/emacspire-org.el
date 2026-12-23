@@ -70,8 +70,11 @@ Explicit environment files come first, then `org.agenda-files', then every
     ("w" "Waiting for" todo "WAITING")))
 
 (defun emacspire-org-confirm-babel-p (_language _body)
-  "Ask before running Babel code from files outside the home directory."
-  (not (string-prefix-p (expand-file-name "~/") (or (buffer-file-name) ""))))
+  "Always ask before running Babel code, wherever the file lives.
+This is Org's own default.  The earlier version skipped the question for
+files under the home directory, where downloads and clones usually sit,
+so their code ran without asking."
+  t)
 
 (defun emacspire-org-configure ()
   "Apply the emacspire Org settings.  Safe to call more than once."

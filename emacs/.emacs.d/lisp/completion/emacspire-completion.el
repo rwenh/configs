@@ -4,8 +4,8 @@
 
 ;; Vertico, Orderless, Marginalia and Consult for the minibuffer; Corfu and Cape
 ;; for in-buffer completion; Embark for acting on candidates.  Vertico and Corfu
-;; are needed as soon as Emacs asks for input, so they start immediately.  The
-;; rest starts on first use.  Fuzzy matching follows completion.fuzzy-matching.
+;; packages marked :demand start at startup, so completion is ready on the first
+;; keystroke.  The rest start on first use.  Fuzzy matching follows completion.fuzzy-matching.
 
 ;;; Code:
 

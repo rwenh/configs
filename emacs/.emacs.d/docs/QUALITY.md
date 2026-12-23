@@ -74,7 +74,8 @@ Grades were recalibrated in phase 1 of the calibration.  An Opus Magnum grade ne
 | `lisp/diagnostics/emacspire-telemetry.el`, `lisp/kernel/emacspire-telemetry-record.el` | Opus | Write, read back, rotate, summarise, and the off switch tested. Booted: a start is recorded, and the log holds labels only. |
 | `lisp/diagnostics/emacspire-profiler.el` | Cockpit | Start and stop tested. Booted. |
 | `lisp/tools/emacspire-analytics.el` | Opus | Argument lists, the built-in counter, the author counts and the git window tested. Booted on the repository. |
-| `test/` | Opus Magnum | 119 tests. The clone test needs the network and runs in CI, with the boot check. |
+| `test/` | Opus Magnum | 146 tests at this commit. The clone test needs the
+network and runs in CI, with the boot check. |
 
 Every module of the previous configuration is mapped in [MIGRATION.md](MIGRATION.md), with its status and target grade.
 

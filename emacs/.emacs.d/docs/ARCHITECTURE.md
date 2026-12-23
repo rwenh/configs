@@ -21,7 +21,8 @@
 ├── scripts/check.sh       the one gate for local work and CI
 ├── docs/                  this directory
 ├── .github/workflows/     CI
-├── emacspire.lock.el      committed record of package commits, written by M-x emacspire-lock-freeze
+├── emacspire.lock.el      record of package commits, written by M-x
+emacspire-lock-freeze (not yet committed)
 └── .gitignore             excludes var/, straight/, eln-cache/, *.elc, *.eln
 ```
 
@@ -75,7 +76,9 @@ Environments: `environment: auto` selects an environment by matching whole words
 
 - **Pinned.** straight.el is cloned at a commit listed in `emacspire-bootstrap.el`. The checkout is verified to match before it is loaded. Nothing is evaluated from the network.
 - **Lazy by default.** `use-package-always-defer` is on. A package that must run at startup says so with `:demand t`. Everything else starts on first use.
-- **Locked.** `M-x emacspire-lock-freeze` writes `emacspire.lock.el`. Commit it. `M-x emacspire-lock-thaw` reproduces exactly those commits.
+- **Locked.** `M-x emacspire-lock-freeze` writes `emacspire.lock.el`.  No lock file is committed yet:
+  generate it on a machine with network access, then commit it. `M-x
+    emacspire-lock-thaw` reproduces exactly those commits.
 - **Bumped on purpose.** `M-x emacspire-bootstrap-check-upstream` shows the upstream tip. Moving the pin is a reviewed change.
 
 ## Failure model

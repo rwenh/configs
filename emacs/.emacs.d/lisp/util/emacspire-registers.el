@@ -28,19 +28,35 @@ names that could not be placed because their first letter was already taken."
          (t (push (cons char path) plan)))))
     (cons (nreverse plan) (nreverse clashes))))
 
+(defvar emacspire-registers--owned nil
+  "Registers that emacspire stored itself, which a config reload may replace.")
+
 (defun emacspire-registers-store-quick-files ()
   "Store the configured quick files in their registers.
-Return how many were stored."
+A register the user already uses is left alone.  emacspire replaces only the
+registers it stored earlier, so a reload picks up a changed path.  Return how
+many registers were stored."
   (interactive)
   (let* ((result (emacspire-registers-plan (emacspire-config-children "registers")))
          (plan (car result))
-         (clashes (cdr result)))
+         (clashes (cdr result))
+         (stored 0)
+         (kept nil))
     (dolist (assignment plan)
-      (set-register (car assignment) (cons 'file (cdr assignment))))
+      (let ((char (car assignment)))
+        (if (and (get-register char) (not (memq char emacspire-registers--owned)))
+            (push (char-to-string char) kept)
+          (set-register char (cons 'file (cdr assignment)))
+          (cl-pushnew char emacspire-registers--owned)
+          (setq stored (1+ stored)))))
     (when clashes
       (message "emacspire: register names clash, not stored: %s"
                (string-join clashes ", ")))
-    (length plan)))
+    (when kept
+      (message "emacspire: registers already in use, left alone: %s"
+               (string-join (nreverse kept) ", ")))
+    stored))
+
 
 (defun emacspire-registers--on-startup ()
   "Store the quick files once startup has finished."

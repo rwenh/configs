@@ -16,8 +16,7 @@
   (when (profiler-running-p)
     (user-error "The profiler is already running"))
   (profiler-start 'cpu+mem)
-  (message "emacspire: profiling.  Press C-c i p again to stop and see the
-  report."))
+  (message "emacspire: profiling.  Press C-c i p again to stop and see the report."))
 
 (defun emacspire-profiler-toggle ()
   "Start the profiler, or, when it is running, stop it and show the report."

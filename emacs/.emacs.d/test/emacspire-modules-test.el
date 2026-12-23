@@ -65,12 +65,12 @@
     (should (= 4 (length templates)))
     (should (= (length keys) (length (delete-dups (copy-sequence keys)))))))
 
-(ert-deftest emacspire-org-confirms-babel-for-files-outside-home ()
+(ert-deftest emacspire-org-confirms-babel-for-every-file ()
   (with-temp-buffer
     (should (emacspire-org-confirm-babel-p "python" "print(1)")))
   (with-temp-buffer
     (setq buffer-file-name (expand-file-name "notes.org" (expand-file-name "~/")))
-    (should-not (emacspire-org-confirm-babel-p "python" "print(1)"))
+    (should (emacspire-org-confirm-babel-p "python" "print(1)"))
     (setq buffer-file-name nil)))
 
 ;;;; Project root — one definition, used everywhere

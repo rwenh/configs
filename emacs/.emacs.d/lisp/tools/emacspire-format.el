@@ -34,7 +34,7 @@ Entries are (LANGUAGE MODE...).")
 (defconst emacspire-format-formatters
   '(("black" . ("black" "-q" "-"))
     ("ruff" . ("ruff" "format" "--stdin-filename" filepath "-"))
-    ("prettier" . ("npx" "prettier" "--stdin-filepath" filepath))
+    ("prettier" . ("prettier" "--stdin-filepath" filepath))
     ("rustfmt" . ("rustfmt" "--edition" "2021"))
     ("gofmt" . ("gofmt"))
     ("clang-format" . ("clang-format" "-assume-filename" filepath))

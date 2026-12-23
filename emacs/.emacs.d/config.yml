@@ -233,8 +233,8 @@ environments:
     org-agenda-files:
       - ~/work/org/work.org
       - ~/work/org/meetings.org
-    git-user-name: Your Name
-    git-user-email: you@company.com
+    git-user-name: ~   # ~ leaves Git\'s own setting alone
+    git-user-email: ~   # ~ leaves Git\'s own setting alone
   home:
     match: [home, personal]
     theme: ef-dark
@@ -242,5 +242,5 @@ environments:
     org-agenda-files:
       - ~/personal/org/personal.org
       - ~/personal/org/projects.org
-    git-user-name: Your Name
-    git-user-email: you@personal.com
+    git-user-name: ~   # ~ leaves Git\'s own setting alone
+    git-user-email: ~   # ~ leaves Git\'s own setting alone

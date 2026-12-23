@@ -5,7 +5,7 @@
 ;; The web languages are built into Emacs, with tree-sitter modes where their
 ;; grammars are installed.  The TypeScript language server serves JavaScript and
 ;; TypeScript, and the HTML and CSS language servers serve their own files.  Jest
-;; runs the tests, through npm or npx.
+;; runs the tests from the project's own node_modules, never a downloaded copy.
 
 ;;; Code:
 
@@ -17,15 +17,20 @@
   :servers '(("typescript-language-server" "--stdio"))
   :run "node %f"
   :repl '("node")
-  :test '(:file "npx jest %f" :project "npm test" :point "npx jest -t %s %f"))
+  :test '(:file "./node_modules/.bin/jest %f" :project "npm test"
+                    :point "./node_modules/.bin/jest -t %s %f"))
 
 (emacspire-lang-define "typescript"
-  :modes '(typescript-ts-mode)
+  ;; typescript-mode is the classic fallback: without it, a missing grammar
+  ;; leaves a buffer in a tree-sitter mode that cannot start.
+  :modes '(typescript-mode typescript-ts-mode)
   :grammar 'typescript
+  :packages '(typescript-mode)
   :servers '(("typescript-language-server" "--stdio"))
-  :run "npx tsx %f"
+  :run "tsx %f"
   :repl '("node")
-  :test '(:file "npx jest %f" :project "npm test" :point "npx jest -t %s %f"))
+  :test '(:file "./node_modules/.bin/jest %f" :project "npm test"
+                    :point "./node_modules/.bin/jest -t %s %f"))
 
 (emacspire-lang-define "html"
   :modes '(html-mode)

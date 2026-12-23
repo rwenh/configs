@@ -40,5 +40,26 @@
     :config
     (magit-todos-mode 1)))
 
+;;;; Commit identity for the active environment
+
+(defun emacspire-git-apply-identity ()
+  "Export the commit author and committer named for this environment.
+They come from environments.<name>.git-user-name and git-user-email.  Because
+they are set in the environment, Magit and every git command Emacs starts use
+them.  A value left as ~ changes nothing, so Git's own configuration applies.
+This is global for the Emacs process, so it affects any git run from Emacs."
+  (let ((name (emacspire-config-env-get "git-user-name" 'string nil))
+        (email (emacspire-config-env-get "git-user-email" 'string nil)))
+    (when name
+      (setenv "GIT_AUTHOR_NAME" name)
+      (setenv "GIT_COMMITTER_NAME" name))
+    (when email
+      (setenv "GIT_AUTHOR_EMAIL" email)
+      (setenv "GIT_COMMITTER_EMAIL" email))))
+
+(when (emacspire-git-enabled-p)
+  (emacspire-guard "git-identity" (emacspire-git-apply-identity)))
+(add-hook 'emacspire-config-reload-hook #'emacspire-git-apply-identity)
+
 (provide 'emacspire-git)
 ;;; emacspire-git.el ends here

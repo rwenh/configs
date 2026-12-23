@@ -58,13 +58,11 @@ Return a list of (STATUS . TEXT), where STATUS is `ok', `warn' or `fail'."
                 (t (cons 'fail (format "TLS: minimum prime size is only %d bits"
                                        gnutls-min-prime-bits))))
           items)
-    (push (cond ((not (boundp 'package-check-signature))
-                 (cons 'warn "Signatures: package signature checking is not configured"))
-                ((eq package-check-signature t)
-                 (cons 'ok "Signatures: packages must be signed"))
-                ((eq package-check-signature 'allow-unsigned)
-                 (cons 'warn "Signatures: unsigned packages are allowed"))
-                (t (cons 'fail "Signatures: package signature checking is off")))
+    ;; straight.el installs packages from git and never reads
+    ;; `package-check-signature', which belongs to package.el.  No setting can
+    ;; make a signature check pass here, so the audit says what is really
+    ;; verified instead of reporting a policy that has no effect.
+    (push (cons 'warn "Signatures: not verified; straight.el installs from git. Integrity rests on the pinned bootstrap commit and emacspire.lock.el")
           items)
     (push (if (cl-some (lambda (source)
                          (and (stringp source) (string-match-p "\\.\\(gpg\\|age\\)\\'" source)))

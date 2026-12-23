@@ -121,7 +121,7 @@
     ("analytics.exclude-dirs"               strings  (".git" "node_modules" "vendor" "__pycache__" "target" "build" "dist" ".venv" "venv") "Directories skipped by analytics")
     ("security.tls-verify"                  boolean  t                   "Verify TLS certificates")
     ("security.tls-min-prime-bits"          integer  3072                "Minimum Diffie-Hellman prime size")
-    ("security.package-signatures"          symbol   require             "Package signature policy"                        (require allow-unsigned))
+    ("security.package-signatures"          symbol   require             "Applies to package.el only; straight.el does not verify signatures"                        (require allow-unsigned))
     ("security.network-security-level"      symbol   high                "Network security level"                          (low medium high))
     ("security.auth-sources"                paths    ("~/.authinfo.gpg" "~/.netrc") "Credential files, in order of preference")
     ("telemetry.enabled"                    boolean  t                   "Keep local usage statistics")
@@ -140,6 +140,18 @@ CHOICES, when present, lists the only symbols a `symbol' setting may take.")
     ("environments"          . raw))
   "Prefixes whose children are open-ended, so they are not listed one by one.
 Each entry is (PREFIX . TYPE).  `raw' values are kept exactly as parsed.")
+
+(defconst emacspire-config-language-names
+  '("c" "cpp" "python" "go" "rust" "ruby" "javascript" "typescript" "html" "css"
+    "java" "kotlin" "scala" "groovy" "csharp" "dart" "r" "julia" "haskell"
+    "clojure" "elixir" "erlang" "ocaml" "lua" "php" "prose" "terraform" "shell"
+    "sql" "zig" "nix" "d")
+  "Names that languages.<name> may set.  A test keeps this equal to the language
+index in lisp/lang/emacspire-lazy.el.")
+
+(defconst emacspire-config-formatter-languages
+  '("python" "javascript" "typescript" "html" "css" "rust" "go" "c" "shell" "lua")
+  "Names that formatting.<name> may set: the languages that have a formatter.")
 
 (defconst emacspire-config--default-environment-hosts
   '(("work" "work" "corp")
@@ -377,6 +389,15 @@ Null values are treated as absent, so the schema default applies."
            (mapcar #'emacspire-config--expand-path default))
           (t default))))
 
+(defun emacspire-config--unknown-language-p (key)
+  "Return non-nil when KEY is languages.<name> or formatting.<name> with an
+unknown name.  Schema keys are checked by their own rules, so they never reach
+this function."
+  (cond ((string-match "\\`languages\\.\\(.+\\)\\'" key)
+         (not (member (match-string 1 key) emacspire-config-language-names)))
+        ((string-match "\\`formatting\\.\\(.+\\)\\'" key)
+         (not (member (match-string 1 key) emacspire-config-formatter-languages)))))
+
 (defun emacspire-config--apply (raw values)
   "Coerce every entry of RAW into the hash table VALUES.
 Fill in schema defaults for anything absent.  Return a sorted list of problems."
@@ -397,6 +418,10 @@ Fill in schema defaults for anything absent.  Return a sorted list of problems."
               ((and choices (not (memq (car result) choices)))
                (push (format "'%s': %s is not one of %s; using the default"
                              key (car result) choices)
+                     problems))
+              ((and (not (assoc key emacspire-config-schema))
+                    (emacspire-config--unknown-language-p key))
+               (push (format "'%s': no language has that name; ignored" key)
                      problems))
               (t (puthash key (car result) values)))))))
      raw)
