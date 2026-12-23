@@ -149,12 +149,14 @@ local function diff_responses(newer, older)
       vim.schedule(function()
         for _, w in ipairs({ win_a, win_b }) do
           if vim.api.nvim_win_is_valid(w) then
+            -- expected: the window may close while the diff is turned off
             pcall(vim.api.nvim_win_call, w, function()
               vim.cmd("diffoff")
             end)
           end
         end
       end)
+      -- expected: the group may already be deleted
       pcall(vim.api.nvim_del_augroup_by_id, aug)
     end,
     desc = "Turn diff mode off when a REST diff window closes",
@@ -209,7 +211,7 @@ return {
     version = "*",
 
     init = function()
-      pcall(vim.filetype.add, { extension = { rest = "http" } })
+      vim.filetype.add({ extension = { rest = "http" } })
       -- lazy.nvim runs init at startup, so the prerequisite checks wait for the first .http buffer.
       vim.api.nvim_create_autocmd("FileType", {
         pattern = { "http", "rest" },

@@ -128,7 +128,7 @@ return {
       {
         "<leader>'cs",
         function()
-          pcall(function()
+          try("test", function()
             require("coverage").summary()
           end)
         end,
@@ -137,7 +137,7 @@ return {
       {
         "<leader>'ct",
         function()
-          pcall(function()
+          try("test", function()
             require("coverage").toggle()
           end)
         end,

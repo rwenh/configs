@@ -1227,7 +1227,6 @@ case("treesitter: disabled_reason names the rule that applies", function()
   vim.api.nvim_buf_delete(buf, { force = true })
 end)
 
-
 -- ── report ────────────────────────────────────────────────────────────────────
 
 print(("tests: %d passed, %d failed"):format(results.passed, #results.failed))

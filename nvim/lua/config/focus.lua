@@ -10,6 +10,7 @@
 --   * apply is transactional: any failure rolls back what was already set
 
 local send_notice = require("util.notify").send
+local notify_try = require("util.notify").try
 local M = {}
 
 local STATE_KEY = "_nvim_focus_state"
@@ -139,9 +140,9 @@ local function set_zen(want_on)
     return
   end
   if want_on then
-    pcall(zm.open)
+    notify_try("focus", zm.open)
   else
-    pcall(zm.close)
+    notify_try("focus", zm.close)
   end
 end
 
@@ -153,7 +154,7 @@ local function set_twilight(want_on)
 end
 
 local function fire_event(pattern)
-  pcall(vim.api.nvim_exec_autocmds, "User", { pattern = pattern, modeline = false })
+  notify_try("focus", vim.api.nvim_exec_autocmds, "User", { pattern = pattern, modeline = false })
 end
 
 ---@param active boolean

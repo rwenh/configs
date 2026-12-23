@@ -235,6 +235,7 @@ return {
         local bps = serialize_breakpoints(bp_data)
         local bp_file = get_bp_file()
         if next(bps) == nil then
+          -- expected: the file may not exist when the last breakpoint is removed
           pcall(os.remove, bp_file)
           return
         end
@@ -250,7 +251,7 @@ return {
             return
           end
           for _, bp in ipairs(entries) do
-            pcall(function()
+            require("util.notify").try("dap", function()
               require("dap.breakpoints").set(
                 { condition = bp.condition, log_message = bp.log_message },
                 bufnr,

@@ -365,9 +365,9 @@ with no purpose, or one longer than 110 characters, fails the check.
 | `lua/plugins/lsp.lua` | language servers, LSP keymaps, diagnostics, formatting and linting |
 | `lua/plugins/registry.lua` | plugin spec registry |
 | `lua/plugins/test.lua` | neotest + coverage |
-| `lua/plugins/treesitter.lua` | parsers (nvim-treesitter, main branch),
-highlighting, text objects, incremental |
-| `lua/plugins/ui.lua` | colour schemes, the statusline and tabs, terminal, notifications and the theme drift check |
+| `lua/plugins/treesitter.lua` | parsers (nvim-treesitter, main branch), highlighting, text objects, incremental |
+| `lua/plugins/ui.lua` | colour schemes, statusline, tabs, terminal,
+notifications, trouble, which-key, dashboard, theme drift check |
 | `lua/plugins/workflow.lua` | Overseer task runner. Project templates come from util/project_templates.lua. |
 | `lua/toolchain/detect.lua` | executable presence guards and version detection |
 | `lua/toolchain/lspreg.lua` | the one path that registers a language server with Neovim |

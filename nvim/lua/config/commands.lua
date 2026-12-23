@@ -2,6 +2,7 @@
 --
 
 local send_notice = require("util.notify").send
+local try = require("util.notify").try
 local cmd = vim.api.nvim_create_user_command
 
 local flags = require("core.flags")
@@ -14,7 +15,7 @@ local function copy_path(expand_fmt, label)
       vim.notify("[" .. label .. "] no file path available", vim.log.levels.WARN)
       return
     end
-    pcall(function()
+    try(label, function()
       vim.fn.setreg("+", p)
       vim.notify("[" .. label .. "] copied: " .. p)
     end)
@@ -23,7 +24,7 @@ end
 
 local function make_toggle(wo_key, display_name)
   return function()
-    pcall(function()
+    try(display_name, function()
       vim.wo[wo_key] = not vim.wo[wo_key]
       vim.notify(display_name .. ": " .. (vim.wo[wo_key] and "on" or "off"))
     end)
@@ -96,7 +97,7 @@ cmd("ProjectRoot", function()
     vim.notify("Could not determine project root", vim.log.levels.WARN)
     return
   end
-  pcall(function()
+  try("ProjectRoot", function()
     vim.cmd.lcd(root)
     vim.notify("Project root: " .. root)
   end)
@@ -180,10 +181,8 @@ cmd("BufOnly", function()
 end, { desc = "Delete all other buffers (prompts for unsaved)" })
 
 cmd("CleanUp", function()
-  pcall(function()
-    collectgarbage("collect")
-    vim.notify(string.format("Memory: %.1fMB", collectgarbage("count") / 1024))
-  end)
+  collectgarbage("collect")
+  vim.notify(string.format("Memory: %.1fMB", collectgarbage("count") / 1024))
 end, { desc = "Run Lua garbage collection" })
 
 cmd("ToggleWrap", make_toggle("wrap", "Wrap"), { desc = "Toggle line wrap" })
@@ -204,7 +203,7 @@ cmd("ToggleDiagnostics", function()
       return
     end
   end
-  pcall(function()
+  try("ToggleDiagnostics", function()
     if is_enabled then
       vim.diagnostic.enable(false, { bufnr = bufnr })
       vim.notify("Diagnostics: disabled")
@@ -216,14 +215,14 @@ cmd("ToggleDiagnostics", function()
 end, { desc = "Toggle diagnostics (buffer-local)" })
 
 cmd("ToggleAutoformat", function()
-  pcall(function()
+  try("ToggleAutoformat", function()
     flags.set("disable_autoformat", not flags.get("disable_autoformat"))
     vim.notify("Autoformat: " .. (flags.get("disable_autoformat") and "disabled" or "enabled"))
   end)
 end, { desc = "Toggle format-on-save" })
 
 cmd("ToggleAutoCd", function()
-  pcall(function()
+  try("ToggleAutoCd", function()
     flags.set("auto_cd_root", not flags.get("auto_cd_root"))
     vim.notify("AutoCdRoot: " .. tostring(flags.get("auto_cd_root")))
   end)
@@ -235,7 +234,7 @@ cmd("TelescopeResume", function()
     vim.notify("telescope not available", vim.log.levels.ERROR)
     return
   end
-  pcall(telescope.resume)
+  try("TelescopeResume", telescope.resume)
 end, { desc = "Resume last telescope picker" })
 
 -- ── :MasonInstallAll ──────────────────────────────────────────────────────────
@@ -317,6 +316,7 @@ cmd("MasonInstallAll", function(opts)
 
   local function finish()
     if timer then
+      -- expected: the timer may already be closed
       pcall(function()
         timer:stop()
         timer:close()
@@ -344,6 +344,7 @@ cmd("MasonInstallAll", function(opts)
   -- never times out. It fires only when nothing has finished for TIMEOUT_MS.
   local function arm()
     if timer then
+      -- expected: the timer may already be closed
       pcall(function()
         timer:stop()
         timer:close()
@@ -366,6 +367,7 @@ cmd("MasonInstallAll", function(opts)
           vim.log.levels.WARN
         )
         if timer then
+          -- expected: the timer may already be closed
           pcall(function()
             timer:stop()
             timer:close()

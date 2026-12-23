@@ -391,15 +391,12 @@ return {
         return
       end
       local function git_cfg(key)
-        -- expected: a missing git binary or unset key is reported as no value
-        local ok_run, res = pcall(function()
-          return vim.system({ "git", "config", key }, { text = true }):wait()
-        end)
-        if not ok_run or res.code ~= 0 then
+        -- a missing git binary, an unset key or a timeout reads as no value
+        local ok_run, out = require("util.exec").capture({ "git", "config", key })
+        if not ok_run or out == "" then
           return nil
         end
-        local val = vim.trim(res.stdout or "")
-        return val ~= "" and val or nil
+        return out
       end
       require("util.safe_setup").run("template", function()
         template.setup({

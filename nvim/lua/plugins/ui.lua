@@ -1,4 +1,4 @@
--- lua/plugins/ui.lua — colour schemes, the statusline and tabs, terminal, notifications and the theme drift check
+-- lua/plugins/ui.lua — colour schemes, statusline, tabs, terminal, notifications, trouble, which-key, dashboard, theme drift check
 --
 
 local _active_theme = vim.g._nvim_active_theme or "tokyonight"

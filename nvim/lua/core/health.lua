@@ -352,7 +352,7 @@ function M.check()
       { "Install tree-sitter-cli 0.26.1+ with your package manager (not npm)" }
     )
   else
-    local out = vim.fn.system({ "tree-sitter", "--version" })
+    local _, out = exec.capture({ "tree-sitter", "--version" })
     local cli_ver = out:match("(%d+%.%d+%.%d+)")
     if cli_ver and vim.version.ge(cli_ver, "0.26.1") then
       vim.health.ok("tree-sitter CLI " .. cli_ver)

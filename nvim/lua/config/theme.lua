@@ -87,6 +87,7 @@ end
 local function ensure_loaded(plugin)
   local ok, lazy = pcall(require, "lazy")
   if ok then
+    -- expected: the plugin may already be loaded; a missing theme is reported by the colorscheme call
     pcall(lazy.load, { plugins = { plugin } })
   end
 end
@@ -95,7 +96,7 @@ local function apply(bg)
   local spec = M.themes[M.config.theme]
   if not spec then
     send_notice("theme", string.format("'%s' is not in M.themes", tostring(M.config.theme)), vim.log.levels.WARN)
-    pcall(vim.cmd.colorscheme, M.config.fallback)
+    try("theme", vim.cmd.colorscheme, M.config.fallback)
     return
   end
   ensure_loaded(spec.plugin)

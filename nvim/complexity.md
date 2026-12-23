@@ -6,7 +6,7 @@ growth, not a promise about any machine.
 
 ## Size
 
-- Lua modules under `lua/`: 103, 17,632 lines in total
+- Lua modules under `lua/`: 103, 17,669 lines in total
 - Plugins locked in `lazy-lock.json`: 117
 - Plugins loaded eagerly at startup: 7 of 117
 - Repo modules loaded at startup: 60
@@ -33,8 +33,9 @@ and after.
 |---|---|---|---|
 | `lua/config/keymaps.lua` | 495 | every global key lives here, by domain | `config/keymaps/` with one file per domain (windows, buffers, search, git, diagnostics), loaded in the same order |
 | `lua/plugins/ui.lua` | 459 | statusline, tabline, terminal and dashboard in one spec | one spec file per UI part |
-| `lua/config/commands.lua` | 434 | user commands for every domain | group by domain, as the keymap split does |
-| `lua/plugins/editor.lua` | 415 | telescope, the file tree and the editor helpers | telescope in its own file |
+| `lua/config/commands.lua` | 436 | user commands for every domain | group by domain, as the keymap split does |
+| `lua/plugins/editor.lua` | 412 | telescope, the file tree and the editor
+helpers | telescope in its own file |
 | `lua/lang/jvm/java.lua`, `lua/lang/scripting/python.lua` | 412, 374 | large, but cohesive per language | leave until a second language needs the same logic |
 
 ## Not worth doing yet

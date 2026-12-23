@@ -240,9 +240,9 @@ local function show_zig_env()
   if not zig_ready() then
     return
   end
-  local res = vim.system({ "zig", "env" }, { text = true }):wait()
-  if res.code ~= 0 or vim.trim(res.stdout or "") == "" then
-    notify("`zig env` failed: " .. vim.trim(res.stderr or ""), vim.log.levels.ERROR)
+  local ok_run, out = require("util.exec").capture({ "zig", "env" })
+  if not ok_run or out == "" then
+    notify("`zig env` failed or timed out", vim.log.levels.ERROR)
     return
   end
 
@@ -250,7 +250,7 @@ local function show_zig_env()
   vim.bo[buf].bufhidden = "wipe"
   vim.bo[buf].buftype = "nofile"
   vim.bo[buf].swapfile = false
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(res.stdout, "\n", { plain = true, trimempty = true }))
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(out, "\n", { plain = true, trimempty = true }))
   vim.bo[buf].filetype = "json"
   vim.bo[buf].modifiable = false
 
