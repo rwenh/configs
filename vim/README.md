@@ -156,7 +156,9 @@ let g:vimspire_ale     = 1
 let g:vimspire_runners = {'python': {'run': 'python3.12 {fp}'}}
 ```
 
-Per-OS files in `~/.vim/local/os/` set defaults only. Each check uses `exists()`, so a value in `before.vim` wins over them.
+Per-OS files in `~/.vim/local/os/` set defaults only. `before.vim` loads them
+first and then reads your settings, so a value you set in `before.vim` wins over
+them.
 
 | Flag | Default | Effect |
 |---|---|---|
@@ -223,7 +225,7 @@ Over SSH, the mode depends on what the remote machine has. `ssh -X` with a Vim t
 | `:Vimspire lint` | Check this vimrc with vint |
 | `:Vimspire reload` | Re-read the vimrc and its flags. Plugin changes need a
 restart. |
-| `:Vimspire clean` | Close saved, unused buffers |
+| `:Vimspire clean` | Close saved buffers that no window shows |
 | `:Vimspire root` | Move to the project root |
 | `:Vimspire lock` | Pin plugin commits to `~/.vim/plugin-lock.vim` |
 | `:Vimspire restore` | Check out the pinned commits |

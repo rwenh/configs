@@ -10,7 +10,7 @@
 "    - Do not reuse a key that :Vimspire keys already lists.
 "    - When you add a plugin, check its mappings for clashes yourself.
 " =============================================================================
-
+scriptencoding utf-8
 " augroup LocalExtras
 "   autocmd!
 "   autocmd FileType go setlocal colorcolumn=100

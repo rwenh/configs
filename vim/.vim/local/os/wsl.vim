@@ -1,8 +1,9 @@
 " =============================================================================
 "  ~/.vim/local/os/wsl.vim  ·  WSL, sourced from before.vim
-"  Each setting here is a default. A value you set in before.vim is kept.
+"  Each setting here is a default. before.vim loads this file first and reads
+"  your settings after it, so a value you set there wins.
 " =============================================================================
-
+scriptencoding utf-8
 " Clipboard: under WSLg (a display is present) with +clipboard, Vim's own + register
 " is used by default, and it is usually the quicker paste. Without a display,
 " yanks go through clip.exe, and each paste starts PowerShell to read the

@@ -196,7 +196,7 @@ let s:coc_installed = isdirectory(s:home . '/plugged/coc.nvim')
 
 " ctags: only Universal Ctags understands the flags gutentags passes
 let s:ctags           = get(g:, 'vimspire_ctags', 'ctags')
-let s:universal_ctags = executable(s:ctags) && system(s:ctags . ' --version') =~# 'Universal Ctags'
+let s:universal_ctags = executable(s:ctags) && system(shellescape(s:ctags) . ' --version') =~# 'Universal Ctags'
 
 " --- Clipboard -------------------------------------------------------------
 " Mirror providers, tried in order. Vim with a display uses its own + register
@@ -656,13 +656,20 @@ let g:fzf_layout = {'window': {'width': 0.92, 'height': 0.88, 'border': 'rounded
 if executable('bat')
   let g:fzf_preview_window = ['right:50%:hidden', 'ctrl-/']
 endif
-let $FZF_DEFAULT_OPTS = '--layout=reverse --border=rounded --info=inline'
+" The shell's own FZF_DEFAULT_OPTS is kept. Vimspire's defaults come first, so the
+" user's values come later and win. The shell value is stored in a global once, so
+" :Vimspire reload does not stack the defaults.
+if !exists('g:vimspire_fzf_user_opts')
+  let g:vimspire_fzf_user_opts = $FZF_DEFAULT_OPTS
+endif
+let s:fzf_opts = '--layout=reverse --border=rounded --info=inline'
 " Catppuccin Mocha palette, so pickers match the editor. Other themes keep fzf's own.
 if s:theme_name ==# 'catppuccin_mocha'
-  let $FZF_DEFAULT_OPTS .= ' --color=bg+:#313244,bg:#1e1e2e,spinner:#f5e0dc,hl:#f38ba8'
+  let s:fzf_opts .= ' --color=bg+:#313244,bg:#1e1e2e,spinner:#f5e0dc,hl:#f38ba8'
     \ . ' --color=fg:#cdd6f4,header:#f38ba8,info:#cba6f7,pointer:#f5e0dc'
     \ . ' --color=marker:#f5e0dc,fg+:#cdd6f4,prompt:#cba6f7,hl+:#f38ba8'
 endif
+let $FZF_DEFAULT_OPTS = s:fzf_opts . (empty(g:vimspire_fzf_user_opts) ? '' : ' ' . g:vimspire_fzf_user_opts)
 
 " --- Files: fern ------------------------------------------------------------
 
@@ -764,7 +771,8 @@ let g:floaterm_width       = 0.88
 let g:floaterm_height      = 0.88
 let g:floaterm_position    = 'center'
 let g:floaterm_wintype     = 'float'
-let g:floaterm_autoclose   = 1
+" 'smart' is the named form of the old value 1 (close only after a normal exit).
+let g:floaterm_autoclose   = 'smart'
 let g:floaterm_borderchars = ['─', '│', '─', '│', '╭', '╮', '╯', '╰']
 let g:floaterm_title       = ' terminal ($1/$2) '
 
@@ -858,8 +866,11 @@ if g:vimspire_ale
     \ 'go':         ['golangci-lint'],
     \ 'rust':       ['cargo']
     \ }
-  let g:ale_fixers = {
-    \ '*':          ['remove_trailing_lines', 'trim_whitespace'],
+  " Trailing whitespace is left to the built-in strip on save, which keeps markdown,
+" diff, gitcommit and cobol (s:keep_trailing). trim_whitespace here would strip the
+" two trailing spaces that make a Markdown hard line break.
+let g:ale_fixers = {
+    \ '*':          ['remove_trailing_lines'],
     \ 'python':     ['black', 'isort'],
     \ 'javascript': ['prettier', 'eslint'],
     \ 'typescript': ['prettier', 'eslint'],
@@ -902,8 +913,10 @@ function! s:BootstrapPlug() abort
   if !executable('curl')
     return 0
   endif
-  let l:url = 'https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim'
-  call system('curl -fLo ' . shellescape(s:plug_file) . ' --create-dirs ' . shellescape(l:url))
+  " Pinned to a reviewed commit, not master, so an upstream change cannot arrive unnoticed.
+  " Bump the SHA on purpose. The timeouts stop a dead network from holding Vim at startup.
+  let l:url = 'https://raw.githubusercontent.com/junegunn/vim-plug/4c4e56b5f7384369927a075804b6a17de7644edd/plug.vim'
+  call system('curl -fsSL --proto =https --tlsv1.2 --connect-timeout 5 --max-time 60 -o ' . shellescape(s:plug_file) . ' --create-dirs ' . shellescape(l:url))
   return v:shell_error == 0 && filereadable(s:plug_file)
 endfunction
 
@@ -1088,7 +1101,9 @@ function! s:DeclarePlugins() abort
 endfunction
 
 if s:has_plug
-  call plug#begin(s:home . '/plugged')
+  " silent!: vim-plug prints a warning on every start when git is missing. The same
+  " check is already reported by :Vimspire doctor, so the start stays quiet.
+  silent! call plug#begin(s:home . '/plugged')
   call s:DeclarePlugins()
   call plug#end()
 
@@ -1420,7 +1435,9 @@ call s:Leader('lp', ':lprevious<CR>', 'previous')
 call s:Group('s', '+search')
 call s:Leader('sc', ':nohlsearch<CR>', 'clear highlight')
 call s:Leader('sr', ':%s/\<<C-r><C-w>\>//gc<Left><Left><Left>', 'replace word under cursor', {'silent': 0})
-call s:Map('x', '<leader>sr', '"hy:%s/<C-r>h//gc<Left><Left><Left>', 'replace selection', {'silent': 0})
+" Replaces the selection only, matched literally. \V makes the pattern literal, and
+" escape() guards the delimiter and backslash. '<,'> is the visual range.
+call s:Map('x', '<leader>sr', '"hy:''<,''>s/\V<C-r>=escape(@h, ''/\'')<CR>//gc<Left><Left><Left>', 'replace selection', {'silent': 0})
 
 " --- Git (gated: git) --------------------------------------------------------
 if s:gates.git
@@ -1533,28 +1550,31 @@ endif
 let s:default_runners = {
   \ 'python':     {'run': 'python3 {fp}', 'test': 'python3 -m pytest {dn}'},
   \ 'javascript': {'run': 'node {fp}', 'test': 'npm test'},
+  \ 'javascriptreact': {'run': 'node {fp}', 'test': 'npm test'},
   \ 'typescript': {'run': 'ts-node {fp}', 'compile': 'tsc {fp}', 'test': 'npm test'},
-  \ 'go':         {'run': 'go run {fp}', 'build': 'go build -o {bn} {fp}', 'test': 'go test ./...'},
+  \ 'typescriptreact': {'run': 'ts-node {fp}', 'compile': 'tsc {fp}', 'test': 'npm test'},
+  \ 'go':         {'run': 'go run {fp}', 'build': 'go build -o {dn}/{bn} {fp}', 'test': 'go test ./...'},
   \ 'rust':       {'run': 'cargo run', 'build': 'cargo build --release', 'test': 'cargo test'},
-  \ 'c':          {'run': './{bn}', 'compile': 'gcc -Wall -O2 -g {fp} -o {bn} -lm'},
-  \ 'cpp':        {'run': './{bn}', 'compile': 'g++ -Wall -O2 -g -std=c++17 {fp} -o {bn}'},
+  \ 'c':          {'run': '{dn}/{bn}', 'compile': 'gcc -Wall -O2 -g {fp} -o {dn}/{bn} -lm'},
+  \ 'cpp':        {'run': '{dn}/{bn}', 'compile': 'g++ -Wall -O2 -g -std=c++17 {fp} -o {dn}/{bn}'},
   \ 'java':       {'run': 'java -cp {dn} {bn}', 'compile': 'javac {fp}'},
-  \ 'kotlin':     {'run': 'java -jar {bn}.jar', 'compile': 'kotlinc {fp} -include-runtime -d {bn}.jar'},
+  \ 'kotlin':     {'run': 'java -jar {dn}/{bn}.jar', 'compile': 'kotlinc {fp} -include-runtime -d {dn}/{bn}.jar'},
   \ 'zig':        {'run': 'zig run {fp}', 'build': 'zig build', 'test': 'zig test {fp}'},
   \ 'ruby':       {'run': 'ruby {fp}', 'test': 'ruby -Itest {fp}'},
   \ 'perl':       {'run': 'perl {fp}'},
   \ 'php':        {'run': 'php {fp}'},
   \ 'lua':        {'run': 'lua {fp}'},
   \ 'sh':         {'run': 'bash {fp}'},
+  \ 'zsh':        {'run': 'zsh {fp}'},
   \ 'elixir':     {'run': 'elixir {fp}', 'test': 'mix test'},
-  \ 'haskell':    {'run': 'runghc {fp}', 'compile': 'ghc -O2 {fp} -o {bn}'},
-  \ 'fortran':    {'compile': 'gfortran -O2 {fp} -o {bn}', 'run': './{bn}'},
-  \ 'cobol':      {'compile': 'cobc -x {fp} -o {bn}', 'run': './{bn}'},
+  \ 'haskell':    {'run': 'runghc {fp}', 'compile': 'ghc -O2 {fp} -o {dn}/{bn}'},
+  \ 'fortran':    {'compile': 'gfortran -O2 {fp} -o {dn}/{bn}', 'run': '{dn}/{bn}'},
+  \ 'cobol':      {'compile': 'cobc -x {fp} -o {dn}/{bn}', 'run': '{dn}/{bn}'},
   \ 'julia':      {'run': 'julia {fp}'},
   \ 'r':          {'run': 'Rscript {fp}'},
   \ 'nim':        {'run': 'nim c -r {fp}', 'build': 'nim c -d:release {fp}'},
   \ 'crystal':    {'run': 'crystal run {fp}', 'build': 'crystal build --release {fp}'},
-  \ 'd':          {'compile': 'dmd {fp} -of={bn}', 'run': './{bn}'},
+  \ 'd':          {'compile': 'dmd {fp} -of={dn}/{bn}', 'run': '{dn}/{bn}'},
   \ }
 let s:runners = extend(copy(s:default_runners), g:vimspire_runners, 'force')
 
@@ -1572,13 +1592,16 @@ function! s:RunAction(action) abort
   if &modified
     write
   endif
+  " shellescape, not fnameescape: the result goes to a shell, and fnameescape leaves
+  " ; & ( ) > unescaped, so a file name could split or redirect the command.
   let l:subs = {
-    \ 'fp': fnameescape(l:fp),
-    \ 'dn': fnameescape(expand('%:p:h')),
-    \ 'bn': fnameescape(expand('%:t:r')),
+    \ 'fp': shellescape(l:fp),
+    \ 'dn': shellescape(expand('%:p:h')),
+    \ 'bn': shellescape(expand('%:t:r')),
     \ }
   let l:cmd = substitute(l:cmd, '{\(\w\+\)}', '\=get(l:subs, submatch(1), submatch(0))', 'g')
-  execute 'FloatermNew --autoclose=0 ' . l:cmd
+  " 'never' is the named form of 0. floaterm rejects the number in this argument.
+  execute 'FloatermNew --autoclose=never ' . l:cmd
 endfunction
 
 " --- Diagnostics and utilities -----------------------------------------------
@@ -1680,11 +1703,12 @@ function! s:CleanBuffers() abort
   let l:closed = 0
   for l:nr in range(1, bufnr('$'))
     if l:nr == l:cur || !buflisted(l:nr) | continue | endif
-    if getbufvar(l:nr, '&modified') || getbufvar(l:nr, '&buftype') !=# '' | continue | endif
+    " A buffer that a window still shows is not unused, so it stays.
+    if getbufvar(l:nr, '&modified') || getbufvar(l:nr, '&buftype') !=# '' || !empty(win_findbuf(l:nr)) | continue | endif
     silent! execute 'bdelete ' . l:nr
     let l:closed += 1
   endfor
-  call s:Notify(printf('closed %d buffer(s), kept modified and special ones', l:closed), 'None')
+  call s:Notify(printf('closed %d buffer(s), kept modified, shown and special ones', l:closed), 'None')
 endfunction
 
 function! s:Reload() abort
@@ -1702,7 +1726,7 @@ function! s:HelpLines() abort
     \ ':Vimspire timing    startup time and how to profile it',
     \ ':Vimspire lint      check this vimrc with vint',
     \ ':Vimspire reload    re-read the vimrc',
-    \ ':Vimspire clean     close saved, unused buffers',
+    \ ':Vimspire clean     close saved buffers that no window shows',
     \ ':Vimspire root      move to the project root',
     \ ':Vimspire lock      pin plugin commits to plugin-lock.vim',
     \ ':Vimspire restore   check out the pinned plugin commits',

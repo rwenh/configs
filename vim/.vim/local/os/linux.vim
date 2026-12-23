@@ -1,9 +1,9 @@
 " =============================================================================
 "  ~/.vim/local/os/linux.vim  ·  Linux, sourced from before.vim
-"  Each setting here is a default. A value you set in before.vim is kept,
-"  because the check uses exists().
+"  Each setting here is a default. before.vim loads this file first and reads
+"  your settings after it, so a value you set there wins.
 " =============================================================================
-
+scriptencoding utf-8
 " No default is set here: 'auto' already picks the right clipboard mode.
 "   $DISPLAY set (X11 or XWayland), with +clipboard: Vim's own + register.
 "   Wayland with no $DISPLAY: wl-copy, when wl-clipboard is installed.
