@@ -24,7 +24,8 @@
     (setq dashboard-items '((recents . 8) (projects . 5))
           dashboard-center-content t
           dashboard-startup-banner 'logo
-          dashboard-set-footer nil)
+          dashboard-footer-messages
+          (list (emacspire-dashboard-footer-text (emacspire-health-summary))))
     :config
     (dashboard-setup-startup-hook)))
 

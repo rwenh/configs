@@ -2,8 +2,10 @@
 "  VIMSPIRE  ·  ~/.vimrc
 "  Your editor, engineered.
 "
-"  Vim 8.2+ (9.0+ recommended) on Linux, WSL or macOS. Optional tools are
-"  detected, never required: each feature is wired only when its tool exists.
+"  Vim 8.2+ (9.0+ recommended) on Linux, WSL or macOS. Native Windows is not
+"  supported: this file stops early with a message (run Vim inside WSL).
+"  Optional tools are detected, never required: each feature is wired only
+"  when its tool exists.
 "
 "  Sections (each has a banner)
 "    0  Flags and first hook      defaults you can override in ~/.vim/local/
@@ -32,6 +34,14 @@
 "  First run:  vim  ->  :PlugInstall  ->  restart  ->  :Vimspire doctor
 " =============================================================================
 
+" Native Windows reads _vimrc and vimfiles, and its clipboard fallback needs sh.
+" This configuration is not adapted for it, so stop here with a message.
+if has('win32')
+  echohl WarningMsg
+  echom '[vimspire] native Windows is not supported: run Vim inside WSL'
+  echohl None
+  finish
+endif
 
 " =============================================================================
 " 0. FLAGS AND FIRST HOOK
@@ -94,7 +104,8 @@ endfunction
 " --- Keymap registry -------------------------------------------------------
 " Every binding goes through s:Map or s:Leader. From that one declaration the
 " registry derives the which-key labels, the :Vimspire keys sheet, and a
-" warning whenever the same key is declared twice.
+" warning whenever the same key is declared twice. The registry sees only the
+" bindings in this file: plugin mappings and after.vim are not checked.
 let s:bindings = []    " [modes, lhs, desc] in declaration order
 let s:bound    = {}    " 'n <lhs>' -> desc, for duplicate detection
 
@@ -279,8 +290,17 @@ function! s:ReportEnvironment() abort
       call s:Report('warn', l:tool[0] . ' not found: ' . l:tool[1])
     endif
   endfor
+  let l:want = get(g:, 'vimspire_clipboard', 'auto')
   if s:clip['mode'] ==# 'none'
-    call s:Report('info', 'no clipboard: yanks stay inside Vim')
+    if l:want ==# 'mirror'
+      call s:Report('warn', "clipboard is 'mirror' but no clipboard tool was found: yanks stay inside Vim")
+    elseif !empty($WAYLAND_DISPLAY) && empty($DISPLAY) && l:want !=# 'none'
+      call s:Report('warn', 'Wayland session with no wl-copy: yanks stay inside Vim. Install wl-clipboard.')
+    else
+      call s:Report('info', 'no clipboard: yanks stay inside Vim')
+    endif
+  elseif s:clip['mode'] ==# 'mirror' && s:clip['provider']['name'] ==# 'wsl'
+    call s:Report('info', "WSL paste runs PowerShell and is slow; copy is fast. Under WSLg, remove 'mirror' from before.vim to use Vim's own register.")
   endif
 endfunction
 call s:ReportEnvironment()
@@ -853,6 +873,8 @@ endif
 " which is built from the tools and flags detected in sections 0 and 2. A
 " closed gate means the plugin is never declared: it neither loads nor errors.
 " Plugins with a command or a key load on first use ('on' or 'for').
+" A change to this table takes effect on the next start: restart Vim.
+" :Vimspire reload re-reads the settings but does not load plugins.
 " =============================================================================
 
 " Read by vim-tmux-navigator at load time. Its keys are bound in section 10.
@@ -1073,6 +1095,11 @@ if s:has_plug
   let s:missing = s:MissingPlugins()
   if !empty(s:missing)
     call s:Report('warn', len(s:missing) . ' plugin(s) not installed: run :PlugInstall')
+  endif
+  " The markdown-preview 'do' step (npm install) can fail inside :PlugInstall
+  if s:gates.node && isdirectory(s:home . '/plugged/markdown-preview.nvim')
+    \ && !isdirectory(s:home . '/plugged/markdown-preview.nvim/app/node_modules')
+    call s:Report('info', 'markdown preview npm step not done (needed for :MarkdownPreview): cd ~/.vim/plugged/markdown-preview.nvim/app && npm install')
   endif
   if s:first_run
     call s:Notify('first run: type :PlugInstall, then restart Vim', 'WarningMsg')
@@ -1619,6 +1646,7 @@ function! s:KeysSheet() abort
   for l:item in s:diff_keys
     call add(l:lines, printf('  %-18s %s', l:item[0], l:item[2]))
   endfor
+  call extend(l:lines, ['', 'not listed: mappings in after.vim and mappings from plugins'])
   call s:Scratch('vimspire://keys', l:lines)
 endfunction
 
@@ -1661,7 +1689,7 @@ endfunction
 
 function! s:Reload() abort
   execute 'source ' . fnameescape($MYVIMRC)
-  call s:Notify('config reloaded', 'None')
+  call s:Notify('config reloaded (plugin changes need a restart)', 'None')
 endfunction
 
 function! s:HelpLines() abort

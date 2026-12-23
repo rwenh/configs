@@ -4,8 +4,11 @@
 "  because the check uses exists().
 " =============================================================================
 
-" Wayland: Vim's + register talks to X11 only. When wl-copy is installed, send
-" yanks through it, so the clipboard works with or without XWayland.
-if !exists('g:vimspire_clipboard') && !empty($WAYLAND_DISPLAY) && executable('wl-copy')
-  let g:vimspire_clipboard = 'mirror'
-endif
+" No default is set here: 'auto' already picks the right clipboard mode.
+"   $DISPLAY set (X11 or XWayland), with +clipboard: Vim's own + register.
+"   Wayland with no $DISPLAY: wl-copy, when wl-clipboard is installed.
+"   Otherwise a tool such as xclip or xsel is used, if installed. With none,
+"   yanks stay inside Vim, and :Vimspire doctor says which tool is missing.
+"
+" Force mirror mode only if Vim's + register does not reliably reach your apps.
+" Set it in before.vim:  let g:vimspire_clipboard = 'mirror'

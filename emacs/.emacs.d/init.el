@@ -29,6 +29,11 @@
 (when (featurep 'emacspire-config)
   (emacspire-config-load))
 
+;; Extra folders for load-path, from advanced.custom-load-path.
+(when (fboundp 'emacspire-config-get)
+  (dolist (dir (emacspire-config-get "advanced.custom-load-path" nil))
+    (add-to-list 'load-path dir)))
+
 (emacspire-require 'emacspire-safety)
 (emacspire-guard "safety" (emacspire-safety-apply))
 (emacspire-require 'emacspire-health)
@@ -53,6 +58,7 @@
   '(emacspire-project emacspire-text emacspire-windows emacspire-registers
     emacspire-pairs emacspire-search emacspire-spelling emacspire-look
     emacspire-font emacspire-theme emacspire-org emacspire-notes
+    emacspire-menus
     emacspire-lang-registry emacspire-lazy emacspire-repl
     emacspire-test-runner emacspire-debug emacspire-rest emacspire-database
     emacspire-devops emacspire-terminal)
@@ -67,7 +73,7 @@ Languages are not here: emacspire-lazy loads each one when its files open.")
 (defconst emacspire-package-modules
   '(emacspire-editing emacspire-completion emacspire-snippets emacspire-lsp
     emacspire-git emacspire-format emacspire-look-packages emacspire-modeline-doom
-    emacspire-dashboard emacspire-workspace emacspire-hydra)
+    emacspire-dashboard emacspire-workspace)
   "Modules that need straight.el.  They are skipped in safe and degraded mode.")
 
 (when emacspire-packages-ready

@@ -14,6 +14,10 @@
 (require 'emacspire-kernel)
 (require 'emacspire-config)
 
+(defvar lsp-keymap-prefix)
+(defvar lsp-idle-delay)
+(defvar lsp-file-watch-threshold)
+(defvar lsp-inlay-hint-enable)
 (defvar eglot-autoshutdown)
 (defvar eglot-sync-connect)
 (defvar eglot-events-buffer-size)

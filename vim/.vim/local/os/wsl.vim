@@ -3,9 +3,14 @@
 "  Each setting here is a default. A value you set in before.vim is kept.
 " =============================================================================
 
-" Clipboard: Vim's own + register is used when Vim has clipboard support and a
-" display (WSLg provides one). Otherwise yanks go through clip.exe. Pastes read
-" PowerShell's Get-Clipboard, which is slow (see the README's known limits).
+" Clipboard: under WSLg (a display is present) with +clipboard, Vim's own + register
+" is used by default, and it is usually the quicker paste. Without a display,
+" yanks go through clip.exe, and each paste starts PowerShell to read the
+" clipboard. That paste is slow, and it is accepted: copying out is fast.
+" See the README's Known limits.
+"
+" Do not set g:vimspire_clipboard = 'mirror' under WSLg unless you need the
+" PowerShell path. The default already uses Vim's own register there.
 "
 " WSL-only settings go here, for example:
 " let g:vimspire_nerd_font = 1

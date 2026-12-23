@@ -32,44 +32,46 @@ Everything in Opus, plus:
 
 ## Status
 
+Grades were recalibrated in phase 1 of the calibration.  An Opus Magnum grade needs a test for every failure mode the module is known to have.  Where that test does not exist yet, the grade is Opus, and the module comes back to Opus Magnum when the test is written.  The one-line calibration record is in the last section.
+
 | Module | Grade | Verified by |
 |---|---|---|
-| `init.el`, `early-init.el` | Opus Magnum | Safe-mode boot in `check.sh`. Cold and warm boots with packages, degraded boot with git missing, and an lsp-mode boot, all by hand. |
+| `init.el`, `early-init.el` | Opus Magnum | Automated in `test/emacspire-modes-test.el`, in child processes: degraded with git missing, degraded with a broken straight.el checkout, safe mode, and a clean-folder bootstrap (`scripts/bootstrap-check.sh`). Full boot and the full-warning compile run in the network job. |
 | `lisp/kernel/emacspire-config.el` | Opus Magnum | 16 parser and coercion tests. The shipped config is validated in CI. |
 | `lisp/kernel/emacspire-safety.el` | Opus Magnum | Audit reads live state. `allow-unsigned` is reported as a warning. |
 | `lisp/kernel/emacspire-health.el` | Opus | A failing check is reported, never raised. |
 | `lisp/kernel/emacspire-bootstrap.el` | Opus Magnum | Network test: clone and pin. Clean-directory load and build by hand. |
 | `lisp/kernel/emacspire-kernel.el` | Opus Magnum | Error boundary and load-path order tested. |
-| `lisp/kernel/emacspire-recovery.el` | Opus Magnum | Crash detection, healthy reset, and the restore threshold tested. Real crash loop not reproduced by hand. |
+| `lisp/kernel/emacspire-recovery.el` | Opus Magnum | A real crash loop is tested: three SIGKILLed starts, a crash count of 3, the restore health check fails, and a healthy start resets the count. Each child is waited on by its own process ID. |
 | `lisp/tools/emacspire-org.el` | Opus Magnum | A regression test covers the path that crashed the old module. |
 | `lisp/util/emacspire-project.el` | Opus Magnum | Tested on a real git repository. |
 | `lisp/util/emacspire-text.el`, `emacspire-windows.el`, `emacspire-registers.el` | Opus | Pure logic tested. Registers and windows checked in the live boot. |
 | `lisp/editing/emacspire-pairs.el`, `emacspire-spelling.el` | Opus | Wrapping tested on a region. Spelling checker choice tested. |
 | `lisp/editing/emacspire-editing.el` | Opus | Booted with undo-tree, smartparens, expand-region, avy, move-text, multiple-cursors and surround. |
 | `lisp/tools/emacspire-search.el` | Opus | Ripgrep argument list and the TODO pattern tested. |
-| `lisp/completion/emacspire-completion.el` | Opus Magnum | Booted: Vertico, Orderless, Marginalia, Corfu, Cape, Consult and Embark bound and active. |
+| `lisp/completion/emacspire-completion.el` | Opus | Booted: Vertico, Orderless, Marginalia, Corfu, Cape, Consult and Embark bound and active. |
 | `lisp/completion/emacspire-snippets.el` | Opus | Booted with tempel; the templates file loads. |
-| `lisp/tools/emacspire-lsp.el` | Opus Magnum | Both backends booted. Commands resolve correctly for each. Server startup not tested: no language server is installed here. |
-| `lisp/tools/emacspire-git.el` | Opus Magnum | Booted with Magit, diff-hl, git-timemachine, git-link and magit-todos. Magit stays unloaded until used. |
+| `lisp/tools/emacspire-lsp.el` | Opus | Both backends booted. Commands resolve correctly for each. Server startup not tested: no language server is installed here. |
+| `lisp/tools/emacspire-git.el` | Opus | Booted with Magit, diff-hl, git-timemachine, git-link and magit-todos. Magit stays unloaded until used. |
 | `lisp/tools/emacspire-format.el` | Opus | Plan tested. Booted: Python maps to Black. Formatting a real file not tested here. |
 | `lisp/ui/emacspire-look.el` | Opus | Health segment and glyph tested. Booted. |
 | `lisp/ui/emacspire-look-packages.el` | Opus | Booted: pulsar, beacon and which-key active. |
 | `lisp/ui/emacspire-modeline-doom.el` | Opus | Booted with the Doom modeline and nerd-icons. |
 | `lisp/ui/emacspire-dashboard.el` | Opus | Footer tested. Booted. |
-| `lisp/ui/emacspire-workspace.el` | Opus | Defaults tested. A failed restore falls back to the defaults, and this is booted. |
+| `lisp/ui/emacspire-workspace.el` | Opus | Defaults tested. A failed restore sets the state file aside and falls back to the defaults. A missing state setting is tested too. Restoring real window layouts needs a graphical session, so it stays Opus. |
 | `lisp/ui/emacspire-font.el`, `emacspire-theme.el` | Opus | Logic tested. Theme applied in the live boot. Font appearance needs a graphical session. |
 | `lisp/keys/emacspire-keys.el` | Opus Magnum | Registry, conflicts, generated docs, map bindings and LSP table agreement tested. All declared keys bound in a live boot. |
-| `lisp/lang/emacspire-lang-registry.el` | Opus Magnum | Declaration, status, remaps, classic fallback and run templates tested. Booted with Python, C, Rust, Go and Markdown: modes right, keys bound. |
-| `lisp/lang/emacspire-lazy.el` | Opus Magnum | Routing tested against the index. Index and language files checked against each other. Booted: each language loads on open, and an unopened one (Haskell) stays uninstalled. |
+| `lisp/lang/emacspire-lang-registry.el` | Opus Magnum | Each known failure has a test: installing at declaration (now first use only), a missing grammar looking ready, remap rules, and a mode not switched on in an already-open buffer (a fresh-process test). |
+| `lisp/lang/emacspire-lazy.el` | Opus Magnum | Routing tested against the index, and index and language files checked against each other. A fresh-process test opens a C file and checks that the language mode and its helpers are both on. |
 | `lisp/lang/emacspire-*.el` (17 language files) | Opus | Each loads and compiles. Five of them (Python, C, Rust, Go, Markdown) were opened in a real boot. The rest are data, checked by the index test; their packages were not all installed here. |
 | `lisp/tools/emacspire-repl.el`, `emacspire-test-runner.el` | Opus | Starter selection and command expansion tested. Test commands refuse cleanly when a language has none. |
 | `lisp/tools/emacspire-debug.el` | Opus | Off switch tested. dap-mode not installed in this sandbox, so the adapter path is not exercised. |
-| `lisp/tools/emacspire-database.el` | Opus Magnum | Connection grouping and the password path (never stored in config) tested. sql.el not exercised against a real database. |
+| `lisp/tools/emacspire-database.el` | Opus | Connection grouping and the password path (never stored in config) tested. sql.el not exercised against a real database. |
 | `lisp/tools/emacspire-notes.el`, `emacspire-rest.el`, `emacspire-devops.el`, `emacspire-terminal.el` | Opus | Guards and locations tested. Their packages install on first use, so they were not installed in the boot check. |
-| `lisp/keys/emacspire-hydra.el` | Opus | Booted: the hydra package and its menus load. |
+| `lisp/keys/emacspire-menus.el` | Opus | Compile-checked with full warnings against the installed packages. The keys that open the menus are bound in the live boot. The menus were not opened interactively. |
 | `lisp/diagnostics/emacspire-spot-check.el` | Opus Magnum | Tested for both outcomes: a key bound correctly is ok, and a key taken by another command fails. Booted: 135 declared keys checked, all agree. A deliberate takeover was caught in the live session. |
 | `lisp/diagnostics/emacspire-diagnose.el` | Opus | Redaction, the section list and saving tested. Report read in the live session. |
-| `lisp/diagnostics/emacspire-telemetry.el`, `lisp/kernel/emacspire-telemetry-record.el` | Opus Magnum | Write, read back, rotate, summarise, and the off switch tested. Booted: a start is recorded, and the log holds labels only. |
+| `lisp/diagnostics/emacspire-telemetry.el`, `lisp/kernel/emacspire-telemetry-record.el` | Opus | Write, read back, rotate, summarise, and the off switch tested. Booted: a start is recorded, and the log holds labels only. |
 | `lisp/diagnostics/emacspire-profiler.el` | Cockpit | Start and stop tested. Booted. |
 | `lisp/tools/emacspire-analytics.el` | Opus | Argument lists, the built-in counter, the author counts and the git window tested. Booted on the repository. |
 | `test/` | Opus Magnum | 119 tests. The clone test needs the network and runs in CI, with the boot check. |
@@ -91,3 +93,15 @@ Phase 3 was checked by opening real files in a boot with straight.el installing 
 - **Boot budget.** The second of two boots must start in under 2 seconds. In this sandbox a measured boot took 0.43 seconds.
 - **Off the boot path.** Diagnostic commands load on first use through `autoload` declarations in the key file. A test boot confirmed none of the diagnostic modules are loaded at startup. The one exception is the boot-log recorder, which must run at startup, so it lives in the kernel as a small file.
 - **Verified in a live session.** The spot check found 135 of 135 keys agreeing with their commands. A deliberate takeover of `C-c i x` was caught and reported as the key being bound to `ignore`.
+
+## Calibration record
+
+- **Phase 1 (claims true).** Nine declared settings had no reader: implemented `advanced.custom-load-path`, `project.enable`, `project.search-paths` and `project.ignored-directories` (through `C-c p o`); removed `project.indexing`, `completion.backend`, `analytics.long-line-length`, `advanced.experimental` and `lang-settings`.  A test now fails when a declared setting has no reader.  Nine Opus Magnum grades were lowered to Opus, because their failure modes are not yet tested.
+
+### Phase 2 of the calibration
+
+- Full-warning compile against the installed packages (`scripts/compile-check.sh`, network job). It replaced the reduced check for package modules as the place where package-dependent mistakes are caught. Four files were flagged. Three were real: dashboard used an obsolete footer setting, and its footer text was never connected; LSP variables were assigned without a declaration; hydra's generated per-key docstrings were too wide for the check, so hydra was replaced by the built-in transient menus, which generate nothing per key. The fourth, the magit display function, was a compile-time artifact: the function exists in the installed magit (checked by loading it), and the reference is now a quoted symbol.
+- Start modes and crash recovery run in real child processes (`test/emacspire-modes-test.el`). Each child is explicit about safe mode, so a test cannot reach the network by accident.
+- Workspace: a missing state-file setting no longer stops the start; it falls through to the defaults.
+- Clean-folder bootstrap in the network job (`scripts/bootstrap-check.sh`).
+

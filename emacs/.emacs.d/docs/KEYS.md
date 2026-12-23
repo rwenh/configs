@@ -30,9 +30,9 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-c g g` | `magit-status` | Git status |
 | `C-c g k` | `git-link` | Link to this line on the forge |
 | `C-c g l` | `magit-log-current` | Git log for this file |
-| `C-c h i` | `emacspire-hydra-inspect/body` | Inspection menu |
-| `C-c h s` | `emacspire-hydra-text-scale/body` | Text size menu |
-| `C-c h w` | `emacspire-hydra-window/body` | Window menu |
+| `C-c h i` | `emacspire-menu-inspect` | Inspection menu |
+| `C-c h s` | `emacspire-menu-text-scale` | Text size menu |
+| `C-c h w` | `emacspire-menu-window` | Window menu |
 | `C-c i R` | `emacspire-recovery-restore-last-good` | Restore the last good config |
 | `C-c i T` | `emacspire-theme-select` | Pick a theme |
 | `C-c i c` | `emacspire-config-show` | Show the active configuration |
@@ -60,6 +60,7 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-c n f` | `emacspire-notes-find` | Find or create a note |
 | `C-c n i` | `emacspire-notes-insert` | Insert a note link |
 | `C-c o` | `emacspire-text-open-line-below` | Open a line below |
+| `C-c p o` | `emacspire-project-open` | Open a git project from project.search-paths |
 | `C-c q` | `emacspire-rest-scratch` | HTTP scratch buffer |
 | `C-c r j` | `jump-to-register` | Jump to a register |
 | `C-c r l` | `list-registers` | List registers |

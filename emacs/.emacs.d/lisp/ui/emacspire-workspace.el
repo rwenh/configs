@@ -37,15 +37,17 @@
 Restoring can fail (for example when saved window markers no longer resolve).
 The state that would not load is set aside as a .broken file, perspective is
 restarted, and the defaults are created, so one bad state file cannot stop the
-workspace module.  The failure is recorded in the runtime error list."
-  (let ((restored (and (file-exists-p persp-state-default-file)
-                       (emacspire-guard "workspace-restore"
-                         (persp-state-load persp-state-default-file)
-                         t))))
+workspace module.  A missing state-file setting means no saved state, not an
+error.  Each failure is recorded in the runtime error list."
+  (let* ((file (and (bound-and-true-p persp-state-default-file)
+                    persp-state-default-file))
+         (restored (and file (file-exists-p file)
+                        (emacspire-guard "workspace-restore"
+                          (persp-state-load file)
+                          t))))
     (unless restored
-      (when (file-exists-p persp-state-default-file)
-        (rename-file persp-state-default-file
-                     (concat persp-state-default-file ".broken") t)
+      (when (and file (file-exists-p file))
+        (rename-file file (concat file ".broken") t)
         (emacspire-guard "workspace-reset"
           (persp-mode -1)
           (persp-mode 1)))
@@ -56,6 +58,10 @@ workspace module.  The failure is recorded in the runtime error list."
   :if (emacspire-config-get "workspace.enable" t)
   :demand t
   :init
+  ;; emacspire binds the workspace keys itself, in the key registry (C-c w), so
+  ;; perspective's own prefix map is not needed.  Without this flag, perspective
+  ;; warns on every start under Emacs 28 and later.
+  (setq persp-suppress-no-prefix-key-warning t)
   (setq persp-state-default-file (emacspire-config-get "workspace.state-file"
                                                        (expand-file-name "var/persp-state"
                                                                          user-emacs-directory)))

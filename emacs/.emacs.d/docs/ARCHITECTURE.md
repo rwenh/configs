@@ -37,7 +37,7 @@ The names say when code runs and what it may touch. A module that needs no packa
 | `editing/`, `completion/` | at startup or first use | kernel, util, ui | tools |
 | `tools/` | at startup, or first use of the command | kernel, util, ui, editing | lang, keys |
 | `lang/` | when a file of that language opens | kernel, util, tools | other lang files |
-| `keys/` | the registry last; the hydra menus with the package modules | every module | nothing; it only names commands |
+| `keys/` | the registry last; the transient menus with the built-in modules | every module | nothing; it only names commands |
 | `diagnostics/` | on demand only | everything | the boot path |
 
 ## Boot sequence

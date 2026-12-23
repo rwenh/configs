@@ -39,6 +39,12 @@ boot > /dev/null
 echo "==> measured boot (budget ${budget}s)"
 output=$(boot)
 echo "$output" | grep "BOOT-CHECK" || true
+# A warning at startup is a defect, even when the boot itself succeeds.
+if echo "$output" | grep -q "Warning ("; then
+  echo "BOOT-CHECK unexpected warning at startup:" >&2
+  echo "$output" | grep "Warning (" >&2
+  exit 1
+fi
 seconds=$(echo "$output" | sed -n 's/.*ready in \([0-9.]*\)s.*/\1/p' | tail -1)
 if [ -z "$seconds" ]; then
   echo "BOOT-CHECK could not read the start time" >&2

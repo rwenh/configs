@@ -243,9 +243,9 @@ when the language-client module is not loaded.  A test keeps them equal.")
   (emacspire-keys-define "C-c t v" 'emacspire-terminal-vterm "Open a vterm terminal")
   (emacspire-keys-define "C-c t e" 'emacspire-terminal-eshell "Open an eshell")
   (emacspire-keys-label-prefix "C-c t" "terminals")
-  (emacspire-keys-define "C-c h w" 'emacspire-hydra-window/body "Window menu")
-  (emacspire-keys-define "C-c h s" 'emacspire-hydra-text-scale/body "Text size menu")
-  (emacspire-keys-define "C-c h i" 'emacspire-hydra-inspect/body "Inspection menu")
+  (emacspire-keys-define "C-c h w" 'emacspire-menu-window "Window menu")
+  (emacspire-keys-define "C-c h s" 'emacspire-menu-text-scale "Text size menu")
+  (emacspire-keys-define "C-c h i" 'emacspire-menu-inspect "Inspection menu")
   (emacspire-keys-label-prefix "C-c h" "menus")
   ;; Diagnostics
   (emacspire-keys-define "C-c i x" 'emacspire-spot-check "Spot-check the key map and modules")
@@ -258,6 +258,10 @@ when the language-client module is not loaded.  A test keeps them equal.")
   (emacspire-keys-define "C-c m g" 'emacspire-analytics-git-activity
                          "Commits by author, last 30 days")
   (emacspire-keys-label-prefix "C-c m" "metrics")
+  ;; Projects
+  (emacspire-keys-define "C-c p o" 'emacspire-project-open
+                         "Open a git project from project.search-paths")
+  (emacspire-keys-label-prefix "C-c p" "projects")
   ;; Org
   (emacspire-keys-define "C-c a" 'org-agenda "Org agenda")
   (emacspire-keys-define "C-c c" 'org-capture "Org capture")

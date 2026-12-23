@@ -63,7 +63,7 @@ Every file of the previous configuration appears below, with where it goes, its 
 | `tools-test.el` | `lisp/tools/emacspire-test-runner.el` | Shipped | Opus | Merged with the registry below. |
 | `tools-test-runner-registry.el` | merged into `lisp/tools/emacspire-test-runner.el` | Shipped | Opus | Registry kept; one module instead of two. |
 | `debug-core.el` | `lisp/tools/emacspire-debug.el` | Shipped | Cockpit | dap-mode installs the first time a debug command runs. `debug.enable` switches the feature off. |
-| `tools-hydra.el` | `lisp/keys/emacspire-hydra.el` | Shipped | Opus | Three menus: windows (`C-c h w`), text size (`C-c h s`) and inspection (`C-c h i`). Hydra installs at startup. |
+| `tools-hydra.el` | `lisp/keys/emacspire-menus.el` | Shipped | Opus | Three menus on transient, which Emacs 29 includes: windows (`C-c h w`), text size (`C-c h s`) and inspection (`C-c h i`). No package, so nothing installs at startup. Replaces hydra, whose generated per-key docstrings broke the full-warning compile. |
 | `tools-notes.el` | `lisp/tools/emacspire-notes.el` | Shipped | Opus | org-roam installs on the first note command. Notes live in a roam folder inside the active Org root. The sqlite3 check is in health. |
 | `tools-rest.el` | `lisp/tools/emacspire-rest.el` | Shipped | Cockpit | A scratch buffer in restclient-mode. restclient installs the first time it opens. |
 | `tools-database.el` | `lisp/tools/emacspire-database.el` | Shipped | Opus | Connections are read from config. Passwords come from auth-sources, never from `config.yml`. |
@@ -108,7 +108,14 @@ Each language file moves to `lisp/lang/emacspire-<name>.el`, and is shipped. A l
 | `performance.startup-time-target` | removed | The timeline shows the real figure. |
 | `theme.dark`, `theme.light` | new | Used by clock switching and `C-c i m`. |
 | `org.directory`, `org.agenda-files` | new | General defaults; environments override them. |
-| `analytics.long-line-length` | new | Previously read by code but missing from the file. |
+| `analytics.long-line-length` | removed | `search.long-line-length` already sets the long-line limit. |
+| `advanced.custom-load-path` | implemented | Folders listed here are added to `load-path` at startup. |
+| `advanced.experimental` | removed | There are no experiments to switch. |
+| `lang-settings` | removed | No language here reads it. |
+| `completion.backend` | removed | Corfu is the only front end. |
+| `project.indexing` | removed | project.el decides how files are listed. |
+| `project.enable` | implemented | Off: emacspire's own project awareness is off. |
+| `project.search-paths`, `project.ignored-directories` | implemented | Used by `C-c p o` to list git repositories. |
 
 | `completion.backend: company` | removed; Corfu is the only front end |
 | `formatting.show-errors: none` | removed; `errors` or `all` |

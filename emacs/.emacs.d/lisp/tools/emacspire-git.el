@@ -21,7 +21,7 @@
   (use-package magit
     :commands (magit-status magit-log-current magit-file-dispatch magit-blame-addition)
     :init
-    (setq magit-display-buffer-function #'magit-display-buffer-same-window-except-diff-v1))
+    (setq magit-display-buffer-function 'magit-display-buffer-same-window-except-diff-v1))
 
   (with-eval-after-load 'git-commit
     (setq git-commit-fill-column (emacspire-config-get "git.fill-column" 72)

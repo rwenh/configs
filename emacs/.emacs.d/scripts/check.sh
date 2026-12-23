@@ -8,7 +8,9 @@
 #   2. run the ERT suites (network tests run only when EMACSPIRE_NETWORK_TESTS is set)
 #   3. validate the shipped config.yml against the schema
 #   4. boot init.el in safe mode, and check that docs/KEYS.md matches the registry
-#   5. with EMACSPIRE_NETWORK_TESTS set: boot with packages, and fail on any error
+#   5. with EMACSPIRE_NETWORK_TESTS set: bootstrap straight.el from an empty
+#      folder, boot with packages installed, then compile every module with
+#      full warnings against those packages (no suppressed warnings)
 #
 # Usage: scripts/check.sh            (EMACS=/path/to/emacs to choose a binary)
 
@@ -42,6 +44,8 @@ echo "==> 2/4 running tests"
   -l test/emacspire-batch2-test.el \
   -l test/emacspire-lang-test.el \
   -l test/emacspire-diagnostics-test.el \
+  -l test/emacspire-calibration-test.el \
+  -l test/emacspire-modes-test.el \
   -l test/emacspire-bootstrap-test.el \
   -f ert-run-tests-batch-and-exit
 
@@ -65,8 +69,10 @@ fi
 rm -f "$generated"
 
 if [ -n "${EMACSPIRE_NETWORK_TESTS:-}" ]; then
-  echo "==> 5/5 full boot with packages installed"
+  echo "==> 5/5 bootstrap from an empty folder, full boot, full-warning compile"
+  ./scripts/bootstrap-check.sh
   ./scripts/boot-check.sh
+  ./scripts/compile-check.sh
 fi
 
 echo "all checks passed"

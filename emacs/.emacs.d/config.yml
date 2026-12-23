@@ -25,7 +25,6 @@ theme:
   light-hour: 7
 
 completion:
-  backend: corfu
   snippets: true
   delay: 0.15
   auto-prefix: 1
@@ -106,7 +105,6 @@ project:
     - .nuxt
     - coverage
     - .cache
-  indexing: alien
 
 git:
   enable: true
