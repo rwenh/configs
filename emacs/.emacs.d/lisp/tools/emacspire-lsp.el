@@ -50,12 +50,14 @@ ACTION is one of `rename', `actions' or `diagnostics'."
     (error (emacspire--record-runtime-error "eglot" (error-message-string err)))))
 
 (defun emacspire-lsp--start ()
-  "Start the configured client in this buffer, when it is enabled and worthwhile."
-  (when (and (emacspire-config-get "lsp.enable" t)
-             (emacspire-lsp--worth-starting-p))
-    (pcase (emacspire-lsp-backend)
-      ('eglot (emacspire-lsp--ensure-eglot))
-      ('lsp-mode (when (fboundp 'lsp-deferred) (funcall 'lsp-deferred))))))
+  "Start the configured client in this buffer, when it is enabled and worthwhile.
+A failure is recorded and never stops the buffer from opening."
+  (emacspire-guard "language server start"
+    (when (and (emacspire-config-get "lsp.enable" t)
+               (emacspire-lsp--worth-starting-p))
+      (pcase (emacspire-lsp-backend)
+        ('eglot (emacspire-lsp--ensure-eglot))
+        ('lsp-mode (when (fboundp 'lsp-deferred) (funcall 'lsp-deferred)))))))
 
 (with-eval-after-load 'eglot
   (setq eglot-autoshutdown t

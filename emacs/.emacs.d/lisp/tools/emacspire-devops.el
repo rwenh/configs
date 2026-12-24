@@ -9,10 +9,14 @@
 
 ;;; Code:
 
+(require 'subr-x)
+(require 'emacspire-kernel)
 (require 'emacspire-config)
+(require 'emacspire-project)
 (require 'emacspire-lang-registry)
 
 (defvar emacspire-packages-ready)
+(defvar compilation-finish-functions)
 (declare-function straight-use-package "straight")
 
 (defun emacspire-devops--ensure (package)
@@ -64,16 +68,75 @@
   (interactive)
   (emacspire-devops--terraform "terraform validate"))
 
+(defconst emacspire-devops--plan-file "emacspire.tfplan"
+  "Name of the saved Terraform plan, written in the project root.")
+
+(defvar emacspire-devops--plan-path nil
+  "Absolute path of the plan this module wrote and has not yet removed.")
+
+(defvar emacspire-devops--steps nil
+  "Alist of (BUFFER . STEP) for the Terraform commands this module started.
+STEP is `plan' or `apply'.")
+
+(defun emacspire-devops--start (step command)
+  "Run COMMAND, the Terraform step STEP, in the project root.
+Remember its buffer, so `emacspire-devops--on-finish' can tell the step."
+  (push (cons (emacspire-lang-compile command) step) emacspire-devops--steps))
+
+(defun emacspire-devops--discard-plan ()
+  "Delete the plan file this module wrote, when it is still there."
+  (when emacspire-devops--plan-path
+    (when (file-exists-p emacspire-devops--plan-path)
+      (delete-file emacspire-devops--plan-path))
+    (setq emacspire-devops--plan-path nil)))
+
+(defun emacspire-devops--confirm-apply ()
+  "Ask whether to apply the plan that has just finished, and apply it when yes."
+  (if (yes-or-no-p "Apply the plan shown in the plan buffer?  This changes real infrastructure. ")
+      (emacspire-devops--start
+       'apply (format "terraform apply -input=false %s"
+                      (shell-quote-argument emacspire-devops--plan-file)))
+    (emacspire-devops--discard-plan)
+    (message "emacspire: apply cancelled; the plan was discarded")))
+
+(defun emacspire-devops--on-finish (buffer status)
+  "Carry on with a Terraform step this module started, once BUFFER has finished.
+A finished plan asks before anything is applied.  A failed plan is discarded.
+An apply always removes the plan file, whatever its outcome."
+  (let ((step (cdr (assq buffer emacspire-devops--steps))))
+    (when step
+      (setq emacspire-devops--steps (assq-delete-all buffer emacspire-devops--steps))
+      (pcase step
+        ('plan (if (string-prefix-p "finished" status)
+                   ;; Ask from a clean context, not from inside the process filter.
+                   (run-at-time 0 nil #'emacspire-devops--confirm-apply)
+                 (emacspire-devops--discard-plan)
+                 (message "emacspire: the plan did not finish; nothing was applied")))
+        ('apply (emacspire-devops--discard-plan)
+                (message "emacspire: terraform apply %s" (string-trim status)))))))
+
+(defun emacspire-devops--on-exit ()
+  "Remove a saved plan that was never applied, so no secrets stay on disk."
+  (emacspire-guard "terraform plan cleanup"
+    (emacspire-devops--discard-plan)))
+
+(add-hook 'compilation-finish-functions #'emacspire-devops--on-finish)
+(add-hook 'kill-emacs-hook #'emacspire-devops--on-exit)
+
 (defun emacspire-devops-terraform-apply ()
-  "Plan, then apply that exact plan, after asking.
-Terraform's own apply waits for a typed \"yes\", and the compile buffer cannot
-answer it, so the command hangs.  The plan is saved to a file and applied from
-that file, which needs no answer.  A saved plan can hold secret values, so the
-file is removed afterwards, whether or not the apply succeeded."
+  "Plan into a file, show the plan, and apply that exact file on confirmation.
+The plan itself changes nothing.  Nothing is applied until the plan has
+finished and you answer the question in the minibuffer.  A plan that fails
+or is refused leaves no file behind; the saved plan is removed once the
+apply ends."
   (interactive)
-  (when (yes-or-no-p "Apply the Terraform plan?  This changes real infrastructure. ")
-    (emacspire-devops--terraform
-     "terraform plan -input=false -out=emacspire.tfplan && terraform apply -input=false emacspire.tfplan; status=$?; rm -f emacspire.tfplan; exit $status")))
+  (emacspire-devops--require-setting "devops.terraform-enable")
+  (setq emacspire-devops--plan-path
+        (expand-file-name emacspire-devops--plan-file
+                          (or (emacspire-project-root) default-directory)))
+  (emacspire-devops--start
+   'plan (format "terraform plan -input=false -out=%s"
+                 (shell-quote-argument emacspire-devops--plan-file))))
 
 (provide 'emacspire-devops)
 ;;; emacspire-devops.el ends here

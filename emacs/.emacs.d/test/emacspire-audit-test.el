@@ -56,18 +56,27 @@
       (should-not (emacspire-lazy--on-find-file))
       (setq buffer-file-name nil))))
 
-;;;; Terraform apply applies the plan it confirmed, without waiting for input
+;;;; Terraform apply plans first, asks next, and applies only the saved plan
 
 (ert-deftest emacspire-audit-terraform-apply-applies-a-saved-plan ()
   (require 'emacspire-devops)
-  (let (captured)
-    (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_prompt) t))
-              ((symbol-function 'emacspire-devops--terraform)
-               (lambda (command) (setq captured command))))
-      (emacspire-devops-terraform-apply))
-    (should (string-match-p "terraform plan -input=false -out=" captured))
-    (should (string-match-p "terraform apply -input=false emacspire\\.tfplan" captured))
-    (should-not (equal "terraform apply" captured))))
+  (let ((default-directory (file-name-as-directory (emacspire-test-temp-dir)))
+        (commands nil))
+    (cl-letf (((symbol-function 'emacspire-lang-compile)
+               (lambda (command)
+                 (push command commands)
+                 (generate-new-buffer " *audit terraform*")))
+              ((symbol-function 'yes-or-no-p) (lambda (_prompt) t))
+              ((symbol-function 'run-at-time)
+               (lambda (_secs _repeat function &rest args) (apply function args))))
+      (let ((emacspire-devops--steps nil)
+            (emacspire-devops--plan-path nil))
+        (emacspire-devops-terraform-apply)
+        (emacspire-devops--on-finish (car (car emacspire-devops--steps)) "finished\n")))
+    (setq commands (reverse commands))
+    (should (= 2 (length commands)))
+    (should (string-match-p "terraform plan -input=false -out=" (nth 0 commands)))
+    (should (equal "terraform apply -input=false emacspire.tfplan" (nth 1 commands)))))
 
 ;;;; Trailing whitespace is content in diffs and Markdown, and nowhere else
 

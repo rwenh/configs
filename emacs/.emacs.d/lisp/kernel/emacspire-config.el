@@ -22,6 +22,7 @@
 
 (require 'cl-lib)
 (require 'subr-x)
+(require 'emacspire-kernel)
 
 (defgroup emacspire-config nil
   "Reading and validating config.yml."
@@ -152,6 +153,11 @@ index in lisp/lang/emacspire-lazy.el.")
 (defconst emacspire-config-formatter-languages
   '("python" "javascript" "typescript" "html" "css" "rust" "go" "c" "shell" "lua")
   "Names that formatting.<name> may set: the languages that have a formatter.")
+
+(defconst emacspire-config-formatter-names
+  '("black" "ruff" "prettier" "rustfmt" "gofmt" "clang-format" "shfmt" "stylua")
+  "Names that formatting.<language> may set.  A test keeps this equal to the
+formatter table in lisp/tools/emacspire-format.el.")
 
 (defconst emacspire-config--default-environment-hosts
   '(("work" "work" "corp")
@@ -423,6 +429,13 @@ Fill in schema defaults for anything absent.  Return a sorted list of problems."
                     (emacspire-config--unknown-language-p key))
                (push (format "'%s': no language has that name; ignored" key)
                      problems))
+              ((and (not (assoc key emacspire-config-schema))
+                    (string-prefix-p "formatting." key)
+                    (not (member (car result) emacspire-config-formatter-names)))
+               (push (format "'%s': %s is not a known formatter (%s); ignored"
+                             key (car result)
+                             (mapconcat #'identity emacspire-config-formatter-names ", "))
+                     problems))
               (t (puthash key (car result) values)))))))
      raw)
     (dolist (spec emacspire-config-schema)
@@ -577,12 +590,20 @@ Used by the test suite and CI to reject a broken config.yml before it ships."
   (plist-get (emacspire-config-build file) :problems))
 
 (defun emacspire-config-reload ()
-  "Re-read config.yml and run `emacspire-config-reload-hook'."
+  "Re-read config.yml, then run each handler in `emacspire-config-reload-hook'.
+Each handler runs under its own guard, so a handler that fails is recorded (see
+M-x emacspire-timeline) and the rest still run."
   (interactive)
   (emacspire-config-load)
-  (run-hooks 'emacspire-config-reload-hook)
-  (message "emacspire: configuration reloaded (environment: %s)"
-           (emacspire-config-environment)))
+  (let ((before emacspire-runtime-errors))
+    (dolist (handler emacspire-config-reload-hook)
+      (emacspire-guard (format "reload %s" handler)
+        (funcall handler)))
+    (message "emacspire: configuration reloaded (environment: %s)%s"
+             (emacspire-config-environment)
+             (if (eq before emacspire-runtime-errors)
+                 ""
+               "; a reload handler failed"))))
 
 (defun emacspire-config-show ()
   "Show every active setting, its current value, and any problems."

@@ -39,9 +39,11 @@
 
 (defun emacspire-editing--trim-on-save ()
   "Delete trailing whitespace before saving, when editing.trim-on-save is on.
-Markdown, Org and diff files keep it, because there it is content."
-  (when (emacspire-config-get "editing.trim-on-save" t)
-    (emacspire-text-trim-trailing-whitespace)))
+Markdown, Org and diff files keep it, because there it is content.
+A failure is recorded and never stops the save."
+  (emacspire-guard "trim on save"
+    (when (emacspire-config-get "editing.trim-on-save" t)
+      (emacspire-text-trim-trailing-whitespace))))
 
 (add-hook 'before-save-hook #'emacspire-editing--trim-on-save)
 

@@ -1,0 +1,113 @@
+;;; emacspire-devops-test.el --- Terraform apply plans first and asks second -*- lexical-binding: t; -*-
+
+;;; Code:
+
+(require 'emacspire-test-helper)
+(require 'emacspire-config)
+(require 'emacspire-devops)
+
+(defmacro emacspire-devops-test--sandbox (commands &rest body)
+  "Run BODY with Terraform commands recorded into the variable COMMANDS, not run.
+Each recorded command gets a fresh buffer, and `run-at-time' calls its function
+at once, so the whole flow runs synchronously."
+  (declare (indent 1))
+  `(let ((,commands nil)
+         (emacspire-devops--steps nil)
+         (emacspire-devops--plan-path nil))
+     (cl-letf (((symbol-function 'emacspire-lang-compile)
+                (lambda (command)
+                  (setq ,commands (append ,commands (list command)))
+                  (generate-new-buffer " *fake terraform*")))
+               ((symbol-function 'run-at-time)
+                (lambda (_secs _repeat function &rest args)
+                  (apply function args))))
+       ,@body)))
+
+(defun emacspire-devops-test--dir ()
+  "Return a fresh temporary project directory, with a trailing slash."
+  (file-name-as-directory (emacspire-test-temp-dir)))
+
+(defun emacspire-devops-test--current-buffer ()
+  "Return the buffer of the Terraform step that is waiting to finish."
+  (car (car emacspire-devops--steps)))
+
+(ert-deftest emacspire-devops-apply-starts-with-a-plan-and-asks-nothing ()
+  (let ((default-directory (emacspire-devops-test--dir)))
+    (emacspire-devops-test--sandbox commands
+      (cl-letf (((symbol-function 'yes-or-no-p)
+                 (lambda (_prompt) (ert-fail "asked before the plan finished"))))
+        (emacspire-devops-terraform-apply))
+      (should (= 1 (length commands)))
+      (should (string-prefix-p "terraform plan" (car commands)))
+      (should (string-match-p "-out=emacspire\\.tfplan" (car commands))))))
+
+(ert-deftest emacspire-devops-apply-runs-only-after-a-confirmed-plan ()
+  (let* ((dir (emacspire-devops-test--dir))
+         (default-directory dir)
+         (plan (expand-file-name "emacspire.tfplan" dir))
+         (asked 0))
+    (emacspire-devops-test--sandbox commands
+      (cl-letf (((symbol-function 'yes-or-no-p)
+                 (lambda (_prompt) (cl-incf asked) t)))
+        (emacspire-devops-terraform-apply)
+        (write-region "plan" nil plan)
+        (emacspire-devops--on-finish (emacspire-devops-test--current-buffer) "finished\n")
+        (should (= 1 asked))
+        (should (= 2 (length commands)))
+        (should (equal "terraform apply -input=false emacspire.tfplan" (cadr commands)))
+        (should (file-exists-p plan))
+        (emacspire-devops--on-finish (emacspire-devops-test--current-buffer) "finished\n")
+        (should-not (file-exists-p plan))))))
+
+(ert-deftest emacspire-devops-declining-discards-the-plan-and-applies-nothing ()
+  (let* ((dir (emacspire-devops-test--dir))
+         (default-directory dir)
+         (plan (expand-file-name "emacspire.tfplan" dir)))
+    (emacspire-devops-test--sandbox commands
+      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_prompt) nil)))
+        (emacspire-devops-terraform-apply)
+        (write-region "plan" nil plan)
+        (emacspire-devops--on-finish (emacspire-devops-test--current-buffer) "finished\n"))
+      (should (= 1 (length commands)))
+      (should-not (file-exists-p plan))
+      (should-not emacspire-devops--steps))))
+
+(ert-deftest emacspire-devops-failed-plan-asks-nothing-and-leaves-no-file ()
+  (let* ((dir (emacspire-devops-test--dir))
+         (default-directory dir)
+         (plan (expand-file-name "emacspire.tfplan" dir)))
+    (emacspire-devops-test--sandbox commands
+      (cl-letf (((symbol-function 'yes-or-no-p)
+                 (lambda (_prompt) (ert-fail "asked after a failed plan"))))
+        (emacspire-devops-terraform-apply)
+        (write-region "plan" nil plan)
+        (emacspire-devops--on-finish (emacspire-devops-test--current-buffer)
+                                     "exited abnormally with code 1\n"))
+      (should (= 1 (length commands)))
+      (should-not (file-exists-p plan)))))
+
+(ert-deftest emacspire-devops-apply-removes-the-plan-even-when-it-fails ()
+  (let* ((dir (emacspire-devops-test--dir))
+         (default-directory dir)
+         (plan (expand-file-name "emacspire.tfplan" dir)))
+    (emacspire-devops-test--sandbox commands
+      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_prompt) t)))
+        (emacspire-devops-terraform-apply)
+        (write-region "plan" nil plan)
+        (emacspire-devops--on-finish (emacspire-devops-test--current-buffer) "finished\n")
+        (emacspire-devops--on-finish (emacspire-devops-test--current-buffer)
+                                     "exited abnormally with code 1\n"))
+      (should (= 2 (length commands)))
+      (should-not (file-exists-p plan)))))
+
+(ert-deftest emacspire-devops-apply-refuses-when-terraform-is-off ()
+  (let* ((file (emacspire-test-write-file "devops:\n  terraform-enable: false\n"))
+         (emacspire-config--current (emacspire-config-build file)))
+    (unwind-protect
+        (emacspire-devops-test--sandbox commands
+          (should-error (emacspire-devops-terraform-apply) :type 'user-error)
+          (should-not commands))
+      (delete-file file))))
+
+(provide 'emacspire-devops-test)
+;;; emacspire-devops-test.el ends here

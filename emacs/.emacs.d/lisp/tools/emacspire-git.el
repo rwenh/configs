@@ -42,20 +42,41 @@
 
 ;;;; Commit identity for the active environment
 
+(defvar emacspire-git--exported nil
+  "Alist of (VARIABLE . ORIGINAL) for the identity variables this module set.
+ORIGINAL is the value the variable had before, or nil when it was unset.")
+
+(defun emacspire-git--export (variable value)
+  "Set the environment VARIABLE to VALUE.
+When VALUE is nil, give back the value VARIABLE had before this module set it,
+so a variable the environment already held is never removed."
+  (let ((entry (assoc variable emacspire-git--exported)))
+    (cond
+     (value
+      (unless entry
+        (push (cons variable (getenv variable)) emacspire-git--exported))
+      (setenv variable value))
+     (entry
+      (setenv variable (cdr entry))
+      (setq emacspire-git--exported
+            (assoc-delete-all variable emacspire-git--exported))))))
+
 (defun emacspire-git-apply-identity ()
   "Export the commit author and committer named for this environment.
-They come from environments.<name>.git-user-name and git-user-email.  Because
-they are set in the environment, Magit and every git command Emacs starts use
-them.  A value left as ~ changes nothing, so Git's own configuration applies.
-This is global for the Emacs process, so it affects any git run from Emacs."
-  (let ((name (emacspire-config-env-get "git-user-name" 'string nil))
-        (email (emacspire-config-env-get "git-user-email" 'string nil)))
-    (when name
-      (setenv "GIT_AUTHOR_NAME" name)
-      (setenv "GIT_COMMITTER_NAME" name))
-    (when email
-      (setenv "GIT_AUTHOR_EMAIL" email)
-      (setenv "GIT_COMMITTER_EMAIL" email))))
+They come from environments.<name>.git-user-name and git-user-email, and only
+while Git is enabled.  A value left as ~ exports nothing, so Git's own
+configuration applies.  Removing a value and reloading gives back what the
+variable held before.  The variables are global for the Emacs process, so they
+affect any git run from Emacs."
+  (let* ((enabled (emacspire-git-enabled-p))
+         (name (and enabled
+                    (emacspire-config-env-get "git-user-name" 'string nil)))
+         (email (and enabled
+                     (emacspire-config-env-get "git-user-email" 'string nil))))
+    (dolist (variable '("GIT_AUTHOR_NAME" "GIT_COMMITTER_NAME"))
+      (emacspire-git--export variable name))
+    (dolist (variable '("GIT_AUTHOR_EMAIL" "GIT_COMMITTER_EMAIL"))
+      (emacspire-git--export variable email))))
 
 (when (emacspire-git-enabled-p)
   (emacspire-guard "git-identity" (emacspire-git-apply-identity)))

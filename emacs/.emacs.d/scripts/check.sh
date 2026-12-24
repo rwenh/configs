@@ -48,10 +48,14 @@ echo "==> 2/4 running tests"
   -l test/emacspire-modes-test.el \
   -l test/emacspire-audit-test.el \
   -l test/emacspire-bootstrap-test.el \
+  -l test/emacspire-devops-test.el \
+  -l test/emacspire-git-test.el \
+  -l test/emacspire-format-test.el \
+  -l test/emacspire-hooks-test.el \
   -f ert-run-tests-batch-and-exit
 
 echo "==> 3/4 validating config.yml"
-"$emacs" -Q --batch -l lisp/kernel/emacspire-config.el --eval "
+"$emacs" -Q --batch -L lisp/kernel -l lisp/kernel/emacspire-config.el --eval "
 (let ((problems (emacspire-config-validate \"config.yml\")))
   (dolist (problem problems) (message \"config.yml: %s\" problem))
   (when problems (kill-emacs 1)))"
