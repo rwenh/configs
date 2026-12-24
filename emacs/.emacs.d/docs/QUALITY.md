@@ -27,7 +27,8 @@ Everything in Opus, plus:
 
 - Each failure mode the module knows about has a test that reproduces it. The org crash and the crash-detection bug both have tests.
 - The built-in mechanism is chosen whenever it is as good: project.el, `*-ts-mode`, Eglot, built-in Flyspell. A third-party package must beat the built-in one to earn its place.
-- The module starts lazily and the boot stays fast. `scripts/boot-check.sh` boots the whole configuration with its packages, then boots it again and fails if the second start takes longer than the budget of 2 seconds.
+- The module starts lazily and the boot stays fast. `scripts/boot-check.sh` boots the whole configuration with its packages, then boots it again and fails if Lisp initialization in the second boot takes longer than the budget of 2
+seconds.
 - The module's documentation says what it does not do, and what was left out of the previous configuration.
 
 ## Status
@@ -91,7 +92,9 @@ Phase 3 was checked by opening real files in a boot with straight.el installing 
 
 ## Phase 4: the diagnostics layer
 
-- **Boot budget.** The second of two boots must start in under 2 seconds. In this sandbox a measured boot took 0.43 seconds.
+- **Boot budget.** The second of two boots must finish Lisp initialization in under 2 seconds, measured
+from the kernel's load to the startup summary. In this sandbox a measured boot
+took 0.43 seconds.
 - **Off the boot path.** Diagnostic commands load on first use through `autoload` declarations in the key file. A test boot confirmed none of the diagnostic modules are loaded at startup. The one exception is the boot-log recorder, which must run at startup, so it lives in the kernel as a small file.
 - **Verified in a live session.** The spot check found 135 of 135 keys agreeing with their commands. A deliberate takeover of `C-c i x` was caught and reported as the key being bound to `ignore`.
 

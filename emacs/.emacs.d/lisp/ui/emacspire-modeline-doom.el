@@ -12,7 +12,8 @@
 (require 'emacspire-config)
 
 (when (eq (emacspire-config-get "features.modeline" 'doom-modeline) 'doom-modeline)
-  (use-package nerd-icons)
+  (use-package nerd-icons
+    :after doom-modeline)
 
   (use-package doom-modeline
     :demand t

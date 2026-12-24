@@ -123,17 +123,22 @@ rare.  The threshold is only raised after startup, so boot stays fast."
 (declare-function emacspire-config-environment "emacspire-config")
 
 (defun emacspire-report-ready ()
-  "Message the one-line boot summary.  Runs at the end of startup."
-  (message "emacspire %s ready in %.2fs (%s)%s"
-           emacspire-version
-           (emacspire--seconds-since emacspire--boot-start)
-           (if (fboundp 'emacspire-config-environment)
-               (emacspire-config-environment)
-             "no environment")
-           (cond (emacspire-safe-mode " [safe mode]")
-                 (emacspire-module-errors
-                  (format " [%d module(s) failed]" (length emacspire-module-errors)))
-                 (t ""))))
+  "Message the one-line boot summary.  Runs at the end of startup.
+On an Emacs older than `emacspire-minimum-emacs' the summary says the
+configuration is not ready, rather than claiming that it is."
+  (if (not (emacspire-kernel-emacs-supported-p))
+      (message "emacspire %s NOT ready: Emacs %s is older than the minimum %s"
+               emacspire-version emacs-version emacspire-minimum-emacs)
+    (message "emacspire %s ready: Lisp init %.2fs (%s)%s"
+             emacspire-version
+             (emacspire--seconds-since emacspire--boot-start)
+             (if (fboundp 'emacspire-config-environment)
+                 (emacspire-config-environment)
+               "no environment")
+             (cond (emacspire-safe-mode " [safe mode]")
+                   (emacspire-module-errors
+                    (format " [%d module(s) failed]" (length emacspire-module-errors)))
+                   (t "")))))
 
 (defun emacspire-timeline ()
   "Show module load times and any failures in a buffer."
@@ -142,7 +147,7 @@ rare.  The threshold is only raised after startup, so boot stays fast."
     (let ((inhibit-read-only t))
       (erase-buffer)
       (insert (format "emacspire %s on Emacs %s\n" emacspire-version emacs-version))
-      (insert (format "Kernel to now: %.3fs\n\n"
+      (insert (format "Lisp init so far: %.3fs\n\n"
                       (emacspire--seconds-since emacspire--boot-start)))
       (dolist (entry (sort (copy-sequence emacspire-module-timings)
                            (lambda (a b) (> (cdr a) (cdr b)))))

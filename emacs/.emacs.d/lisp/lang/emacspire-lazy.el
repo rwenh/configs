@@ -73,7 +73,7 @@
       ("composer.json"))
     ("prose"      emacspire-prose      ("\\.md\\'" "\\.markdown\\'"
     "\\.ya?ml\\'" "\\.toml\\'") ())
-    ("terraform"  emacspire-prose      ("\\.tf\\'")
+    ("terraform"  emacspire-terraform      ("\\.tf\\'")
       ("main.tf"))
     ("shell"      emacspire-shell      ("\\.sh\\'" "\\.bash\\'" "\\.zsh\\'")
       ())

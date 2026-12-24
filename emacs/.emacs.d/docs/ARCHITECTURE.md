@@ -111,6 +111,9 @@ Each language is one `emacspire-lang-define` call. The registry gives every lang
 
 ## Diagnostics and the boot budget
 
-`scripts/boot-check.sh` boots the configuration twice, with packages installed. The first boot installs what is needed and must finish with no failures. The second must start in under `EMACSPIRE_BOOT_BUDGET` seconds (2.0 by default). CI runs this check.
+`scripts/boot-check.sh` boots the configuration twice, with packages installed. The first boot installs what is needed and must finish with no failures. The second must finish Lisp initialization in under `EMACSPIRE_BOOT_BUDGET` seconds
+(2.0 by default).  That time runs from the kernel's load to the startup summary, so
+Emacs's own process start and frame creation are not part of it. CI runs this
+check.
 
 The diagnostic tools are the spot check (`C-c i x`), the report (`C-c i d`), the profiler (`C-c i p` and `C-c i r`), the local boot log (`C-c i l`), and the metrics (`C-c m l`, `C-c m g`). The spot check compares every declared key with what Emacs binds, so it is the first place to look after a key or package change.

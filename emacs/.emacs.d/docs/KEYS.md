@@ -98,3 +98,19 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `M-g i` | `consult-imenu` | Jump to a definition |
 | `M-s l` | `consult-line` | Search this buffer |
 | `M-y` | `consult-yank-pop` | Yank from the kill history |
+
+## Stock commands replaced
+
+Each key below is bound to a different command than stock Emacs uses.  Every
+such override is listed here on purpose, with the reason.
+
+| Key | Stock command | Replacement | Why |
+|---|---|---|---|
+| `C-a` | `move-beginning-of-line` | `emacspire-text-smart-beginning-of-line` | Toggles between the first non-blank character and column 0. |
+| `C-/` | `undo` | `undo-tree-undo` | undo-tree keeps every branch of the history, so no undo is lost. |
+| `C-x b` | `switch-to-buffer` | `consult-buffer` | Consult shows a live preview of each buffer as you choose. |
+| `M-y` | `yank-pop` | `consult-yank-pop` | Consult previews the kill ring as you move through it. |
+| `M-g g` | `goto-line` | `consult-goto-line` | Consult previews the target line as you type the number. |
+| `M-g i` | `imenu` | `consult-imenu` | Consult previews each definition as you choose it. |
+| `C-S-<backspace>` | `kill-whole-line` | `emacspire-text-kill-line-backward` |
+Kills back to the indentation rather than the whole line. |

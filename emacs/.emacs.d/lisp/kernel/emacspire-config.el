@@ -94,7 +94,7 @@
     ("project.search-paths"                 paths    ("~/projects" "~/work" "~/code") "Directories scanned for projects")
     ("project.ignored-directories"          strings  (".git" "node_modules" "__pycache__" "target" "build" "dist" ".venv" "venv" ".next" ".nuxt" "coverage" ".cache") "Directories never searched")
     ("git.enable"                           boolean  t                   "Enable Git integration")
-    ("git.auto-revert"                      boolean  t                   "Refresh buffers when Git changes them")
+    ("git.auto-revert"                      boolean  t                   "Refresh files inside a Git work tree when Git changes them; other files are left alone")
     ("git.fill-column"                      integer  72                  "Column at which commit messages wrap")
     ("git.summary-max-length"               integer  50                  "Longest commit summary line")
     ("git.blame"                            boolean  t                   "Enable inline blame commands")

@@ -35,24 +35,14 @@ relaxed=$(grep -l '(use-package ' $(find lisp -name '*.el') || true)
 find lisp -name '*.elc' -delete
 
 echo "==> 2/4 running tests"
-"$emacs" -Q --batch \
-  -l test/emacspire-test-helper.el \
-  -l test/emacspire-kernel-test.el \
-  -l test/emacspire-config-test.el \
-  -l test/emacspire-safety-test.el \
-  -l test/emacspire-modules-test.el \
-  -l test/emacspire-batch2-test.el \
-  -l test/emacspire-lang-test.el \
-  -l test/emacspire-diagnostics-test.el \
-  -l test/emacspire-calibration-test.el \
-  -l test/emacspire-modes-test.el \
-  -l test/emacspire-audit-test.el \
-  -l test/emacspire-bootstrap-test.el \
-  -l test/emacspire-devops-test.el \
-  -l test/emacspire-git-test.el \
-  -l test/emacspire-format-test.el \
-  -l test/emacspire-hooks-test.el \
-  -f ert-run-tests-batch-and-exit
+# Every test file matching the pattern runs, so a new file cannot be left out.
+set --
+for file in test/emacspire-*-test.el; do
+  [ -e "$file" ] || continue
+  set -- "$@" -l "$file"
+done
+[ "$#" -gt 0 ] || { echo "no test files found" >&2; exit 1; }
+"$emacs" -Q --batch -l test/emacspire-test-helper.el "$@" -f ert-run-tests-batch-and-exit
 
 echo "==> 3/4 validating config.yml"
 "$emacs" -Q --batch -L lisp/kernel -l lisp/kernel/emacspire-config.el --eval "

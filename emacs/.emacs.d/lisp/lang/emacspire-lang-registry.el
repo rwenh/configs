@@ -55,12 +55,22 @@
   "Return non-nil when straight.el can install packages."
   (and (boundp 'emacspire-packages-ready) emacspire-packages-ready))
 
-(defun emacspire-lang--install (packages)
-  "Install PACKAGES with straight.el.  Failures are recorded, not raised."
-  (dolist (package packages)
+(defun emacspire-lang--install-one (package)
+  "Install PACKAGE with straight.el, and return non-nil when it succeeded.
+A failure is recorded in the runtime errors, not raised."
+  (let (installed)
     (emacspire-guard (format "install %s" package)
-      (straight-use-package package))))
+      (straight-use-package package)
+      (setq installed t))
+    installed))
 
+(defun emacspire-lang--install (packages)
+  "Install PACKAGES, and return the ones that could not be installed."
+  (let (failed)
+    (dolist (package packages)
+      (unless (emacspire-lang--install-one package)
+        (push package failed)))
+    (nreverse failed)))
 (defun emacspire-lang--remap-pairs (modes grammar-ready)
   "Return the major-mode remaps for MODES.
 When GRAMMAR-READY, each tree-sitter mode is replaced by its classic twin
@@ -160,16 +170,16 @@ A language turned off in config.yml is recorded as `disabled' and not activated.
 
 (defun emacspire-lang-prepare (name)
   "Install the packages of the language NAME when they are needed and available.
-Return the status of the language afterwards."
+A language with a package that could not be installed becomes `failed', so its
+status says what really loaded.  Return the status of the language afterwards."
   (when (and (eq (cdr (assoc name emacspire-lang--status)) 'needs-packages)
              (emacspire-lang--packages-ready-p))
-    (let ((plist (cdr (assoc name emacspire-lang--table))))
-      (emacspire-lang--install (plist-get plist :packages))
+    (let* ((plist (cdr (assoc name emacspire-lang--table)))
+           (failed (emacspire-lang--install (plist-get plist :packages))))
       ;; Installing a mode package can make a classic mode available to remap to.
-      (emacspire-lang--apply-remaps (plist-get plist :modes) (plist-get plist :grammar)))
-    (emacspire-lang--set-status name 'active))
+      (emacspire-lang--apply-remaps (plist-get plist :modes) (plist-get plist :grammar))
+      (emacspire-lang--set-status name (if failed 'failed 'active))))
   (cdr (assoc name emacspire-lang--status)))
-
 (defun emacspire-lang-spec-for-mode ()
   "Return the declaration of the active language for the current major mode,
   or nil."
@@ -243,19 +253,30 @@ Return the status of the language afterwards."
           (cl-count 'disabled statuses)
           (cl-count 'needs-packages statuses))))
 
+(defun emacspire-lang-failed-names ()
+  "Return the names of the languages whose packages could not be installed."
+  (cl-loop for entry in emacspire-lang--table
+           for name = (car entry)
+           when (eq (cdr (assoc name emacspire-lang--status)) 'failed)
+           collect name))
+
 (emacspire-health-register
  "languages"
  (lambda ()
    (let* ((counts (emacspire-lang-status-counts))
+          (failed (emacspire-lang-failed-names))
           (missing (emacspire-lang-missing-servers))
           (summary (format "%d active, %d off, %d waiting for packages"
                            (nth 0 counts) (nth 1 counts) (nth 2 counts))))
-     (if missing
-         (cons 'warn (format "%s; servers not installed: %s" summary
-                             (mapconcat (lambda (m) (format "%s (%s)" (cdr m)
-                             (car m)))
-                                        missing ", ")))
-       (cons 'ok summary)))))
+     (cond
+      (failed
+       (cons 'warn (format "%s; failed to install: %s" summary
+                           (mapconcat #'identity failed ", "))))
+      (missing
+       (cons 'warn (format "%s; servers not installed: %s" summary
+                           (mapconcat (lambda (m) (format "%s (%s)" (cdr m) (car m)))
+                                      missing ", "))))
+      (t (cons 'ok summary))))))
 
 (provide 'emacspire-lang-registry)
 ;;; emacspire-lang-registry.el ends here

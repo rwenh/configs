@@ -23,6 +23,8 @@
 
 (declare-function which-key-add-key-based-replacements "which-key")
 
+(require 'emacspire-kernel)
+
 (defvar emacspire-keys--bindings nil
   "List of (KEY COMMAND LABEL), most recently defined first.")
 
@@ -31,6 +33,54 @@
 
 (defvar emacspire-keys--skipped nil
   "List of (KEY . COMMAND) whose command was not loaded when declared.")
+
+(defconst emacspire-keys-overrides
+  '(("C-a" move-beginning-of-line emacspire-text-smart-beginning-of-line
+     "Toggles between the first non-blank character and column 0.")
+    ("C-/" undo undo-tree-undo
+     "undo-tree keeps every branch of the history, so no undo is lost.")
+    ("C-x b" switch-to-buffer consult-buffer
+     "Consult shows a live preview of each buffer as you choose.")
+    ("M-y" yank-pop consult-yank-pop
+     "Consult previews the kill ring as you move through it.")
+    ("M-g g" goto-line consult-goto-line
+     "Consult previews the target line as you type the number.")
+    ("M-g i" imenu consult-imenu
+     "Consult previews each definition as you choose it.")
+    ("C-S-<backspace>" kill-whole-line emacspire-text-kill-line-backward
+     "Kills back to the indentation rather than the whole line."))
+  "Global keys whose stock Emacs command this configuration replaces.
+Each entry is (KEY STOCK REPLACEMENT WHY).  A replacement that is not listed
+here is recorded as a runtime error, so no override goes unnoticed.")
+
+(defvar emacspire-keys--displaced nil
+  "List of (KEY STOCK COMMAND): global keys this registry rebound from stock.")
+
+(defun emacspire-keys--listed-p (displacement)
+  "Non-nil when DISPLACEMENT is one that `emacspire-keys-overrides' lists."
+  (cl-some (lambda (override)
+             (and (equal (nth 0 override) (nth 0 displacement))
+                  (eq (nth 1 override) (nth 1 displacement))
+                  (eq (nth 2 override) (nth 2 displacement))))
+           emacspire-keys-overrides))
+
+(defun emacspire-keys-unlisted-displacements ()
+  "Return the stock replacements that `emacspire-keys-overrides' does not list."
+  (cl-remove-if #'emacspire-keys--listed-p emacspire-keys--displaced))
+
+(defun emacspire-keys--note-displacement (key command)
+  "Note when binding KEY to COMMAND replaces a stock command in the global map.
+A replacement that `emacspire-keys-overrides' does not list is recorded as a
+runtime error.  Binding the same command again, as a reload does, changes
+nothing."
+  (let ((stock (lookup-key global-map (kbd key))))
+    (when (and stock (symbolp stock) (not (eq stock command)))
+      (let ((displacement (list key stock command)))
+        (push displacement emacspire-keys--displaced)
+        (unless (emacspire-keys--listed-p displacement)
+          (emacspire--record-runtime-error
+           "keys" (format "%s replaces stock %s with %s, which is not listed in emacspire-keys-overrides"
+                          key stock command)))))))
 
 (defun emacspire-keys-define (key command &optional label map)
   "Record KEY for COMMAND, under LABEL, and bind it when COMMAND is loaded.
@@ -54,7 +104,9 @@ binding is skipped, when COMMAND or MAP is missing.  Return non-nil when bound."
       (progn
         (if map
             (define-key (symbol-value map) (kbd key) command)
-          (global-set-key (kbd key) command))
+          (progn
+            (emacspire-keys--note-displacement key command)
+            (global-set-key (kbd key) command)))
         t)
     (push (cons key command) emacspire-keys--skipped)
     nil))
@@ -70,12 +122,21 @@ binding is skipped, when COMMAND or MAP is missing.  Return non-nil when bound."
         (lambda (a b) (string< (car a) (car b)))))
 
 (defun emacspire-keys-markdown ()
-  "Return the key map as a Markdown table, for docs/KEYS.md."
+  "Return the key map as Markdown, then the stock commands it replaces."
   (concat "| Key | Command | What it does |\n|---|---|---|\n"
           (mapconcat (lambda (binding)
                        (format "| `%s` | `%s` | %s |"
                                (nth 0 binding) (nth 1 binding) (or (nth 2 binding) "")))
                      (emacspire-keys-table) "\n")
+          "\n\n## Stock commands replaced\n\n"
+          "Each key below is bound to a different command than stock Emacs uses.  Every\n"
+          "such override is listed here on purpose, with the reason.\n\n"
+          "| Key | Stock command | Replacement | Why |\n|---|---|---|---|\n"
+          (mapconcat (lambda (override)
+                       (format "| `%s` | `%s` | `%s` | %s |"
+                               (nth 0 override) (nth 1 override)
+                               (nth 2 override) (nth 3 override)))
+                     emacspire-keys-overrides "\n")
           "\n"))
 
 (defun emacspire-keys-skipped ()

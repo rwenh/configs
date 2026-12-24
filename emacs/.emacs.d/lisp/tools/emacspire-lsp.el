@@ -23,6 +23,7 @@
 (defvar eglot-events-buffer-size)
 (defvar eglot-send-changes-idle-time)
 (declare-function eglot-ensure "eglot")
+(defvar eglot-server-programs)
 
 (defun emacspire-lsp-backend ()
   "Return the active language client: `eglot' or `lsp-mode'."
@@ -42,12 +43,35 @@ ACTION is one of `rename', `actions' or `diagnostics'."
   "Return non-nil when this buffer is small enough for a language server."
   (< (buffer-size) (emacspire-config-get "lsp.large-file-threshold" 100000)))
 
+(defun emacspire-lsp--mode-listed-p (modes)
+  "Non-nil when the current major mode is one of MODES, a mode or a list of modes."
+  (apply #'derived-mode-p (if (listp modes) modes (list modes))))
+
+(defun emacspire-lsp--server-usable-p (server)
+  "Non-nil when SERVER, an Eglot entry's value, can run here.
+A list whose first element names a program needs that program installed.  Any
+other form, such as a function, is left to Eglot, which reports its own failure."
+  (if (and (consp server) (stringp (car server)))
+      (executable-find (car server))
+    t))
+
+(defun emacspire-lsp--eglot-server-available-p ()
+  "Non-nil when Eglot lists a server for the current mode that can run.
+A mode Eglot has no server for, or whose listed program is not installed, has no
+language server, which is not an error."
+  (require 'eglot nil t)
+  (and (boundp 'eglot-server-programs)
+       (cl-some (lambda (entry)
+                  (and (emacspire-lsp--mode-listed-p (car entry))
+                       (emacspire-lsp--server-usable-p (cdr entry))))
+                eglot-server-programs)))
+
 (defun emacspire-lsp--ensure-eglot ()
-  "Start Eglot in this buffer.  A mode with no server is not an error."
-  (condition-case err
-      (eglot-ensure)
-    (user-error nil)
-    (error (emacspire--record-runtime-error "eglot" (error-message-string err)))))
+  "Start Eglot in this buffer when a language server is available for its mode.
+Nothing starts for a mode without a server.  Every other failure is left to
+Eglot, which reports it, so nothing is swallowed here."
+  (when (emacspire-lsp--eglot-server-available-p)
+    (eglot-ensure)))
 
 (defun emacspire-lsp--start ()
   "Start the configured client in this buffer, when it is enabled and worthwhile.

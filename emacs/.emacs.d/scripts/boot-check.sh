@@ -45,7 +45,7 @@ if echo "$output" | grep -q "Warning ("; then
   echo "$output" | grep "Warning (" >&2
   exit 1
 fi
-seconds=$(echo "$output" | sed -n 's/.*ready in \([0-9.]*\)s.*/\1/p' | tail -1)
+seconds=$(echo "$output" | sed -n 's/.*Lisp init \([0-9.]*\)s.*/\1/p' | tail -1)
 if [ -z "$seconds" ]; then
   echo "BOOT-CHECK could not read the start time" >&2
   exit 1

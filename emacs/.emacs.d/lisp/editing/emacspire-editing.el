@@ -32,7 +32,22 @@
 
 (save-place-mode 1)
 (recentf-mode 1)
-(global-auto-revert-mode (if (emacspire-config-get "git.auto-revert" t) 1 -1))
+(declare-function auto-revert-mode "autorevert")
+
+(defun emacspire-editing--git-file-p ()
+  "Non-nil when the current buffer visits a file inside a Git work tree."
+  (and buffer-file-name
+       (locate-dominating-file (file-name-directory buffer-file-name) ".git")
+       t))
+
+(defun emacspire-editing--auto-revert ()
+  "Refresh this buffer when Git changes its file, for files inside a work tree.
+Other files are left alone, as the git.auto-revert setting says."
+  (when (and (emacspire-config-get "git.auto-revert" t)
+             (emacspire-editing--git-file-p))
+    (auto-revert-mode 1)))
+
+(add-hook 'find-file-hook #'emacspire-editing--auto-revert)
 
 (unless (emacspire-config-get "editing.smartparens" t)
   (electric-pair-mode 1))
