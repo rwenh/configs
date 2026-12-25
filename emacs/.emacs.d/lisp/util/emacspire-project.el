@@ -15,10 +15,22 @@
 (require 'cl-lib)
 (require 'emacspire-config)
 
+(require 'emacspire-kernel)
+
 (declare-function project-current "project")
 (declare-function project-root "project")
 (declare-function project-switch-project "project")
 (declare-function projectile-project-root "projectile")
+
+(defun emacspire-project--attempt (what thunk)
+  "Call THUNK and return its value.
+A failure is recorded under WHAT and gives nil, so a broken lookup is reported
+rather than hidden."
+  (condition-case err
+      (funcall thunk)
+    (error
+     (emacspire--record-runtime-error what (error-message-string err))
+     nil)))
 
 (defun emacspire-project-root (&optional dir)
   "Return the root of the project containing DIR, or nil.
@@ -26,15 +38,13 @@ DIR defaults to `default-directory'.  The result ends in a slash.  Return nil
 when project.enable is off."
   (when (emacspire-config-get "project.enable" t)
     (let* ((dir (expand-file-name (or dir default-directory)))
-           (project (condition-case nil
-                        (project-current nil dir)
-                      (error nil))))
+           (project (emacspire-project--attempt
+                     "project" (lambda () (project-current nil dir)))))
       (cond
        (project (project-root project))
        ((and (featurep 'projectile) (fboundp 'projectile-project-root))
-        (condition-case nil
-            (projectile-project-root dir)
-          (error nil)))
+        (emacspire-project--attempt
+         "projectile" (lambda () (projectile-project-root dir))))
        (t nil)))))
 
 (defun emacspire-project-name (&optional dir)

@@ -69,5 +69,16 @@
         (should (eq 'warn (car result)))
         (should (string-match-p "xx_XX" (cdr result)))))))
 
+(ert-deftest emacspire-spelling-turning-it-off-removes-the-hooks ()
+  (let* ((file (emacspire-test-write-file "spelling:\n  enable: false\n"))
+         (emacspire-config--current (unwind-protect (emacspire-config-build file)
+                                      (delete-file file)))
+         (emacspire-runtime-errors nil)
+         (text-mode-hook (list #'flyspell-mode))
+         (prog-mode-hook (list #'flyspell-prog-mode)))
+    (should-not (emacspire-spelling-setup))
+    (should-not (memq #'flyspell-mode text-mode-hook))
+    (should-not (memq #'flyspell-prog-mode prog-mode-hook))))
+
 (provide 'emacspire-spelling-test)
 ;;; emacspire-spelling-test.el ends here

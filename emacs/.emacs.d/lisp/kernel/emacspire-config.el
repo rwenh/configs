@@ -49,6 +49,8 @@
     ("general.theme"                        symbol   ef-dark             "Theme loaded at startup")
     ("general.font"                         string   "JetBrains Mono"    "Primary font family")
     ("general.font-size"                    integer  11                  "Point size of the default face")
+    ("font.fallbacks"                       strings  ("Cascadia Code" "Fira Code" "Iosevka" "Source Code Pro" "DejaVu Sans Mono" "Monospace") "Monospace families tried in order when the configured font is missing")
+    ("font.variable-family"                 string   "Inter"             "Family for variable-pitch text; empty leaves that face alone")
     ("general.show-dashboard"               boolean  t                   "Show the dashboard instead of *scratch*")
     ("theme.auto-switch"                    boolean  nil                 "Switch dark and light by the clock")
     ("theme.dark"                           symbol   ef-dark             "Theme used at night when auto-switch is on")
@@ -72,6 +74,8 @@
     ("formatting.show-errors"               symbol   errors              "Log all formatter output, or only errors"        (all errors))
     ("performance.read-process-output-max"  integer  4194304             "Bytes read from a process per call")
     ("performance.native-comp-jobs"         integer  4                   "Parallel native-compilation jobs")
+    ("performance.gc-threshold-mb"          integer  100                 "Garbage-collection threshold once startup has finished, in megabytes")
+    ("performance.gc-idle-seconds"          integer  60                  "Idle seconds before an opportunistic full garbage collection")
     ("features.dashboard"                   boolean  t                   "Enable the dashboard")
     ("features.which-key"                   boolean  t                   "Show key hints after a prefix")
     ("features.beacon"                      boolean  t                   "Flash the cursor after window changes")
@@ -141,6 +145,17 @@ CHOICES, when present, lists the only symbols a `symbol' setting may take.")
     ("environments"          . raw))
   "Prefixes whose children are open-ended, so they are not listed one by one.
 Each entry is (PREFIX . TYPE).  `raw' values are kept exactly as parsed.")
+
+(defconst emacspire-config-environment-keys
+  '(("theme"            symbol  nil  "Theme for this environment")
+    ("git-user-name"    string  nil  "Commit author name for this environment")
+    ("git-user-email"   string  nil  "Commit author email for this environment")
+    ("org-directory"    path    nil  "Org root for this environment")
+    ("org-agenda-files" paths   nil  "Agenda files for this environment"))
+  "Settings that an environments.<name> entry may override.
+Each entry is (KEY TYPE DEFAULT DOC).  Any other setting under an environment is
+reported as a problem, so a misspelled override is never ignored silently.
+environments.<name>.match is also allowed: it chooses the environment.")
 
 (defconst emacspire-config-language-names
   '("c" "cpp" "python" "go" "rust" "ruby" "javascript" "typescript" "html" "css"
@@ -404,6 +419,14 @@ this function."
         ((string-match "\\`formatting\\.\\(.+\\)\\'" key)
          (not (member (match-string 1 key) emacspire-config-formatter-languages)))))
 
+(defun emacspire-config--unknown-environment-key-p (key)
+  "Non-nil when KEY is environments.<name>.<setting> with a setting that an
+environment may not override."
+  (when (string-match "\\`environments\\.[^.]+\\.\\(.+\\)\\'" key)
+    (let ((setting (match-string 1 key)))
+      (not (or (string= setting "match")
+               (assoc setting emacspire-config-environment-keys))))))
+
 (defun emacspire-config--apply (raw values)
   "Coerce every entry of RAW into the hash table VALUES.
 Fill in schema defaults for anything absent.  Return a sorted list of problems."
@@ -437,6 +460,12 @@ Fill in schema defaults for anything absent.  Return a sorted list of problems."
                              (mapconcat #'identity emacspire-config-formatter-names ", "))
                      problems))
               (t (puthash key (car result) values)))))))
+     raw)
+    (maphash
+     (lambda (key _value)
+       (when (emacspire-config--unknown-environment-key-p key)
+         (push (format "'%s': an environment cannot override this; ignored" key)
+               problems)))
      raw)
     (dolist (spec emacspire-config-schema)
       (when (eq (gethash (car spec) values 'emacspire--absent) 'emacspire--absent)

@@ -12,6 +12,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'emacspire-kernel)
 (require 'subr-x)
 (require 'emacspire-kernel)
 (require 'emacspire-config)
@@ -134,7 +135,7 @@ can still hold other details: read a report before attaching it."
    (list (format "garbage-collection threshold now: %d MB"
                  (/ gc-cons-threshold 1048576))
          (format "configured after startup: %d MB"
-                 (/ emacspire-gc-threshold 1048576)))))
+                 (emacspire-kernel--setting "performance.gc-threshold-mb" 100)))))
 
 (defun emacspire-diagnose--config ()
   "Return each configuration problem."

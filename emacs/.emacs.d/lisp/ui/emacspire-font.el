@@ -12,20 +12,25 @@
 (require 'emacspire-kernel)
 (require 'emacspire-config)
 
-(defcustom emacspire-font-fallbacks
+(defconst emacspire-font--default-fallbacks
   '("Cascadia Code" "Fira Code" "Iosevka" "Source Code Pro" "DejaVu Sans Mono" "Monospace")
-  "Monospace families tried in order when the configured font is missing."
-  :type '(repeat string) :group 'emacspire)
+  "The schema's default for font.fallbacks.  A test keeps the two equal.")
 
-(defcustom emacspire-font-variable-family "Inter"
-  "Family for variable-pitch text.  nil leaves that face alone."
-  :type '(choice (const nil) string) :group 'emacspire)
+(defun emacspire-font--fallbacks ()
+  "Return the monospace families to try after the configured one."
+  (emacspire-config-get "font.fallbacks" emacspire-font--default-fallbacks))
+
+(defun emacspire-font--variable-family ()
+  "Return the variable-pitch family from font.variable-family, or nil when empty."
+  (let ((family (emacspire-config-get "font.variable-family" "Inter")))
+    (unless (string-empty-p family)
+      family)))
 
 (defun emacspire-font-choose (preferred available &optional fallbacks)
   "Return the first of PREFERRED, then FALLBACKS, that is listed in AVAILABLE.
-FALLBACKS defaults to `emacspire-font-fallbacks'.  Return nil when none match."
+FALLBACKS defaults to font.fallbacks.  Return nil when none match."
   (cl-find-if (lambda (family) (member family available))
-              (cons preferred (or fallbacks emacspire-font-fallbacks))))
+              (cons preferred (or fallbacks (emacspire-font--fallbacks)))))
 
 (defun emacspire-font-apply ()
   "Set the default face from config.yml.  Return the family used, or nil."
@@ -35,9 +40,9 @@ FALLBACKS defaults to `emacspire-font-fallbacks'.  Return nil when none match."
            (size (emacspire-config-get "general.font-size" 11)))
       (when family
         (set-face-attribute 'default nil :family family :height (* 10 size)))
-      (when (and emacspire-font-variable-family
-                 (member emacspire-font-variable-family families))
-        (set-face-attribute 'variable-pitch nil :family emacspire-font-variable-family))
+      (let ((variable (emacspire-font--variable-family)))
+        (when (and variable (member variable families))
+          (set-face-attribute 'variable-pitch nil :family variable)))
       family)))
 
 (defun emacspire-font--on-startup ()

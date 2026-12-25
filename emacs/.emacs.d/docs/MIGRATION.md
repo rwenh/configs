@@ -103,7 +103,9 @@ Each language file moves to `lisp/lang/emacspire-<name>.el`, and is shipped. A l
 | (none) | `environment` | `auto`, or a fixed name. `EMACSPIRE_ENV` overrides it. |
 | `general.theme` in an environment | `environments.<name>.theme` | Read through `emacspire-config-env-get`. |
 | `security.package-signatures: allow-unsigned` | still accepted; reported as a warning | The default is now `require`. |
-| `performance.gc-threshold` | `emacspire-gc-threshold` (Elisp `defcustom`, 100 MB) | Set in `custom.el`, not `config.yml`. |
+| `performance.gc-threshold` | `performance.gc-threshold-mb` in `config.yml`
+(megabytes) | Was an Elisp `defcustom` in `custom.el`; reloads without a
+restart. |
 | `performance.large-file-threshold` | removed | Use `lsp.large-file-threshold`. The two values had disagreed (100 KB and 10 MB). |
 | `performance.startup-time-target` | removed | The timeline shows the real figure. |
 | `theme.dark`, `theme.light` | new | Used by clock switching and `C-c i m`. |

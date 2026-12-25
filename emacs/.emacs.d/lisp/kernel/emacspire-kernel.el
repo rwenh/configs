@@ -95,28 +95,42 @@ Use this around the body of any hook so one broken hook cannot break others."
 
 ;;;; Garbage collection
 
-(defcustom emacspire-gc-threshold (* 100 1024 1024)
-  "Garbage-collection threshold, in bytes, once startup has finished.
-LSP servers and JSON-heavy sessions allocate quickly; 100 MB keeps collections
-rare.  The threshold is only raised after startup, so boot stays fast."
-  :type 'integer :group 'emacspire)
+(declare-function emacspire-config-get "emacspire-config")
 
-(defcustom emacspire-gc-idle-seconds 60
-  "Seconds of idle time before an opportunistic full garbage collection."
-  :type 'integer :group 'emacspire)
+(defun emacspire-kernel--setting (key default)
+  "Return the configured value of KEY, or DEFAULT before the config is loaded."
+  (if (fboundp 'emacspire-config-get)
+      (emacspire-config-get key default)
+    default))
+
+(defvar emacspire--gc-started nil
+  "Non-nil once startup has finished and the GC settings may be applied.")
 
 (defvar emacspire--gc-timer nil
   "Idle timer that runs the opportunistic collection, once started.")
 
-(defun emacspire--gc-after-startup ()
-  "Raise the GC threshold and start idle collection.  Runs once, at startup."
-  (setq gc-cons-threshold emacspire-gc-threshold
-        gc-cons-percentage 0.1)
-  (unless emacspire--gc-timer
+(defun emacspire--gc-apply ()
+  "Apply the configured garbage-collection threshold and idle interval.
+Nothing changes before startup has finished, so boot stays fast.  A reload calls
+this again, so a changed value takes effect without a restart."
+  (when emacspire--gc-started
+    (setq gc-cons-threshold
+          (* (emacspire-kernel--setting "performance.gc-threshold-mb" 100) 1024 1024)
+          gc-cons-percentage 0.1)
+    (when emacspire--gc-timer
+      (cancel-timer emacspire--gc-timer))
     (setq emacspire--gc-timer
-          (run-with-idle-timer emacspire-gc-idle-seconds t #'garbage-collect))))
+          (run-with-idle-timer
+           (emacspire-kernel--setting "performance.gc-idle-seconds" 60) t
+           #'garbage-collect))))
+
+(defun emacspire--gc-after-startup ()
+  "Start applying the GC settings.  Runs once, at startup."
+  (setq emacspire--gc-started t)
+  (emacspire--gc-apply))
 
 (add-hook 'emacs-startup-hook #'emacspire--gc-after-startup 90)
+(add-hook 'emacspire-config-reload-hook #'emacspire--gc-apply)
 
 ;;;; Timeline
 

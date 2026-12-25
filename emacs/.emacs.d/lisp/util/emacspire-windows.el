@@ -12,6 +12,8 @@
 (require 'cl-lib)
 (require 'emacspire-config)
 
+(require 'emacspire-kernel)
+
 (defun emacspire-windows-split-direction (width threshold)
   "Return `right' when WIDTH reaches THRESHOLD columns, otherwise `below'."
   (if (>= width threshold) 'right 'below))
@@ -51,7 +53,10 @@
   (interactive)
   (dolist (window (window-list))
     (when (window-parameter window 'window-side)
-      (ignore-errors (delete-window window)))))
+      (when (window-deletable-p window)
+        (condition-case err
+            (delete-window window)
+          (error (emacspire--record-runtime-error "windows" (error-message-string err))))))))
 
 (provide 'emacspire-windows)
 ;;; emacspire-windows.el ends here

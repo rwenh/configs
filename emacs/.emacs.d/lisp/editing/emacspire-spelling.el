@@ -53,16 +53,28 @@ Hunspell lists each dictionary as a path, and aspell lists the bare names."
   "Non-nil when PROGRAM reports the dictionary LANGUAGE as installed."
   (and (member language (emacspire-spelling--installed-dictionaries program)) t))
 
+(defun emacspire-spelling--unhook ()
+  "Stop turning Flyspell on in new buffers."
+  (remove-hook 'text-mode-hook #'flyspell-mode)
+  (remove-hook 'prog-mode-hook #'flyspell-prog-mode))
+
 (defun emacspire-spelling-setup ()
-  "Turn on spell checking when its checker and dictionary are installed.
-Return non-nil when it is turned on.  A configured dictionary that is missing is
-recorded as a runtime error, so the health report and the timeline show it."
+  "Turn spell checking on or off to match the config.
+Return non-nil when it is on.  It is on only when its checker and dictionary
+are installed.  A configured dictionary that is missing is recorded as a
+runtime error, so the health report and the timeline show it.  Runs at load
+and on reload."
   (let ((program (emacspire-spelling-program))
         (language (emacspire-config-get "spelling.language" "en_US")))
     (cond
-     ((not (emacspire-config-get "spelling.enable" t)) nil)
-     ((not program) nil)                ; the health report asks for a checker
+     ((not (emacspire-config-get "spelling.enable" t))
+      (emacspire-spelling--unhook)
+      nil)
+     ((not program)                     ; the health report asks for a checker
+      (emacspire-spelling--unhook)
+      nil)
      ((not (emacspire-spelling--dictionary-installed-p program language))
+      (emacspire-spelling--unhook)
       (emacspire--record-runtime-error
        "spelling"
        (format "dictionary %s is not installed for %s; spell checking stays off"
@@ -76,6 +88,7 @@ recorded as a runtime error, so the health report and the timeline show it."
       t))))
 
 (emacspire-spelling-setup)
+(add-hook 'emacspire-config-reload-hook #'emacspire-spelling-setup)
 
 (emacspire-health-register
  "spelling"

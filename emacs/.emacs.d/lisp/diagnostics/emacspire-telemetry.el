@@ -10,6 +10,7 @@
 
 (require 'cl-lib)
 (require 'emacspire-telemetry-record)
+(require 'emacspire-kernel)
 
 (defvar read-eval)
 
@@ -26,10 +27,14 @@
           (let ((line (buffer-substring-no-properties
                        (line-beginning-position) (line-end-position))))
             (when (> (length line) 0)
-              (condition-case nil
+              (condition-case err
                   (let ((read-eval nil))
                     (push (read line) records))
-                (error nil))))
+                (error
+                 (emacspire--record-runtime-error
+                  "telemetry"
+                  (format "skipped an unreadable boot record: %s"
+                          (error-message-string err)))))))
           (forward-line 1))))
     (nreverse records)))
 
