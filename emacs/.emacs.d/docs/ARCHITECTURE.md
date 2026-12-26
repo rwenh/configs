@@ -9,7 +9,8 @@
 ├── config.yml             the one file users edit. Validated against the schema.
 ├── lisp/
 │   ├── kernel/            the spine: loader, config, security, health, bootstrap
-│   ├── util/              pure helpers: project root, text, windows, registers
+│   ├── util/              helpers: project root, text, windows, registers, and
+the language table and its queries
 │   ├── ui/                look and feel: font, theme, modeline, dashboard, workspace
 │   ├── editing/           text editing: pairs, editing commands, spelling
 │   ├── completion/        minibuffer and in-buffer completion, snippets
@@ -37,7 +38,8 @@ The names say when code runs and what it may touch. A module that needs no packa
 | `ui/` | at startup | kernel, util | tools, keys |
 | `editing/`, `completion/` | at startup or first use | kernel, util, ui | tools |
 | `tools/` | at startup, or first use of the command | kernel, util, ui, editing | lang, keys |
-| `lang/` | when a file of that language opens | kernel, util, tools | other lang files |
+| `lang/` | when a file of that language opens | kernel, util, tools | other
+lang files, except `emacspire-lang-registry`, which declares every language |
 | `keys/` | the registry last; the transient menus with the built-in modules | every module | nothing; it only names commands |
 | `diagnostics/` | on demand only | everything | the boot path |
 
@@ -108,6 +110,8 @@ There are three layers, and each is visible.
 
 Each language is one `emacspire-lang-define` call. The registry gives every language the same behaviour: `C-c x` keys in its buffers, a run command, a REPL, test commands, a debug provider, a language server through Eglot, and tree-sitter modes wherever their grammar is installed. The language's classic mode is used when its grammar is missing, so a missing grammar never leaves a buffer without highlighting.
 11. Diagnostics stay off the boot path. Their commands load on first use, through `autoload` declarations in the key file. The one exception is the boot-log recorder, `lisp/kernel/emacspire-telemetry-record.el`, which must run at startup, so it sits in the kernel as a small file. Nothing in diagnostics writes outside `var/`.
+
+12. The layer rules in the table above are checked by `test/emacspire-architecture-test.el`, which reads every `require` line. The one exception is the language registry: every language file requires `emacspire-lang-registry`, because each language is declared through it. Languages do not require one another, and the read side of the registry (`emacspire-lang-core`, in `util/`) is what tools use, so tools never depend on `lang/`.
 
 ## Diagnostics and the boot budget
 

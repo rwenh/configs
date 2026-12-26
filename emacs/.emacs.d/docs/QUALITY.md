@@ -39,7 +39,9 @@ Grades were recalibrated in phase 1 of the calibration.  An Opus Magnum grade ne
 |---|---|---|
 | `init.el`, `early-init.el` | Opus Magnum | Automated in `test/emacspire-modes-test.el`, in child processes: degraded with git missing, degraded with a broken straight.el checkout, safe mode, and a clean-folder bootstrap (`scripts/bootstrap-check.sh`). Full boot and the full-warning compile run in the network job. |
 | `lisp/kernel/emacspire-config.el` | Opus Magnum | 16 parser and coercion tests. The shipped config is validated in CI. |
-| `lisp/kernel/emacspire-safety.el` | Opus Magnum | Audit reads live state. `allow-unsigned` is reported as a warning. |
+| `lisp/kernel/emacspire-safety.el` | Opus Magnum | Audit reads live state.
+`allow-unsigned` is reported as information, not a warning, because straight.el
+never reads the setting. |
 | `lisp/kernel/emacspire-health.el` | Opus | A failing check is reported, never raised. |
 | `lisp/kernel/emacspire-bootstrap.el` | Opus Magnum | Network test: clone and pin. Clean-directory load and build by hand. |
 | `lisp/kernel/emacspire-kernel.el` | Opus Magnum | Error boundary and load-path order tested. |
@@ -47,7 +49,9 @@ Grades were recalibrated in phase 1 of the calibration.  An Opus Magnum grade ne
 | `lisp/tools/emacspire-org.el` | Opus Magnum | A regression test covers the path that crashed the old module. |
 | `lisp/util/emacspire-project.el` | Opus Magnum | Tested on a real git repository. |
 | `lisp/util/emacspire-text.el`, `emacspire-windows.el`, `emacspire-registers.el` | Opus | Pure logic tested. Registers and windows checked in the live boot. |
-| `lisp/editing/emacspire-pairs.el`, `emacspire-spelling.el` | Opus | Wrapping tested on a region. Spelling checker choice tested. |
+| `lisp/editing/emacspire-pairs.el` | Opus | Wrapping tested on a region. |
+| `lisp/editing/emacspire-spelling.el` | Opus | Checker choice, the no-checker
+path, a missing dictionary, reload
 | `lisp/editing/emacspire-editing.el` | Opus | Booted with undo-tree, smartparens, expand-region, avy, move-text, multiple-cursors and surround. |
 | `lisp/tools/emacspire-search.el` | Opus | Ripgrep argument list and the TODO pattern tested. |
 | `lisp/completion/emacspire-completion.el` | Opus | Booted: Vertico, Orderless, Marginalia, Corfu, Cape, Consult and Embark bound and active. |
@@ -62,21 +66,33 @@ Grades were recalibrated in phase 1 of the calibration.  An Opus Magnum grade ne
 | `lisp/ui/emacspire-workspace.el` | Opus | Defaults tested. A failed restore sets the state file aside and falls back to the defaults. A missing state setting is tested too. Restoring real window layouts needs a graphical session, so it stays Opus. |
 | `lisp/ui/emacspire-font.el`, `emacspire-theme.el` | Opus | Logic tested. Theme applied in the live boot. Font appearance needs a graphical session. |
 | `lisp/keys/emacspire-keys.el` | Opus Magnum | Registry, conflicts, generated docs, map bindings and LSP table agreement tested. All declared keys bound in a live boot. |
+| `lisp/util/emacspire-lang-core.el` | Opus | The table's queries and command
+builders, which tools use. Expansion, the missing-tool check and the mode lookup
+are tested directly. The layer rule is checked by
+`test/emacspire-architecture-test.el`. |
 | `lisp/lang/emacspire-lang-registry.el` | Opus Magnum | Each known failure has a test: installing at declaration (now first use only), a missing grammar looking ready, remap rules, and a mode not switched on in an already-open buffer (a fresh-process test). |
 | `lisp/lang/emacspire-lazy.el` | Opus Magnum | Routing tested against the index, and index and language files checked against each other. A fresh-process test opens a C file and checks that the language mode and its helpers are both on. |
-| `lisp/lang/emacspire-*.el` (17 language files) | Opus | Each loads and compiles. Five of them (Python, C, Rust, Go, Markdown) were opened in a real boot. The rest are data, checked by the index test; their packages were not all installed here. |
+| `lisp/lang/emacspire-*.el` (18 language files) | Opus | Each loads and
+compiles. Five of them (Python, C, Rust, Go, Markdown) were opened in a real
+boot. The rest are data, checked by the index test; their packages were not all
+installed here. |
 | `lisp/tools/emacspire-repl.el`, `emacspire-test-runner.el` | Opus | Starter selection and command expansion tested. Test commands refuse cleanly when a language has none. |
 | `lisp/tools/emacspire-debug.el` | Opus | Off switch tested. dap-mode not installed in this sandbox, so the adapter path is not exercised. |
 | `lisp/tools/emacspire-database.el` | Opus | Connection grouping and the password path (never stored in config) tested. sql.el not exercised against a real database. |
-| `lisp/tools/emacspire-notes.el`, `emacspire-rest.el`, `emacspire-devops.el`, `emacspire-terminal.el` | Opus | Guards and locations tested. Their packages install on first use, so they were not installed in the boot check. |
+| `lisp/tools/emacspire-notes.el`, `emacspire-devops.el`, `emacspire-terminal.el` | Opus | Guards and locations tested. Their packages install on first use, so they were not installed in the boot check. |
+| `lisp/tools/emacspire-rest.el` | Cockpit | Loads and compiles. No test
+references it, so the earlier claim of tested guards and locations was not
+backed. |
 | `lisp/keys/emacspire-menus.el` | Opus | Compile-checked with full warnings against the installed packages. The keys that open the menus are bound in the live boot. The menus were not opened interactively. |
 | `lisp/diagnostics/emacspire-spot-check.el` | Opus Magnum | Tested for both outcomes: a key bound correctly is ok, and a key taken by another command fails. Booted: 135 declared keys checked, all agree. A deliberate takeover was caught in the live session. |
 | `lisp/diagnostics/emacspire-diagnose.el` | Opus | Redaction, the section list and saving tested. Report read in the live session. |
 | `lisp/diagnostics/emacspire-telemetry.el`, `lisp/kernel/emacspire-telemetry-record.el` | Opus | Write, read back, rotate, summarise, and the off switch tested. Booted: a start is recorded, and the log holds labels only. |
 | `lisp/diagnostics/emacspire-profiler.el` | Cockpit | Start and stop tested. Booted. |
 | `lisp/tools/emacspire-analytics.el` | Opus | Argument lists, the built-in counter, the author counts and the git window tested. Booted on the repository. |
-| `test/` | Opus Magnum | 146 tests at this commit. The clone test needs the
-network and runs in CI, with the boot check. |
+| `test/` | Opus Magnum | 248 tests at this commit. The clone test needs the
+network and runs in CI, with the boot check. The real-tool tests run only when
+`EMACSPIRE_REAL_TOOL_TESTS` is set. The layer rules are checked by
+`test/emacspire-architecture-test.el`. |
 
 Every module of the previous configuration is mapped in [MIGRATION.md](MIGRATION.md), with its status and target grade.
 
@@ -101,6 +117,13 @@ took 0.43 seconds.
 ## Calibration record
 
 - **Phase 1 (claims true).** Nine declared settings had no reader: implemented `advanced.custom-load-path`, `project.enable`, `project.search-paths` and `project.ignored-directories` (through `C-c p o`); removed `project.indexing`, `completion.backend`, `analytics.long-line-length`, `advanced.experimental` and `lang-settings`.  A test now fails when a declared setting has no reader.  Nine Opus Magnum grades were lowered to Opus, because their failure modes are not yet tested.
+
+### Phase 5: the audit
+
+- **Gate.** `docs/KEYS.md` was stale by one wrapped row, so the docs test and check.sh step 4 failed. Regenerated; the gate is green.
+- **Spelling.** Reload updates buffers that are already open, not only new ones. The checker-choice test checks the preference it is named for, and the no-checker path is tested. The hunspell parser reads only its dictionary section. The unset-LANG regression runs against a real hunspell in the opt-in tier.
+- **Layers.** The read side of the language registry moved to `util/emacspire-lang-core.el`, so tools no longer depend on `lang/`. `test/emacspire-architecture-test.el` checks every require against the layer table, and kernel and util declare no package.
+- **Corrections.** `allow-unsigned` is information. REST has no test, so it is Cockpit. The count is 248 tests, and there are 18 language files. Test-runner stays Opus, because the expansion it uses is tested through `emacspire-lang-expand`.
 
 ### Phase 2 of the calibration
 

@@ -16,7 +16,9 @@ Every file of the previous configuration appears below, with where it goes, its 
 |---|---|---|---|---|
 | `emacs-ide-config.el` | `lisp/kernel/emacspire-config.el` | Shipped | Opus Magnum | Typed schema. Symbols only for enumerated values. Line-numbered errors. Environment detection by whole words. |
 | `emacs-ide-health.el` | `lisp/kernel/emacspire-health.el` | Shipped | Opus Magnum | Each module registers its own checks. A failing check is reported, not raised. |
-| `emacs-ide-security.el` | `lisp/kernel/emacspire-safety.el` | Shipped | Opus Magnum | Policy applied, then the audit reads live state. `allow-unsigned` is a warning. |
+| `emacs-ide-security.el` | `lisp/kernel/emacspire-safety.el` | Shipped | Opus
+Magnum | Policy applied, then the audit reads live state. `allow-unsigned` is
+information, not a warning. |
 | `emacs-ide-package.el` | `lisp/kernel/emacspire-kernel.el` | Shipped | Opus | Load times recorded by the loader. Shown by `C-c i t`. |
 | `emacs-ide-recovery.el` | `lisp/kernel/emacspire-recovery.el` | Shipped | Opus Magnum | Crash counter and a last-known-good config. Restore is one command, and the health check reports crash loops. |
 | `emacs-ide-diagnose.el` | `lisp/diagnostics/emacspire-diagnose.el` | Shipped | Opus | One report: environment, start timeline, health, security, keys, languages, memory, problems and runtime errors. The home folder is shown as `~`, so a saved report can go into a bug report. The garbage-collection threshold is shown, not asserted. |
@@ -102,7 +104,8 @@ Each language file moves to `lisp/lang/emacspire-<name>.el`, and is shipped. A l
 | `environments` | unchanged, plus `environments.<name>.match` | Environments match whole words in the host name. |
 | (none) | `environment` | `auto`, or a fixed name. `EMACSPIRE_ENV` overrides it. |
 | `general.theme` in an environment | `environments.<name>.theme` | Read through `emacspire-config-env-get`. |
-| `security.package-signatures: allow-unsigned` | still accepted; reported as a warning | The default is now `require`. |
+| `security.package-signatures: allow-unsigned` | still accepted; reported as
+information | The default is now `require`. |
 | `performance.gc-threshold` | `performance.gc-threshold-mb` in `config.yml`
 (megabytes) | Was an Elisp `defcustom` in `custom.el`; reloads without a
 restart. |
@@ -138,7 +141,8 @@ Keys for modules that are not in this release are reported as unknown. The messa
 | Settings became symbols by accident | Only enumerated settings become symbols. Everything else is a string. |
 | Bad config lines silently dropped | Line-numbered problems, shown by `C-c i c` and by the health report. |
 | `network-laptop` selected the work environment | Whole-word matching. Tested with `network`, `framework` and `homelab`. |
-| Security audit reported "signatures checked" for `allow-unsigned` | The audit reads live state and warns. Tested. |
+| Security audit reported "signatures checked" for `allow-unsigned` | The audit
+reads live state and reports it as information. Tested. |
 | Auto-save disabled, with no code restoring it | Restored in `init.el`. |
 | `C-c C-t` bound globally, shadowing `org-todo` in Org buffers | Not carried into the registry. The test runner is bound only in language buffers, as `C-c x t`. |
 | straight.el bootstrap evaluated an unpinned script from the network | Clone at a pinned commit, verify it, then load. |
