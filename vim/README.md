@@ -105,8 +105,8 @@ Coc installs its extensions on the first start after `:PlugInstall`. If `gd` sti
 
 ## Configuration map
 
-`.vimrc` is written in twelve sections, each with a banner. Above section 0, a
-short guard stops the file with a message on native Windows.
+`.vimrc` is written in thirteen sections (0 to 12), each with a banner. Above
+section 0, a short guard stops the file with a message on native Windows.
 
 | Section | Contents |
 |---|---|

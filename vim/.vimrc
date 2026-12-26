@@ -448,7 +448,7 @@ function! s:LargeFileGuard() abort
     return
   endif
   if l:size > g:vimspire_big_file
-    let b:context_enabled            = 0
+    let b:vimspire_big               = 1
     let b:matchup_matchparen_enabled = 0
     let b:gitgutter_enabled          = 0
     let b:coc_enabled                = 0
@@ -459,6 +459,25 @@ function! s:LargeFileGuard() abort
     setlocal nowrap nocursorline norelativenumber
   endif
 endfunction
+
+" context.vim switches per window, not per buffer. A big buffer turns it off in its
+" window, and a normal buffer shown there later turns it back on.
+function! s:ContextForBuffer() abort
+  if get(b:, 'vimspire_big', 0)
+    silent! ContextDisableWindow
+    let w:vimspire_ctx_off = 1
+  elseif get(w:, 'vimspire_ctx_off', 0)
+    silent! ContextEnableWindow
+    let w:vimspire_ctx_off = 0
+  endif
+endfunction
+
+augroup VimspireContext
+  autocmd!
+  autocmd BufWinEnter * call s:ContextForBuffer()
+  " context.vim activates at VimEnter and resets window state, so apply again after that
+  autocmd VimEnter * ++once call timer_start(0, {-> s:ContextForBuffer()})
+augroup END
 
 " Trailing spaces matter in these, so they are left alone
 let s:keep_trailing = ['markdown', 'diff', 'gitcommit', 'cobol']
@@ -751,9 +770,10 @@ let g:matchup_matchparen_hi_surround_always = 1
 let g:matchup_motion_enabled                = 1
 let g:matchup_text_obj_enabled              = 1
 
-let g:context_enabled          = 1
-let g:context_max_height       = 5
-let g:context_filetype_exclude = ['fern', 'startify', 'help', 'qf', 'dbui', 'floaterm', 'undotree']
+let g:context_enabled            = 1
+let g:context_max_height         = 5
+let g:context_filetype_blacklist = ['fern', 'startify', 'help', 'qf', 'dbui', 'floaterm', 'undotree']
+let g:context_buftype_blacklist  = ['terminal']
 
 let g:VM_theme             = 'ocean'
 let g:VM_highlight_matches = 'underline'
