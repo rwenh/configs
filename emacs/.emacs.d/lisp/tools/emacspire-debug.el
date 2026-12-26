@@ -11,7 +11,7 @@
 
 (require 'cl-lib)
 (require 'emacspire-config)
-(require 'emacspire-lang-registry)
+(require 'emacspire-lang-core)
 
 (defvar emacspire-packages-ready)
 (declare-function straight-use-package "straight")

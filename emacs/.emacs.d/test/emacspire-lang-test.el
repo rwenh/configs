@@ -180,5 +180,23 @@
     (should (member "languages" names))
     (should (member "notes" names))))
 
+(ert-deftest emacspire-lang-spec-for-mode-finds-only-an-active-language ()
+  (let ((emacspire-lang--table nil)
+        (emacspire-lang--status nil)
+        (text-mode-hook nil)
+        (prog-mode-hook nil))
+    (setf (alist-get "demo" emacspire-lang--table nil nil #'equal)
+          '(:name "demo" :modes (text-mode) :run "demo %f"))
+    (setf (alist-get "demo" emacspire-lang--status nil nil #'equal) 'active)
+    (with-temp-buffer
+      (text-mode)
+      (should (equal "demo %f" (plist-get (emacspire-lang-spec-for-mode) :run)))
+      (setf (alist-get "demo" emacspire-lang--status nil nil #'equal) 'disabled)
+      (should-not (emacspire-lang-spec-for-mode)))
+    (setf (alist-get "demo" emacspire-lang--status nil nil #'equal) 'active)
+    (with-temp-buffer
+      (fundamental-mode)
+      (should-not (emacspire-lang-spec-for-mode)))))
+
 (provide 'emacspire-lang-test)
 ;;; emacspire-lang-test.el ends here

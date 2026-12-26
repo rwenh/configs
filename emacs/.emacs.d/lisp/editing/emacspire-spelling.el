@@ -7,6 +7,15 @@
 ;; the dictionary comes from spelling.language.  Flyspell is turned on only when
 ;; both the checker and that dictionary are installed.  Otherwise nothing is
 ;; turned on, the reason is recorded, and the health report says what to install.
+;;
+;; It loads at startup, unlike the language modules, because the hooks that turn
+;; Flyspell on in new buffers must be in place before the first buffer opens.
+;; Finding the checker and its dictionary costs a few milliseconds.  Flyspell
+;; itself starts only when a buffer of the right kind opens.
+;;
+;; It does not pick a dictionary per buffer, check grammar, or install a checker
+;; or a dictionary.  One language applies to every buffer, and the health report
+;; names the package to install.
 
 ;;; Code:
 
@@ -29,18 +38,35 @@
 Return nil when neither aspell nor hunspell is installed."
   (cl-find-if #'executable-find '("aspell" "hunspell")))
 
-(defun emacspire-spelling--parse-dictionaries (program output)
-  "Return the dictionary names in OUTPUT, the listing that PROGRAM printed.
-Hunspell lists each dictionary as a path, and aspell lists the bare names."
-  (let ((aspell (string-suffix-p "aspell" program))
+(defun emacspire-spelling--aspell-names (output)
+  "Return the dictionary names in OUTPUT from `aspell dicts', one bare name a line."
+  (let (names)
+    (dolist (line (split-string output "\n" t))
+      (let ((line (string-trim line)))
+        (when (string-match-p "\\`[A-Za-z_-]+\\'" line)
+          (push line names))))
+    (nreverse names)))
+
+(defun emacspire-spelling--hunspell-names (output)
+  "Return the dictionary names in OUTPUT from `hunspell -D'.
+Hunspell prints its search path first, then the dictionaries under the
+AVAILABLE DICTIONARIES heading, one absolute path each.  Only lines in that
+section are dictionaries, so a search-path line is never read as one."
+  (let ((in-section nil)
         names)
     (dolist (line (split-string output "\n" t))
       (let ((line (string-trim line)))
-        (cond ((and (not aspell) (string-prefix-p "/" line))
-               (push (file-name-nondirectory line) names))
-              ((and aspell (string-match-p "\\`[A-Za-z_-]+\\'" line))
-               (push line names)))))
-    names))
+        (cond ((string-prefix-p "AVAILABLE DICTIONARIES" line)
+               (setq in-section t))
+              ((and in-section (string-prefix-p "/" line))
+               (push (file-name-nondirectory line) names)))))
+    (nreverse names)))
+
+(defun emacspire-spelling--parse-dictionaries (program output)
+  "Return the dictionary names in OUTPUT, the listing that PROGRAM printed."
+  (if (string-suffix-p "aspell" program)
+      (emacspire-spelling--aspell-names output)
+    (emacspire-spelling--hunspell-names output)))
 
 (defun emacspire-spelling--installed-dictionaries (program)
   "Return the dictionary names that PROGRAM lists as installed."
@@ -82,8 +108,9 @@ Only comments and strings are checked there."
   "Turn spell checking on or off to match the config.
 Return non-nil when it is on.  It is on only when its checker and dictionary
 are installed.  A configured dictionary that is missing is recorded as a
-runtime error, so the health report and the timeline show it.  Runs at load
-and on reload."
+runtime error, so the health report and the timeline show it.  Runs at load.
+A reload goes through `emacspire-spelling-reload', which also updates the
+buffers that are already open."
   (let ((program (emacspire-spelling-program))
         (language (emacspire-config-get "spelling.language" "en_US")))
     (cond
@@ -107,8 +134,42 @@ and on reload."
       (add-hook 'prog-mode-hook #'emacspire-spelling--prog-on)
       t))))
 
+(defun emacspire-spelling--governed-p ()
+  "Non-nil when the current buffer is one spell checking applies to.
+These are the buffers the text and programming hooks reach."
+  (derived-mode-p 'text-mode 'prog-mode))
+
+(defun emacspire-spelling--sync-buffer (on)
+  "Bring the current buffer in line with ON, the result of setup.
+When ON, turn on the Flyspell mode the hooks would have chosen, unless it is
+already on.  When not ON, turn off any Flyspell mode that is on."
+  (cond
+   (on
+    (cond
+     ((not (emacspire-spelling--governed-p)) nil)
+     ((derived-mode-p 'text-mode)
+      (unless (bound-and-true-p flyspell-mode)
+        (emacspire-spelling--with-locale #'flyspell-mode)))
+     ((not (bound-and-true-p flyspell-prog-mode))
+      (emacspire-spelling--with-locale #'flyspell-prog-mode))))
+   ((bound-and-true-p flyspell-mode) (flyspell-mode -1))
+   ((bound-and-true-p flyspell-prog-mode) (flyspell-prog-mode -1))))
+
+(defun emacspire-spelling--sync-buffers (on)
+  "Apply ON to every open buffer.  A failure in one buffer is recorded and skipped."
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (emacspire-guard "spelling"
+        (emacspire-spelling--sync-buffer on)))))
+
+(defun emacspire-spelling-reload ()
+  "Apply the spelling settings after a reload, to open buffers and to new ones.
+Runs from `emacspire-config-reload-hook'.  Load time only sets the hooks, so a
+checker is not started in buffers that already exist at startup."
+  (emacspire-spelling--sync-buffers (emacspire-spelling-setup)))
+
 (emacspire-spelling-setup)
-(add-hook 'emacspire-config-reload-hook #'emacspire-spelling-setup)
+(add-hook 'emacspire-config-reload-hook #'emacspire-spelling-reload)
 
 (emacspire-health-register
  "spelling"

@@ -154,15 +154,6 @@
   (should (string-match-p emacspire-search-todo-regexp "TODO: refactor"))
   (should-not (string-match-p emacspire-search-todo-regexp "TODOS are not markers")))
 
-;;;; Spelling
-
-(ert-deftest emacspire-spelling-prefers-aspell-then-hunspell ()
-  (cl-letf (((symbol-function 'executable-find)
-             (lambda (name) (and (equal name "hunspell") "/usr/bin/hunspell"))))
-    (should (equal "hunspell" (emacspire-spelling-program))))
-  (cl-letf (((symbol-function 'executable-find) (lambda (_name) nil)))
-    (should-not (emacspire-spelling-program))))
-
 ;;;; Language client
 
 (ert-deftest emacspire-lsp-commands-follow-the-backend ()

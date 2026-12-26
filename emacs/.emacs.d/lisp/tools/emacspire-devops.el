@@ -13,7 +13,7 @@
 (require 'emacspire-kernel)
 (require 'emacspire-config)
 (require 'emacspire-project)
-(require 'emacspire-lang-registry)
+(require 'emacspire-lang-core)
 
 (defvar emacspire-packages-ready)
 (defvar compilation-finish-functions)

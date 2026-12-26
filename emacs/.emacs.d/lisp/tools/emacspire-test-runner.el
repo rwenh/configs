@@ -10,7 +10,7 @@
 ;;; Code:
 
 (require 'cl-lib)
-(require 'emacspire-lang-registry)
+(require 'emacspire-lang-core)
 
 (declare-function which-function "which-func")
 

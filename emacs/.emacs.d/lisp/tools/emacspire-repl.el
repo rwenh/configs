@@ -13,7 +13,7 @@
 (require 'subr-x)
 (require 'comint)
 (require 'emacspire-config)
-(require 'emacspire-lang-registry)
+(require 'emacspire-lang-core)
 
 (defun emacspire-repl-pick (candidates)
   "Return the first program in CANDIDATES that is installed, or nil."

@@ -59,7 +59,7 @@
     emacspire-pairs emacspire-search emacspire-spelling emacspire-look
     emacspire-font emacspire-theme emacspire-org emacspire-notes
     emacspire-menus
-    emacspire-lang-registry emacspire-lazy emacspire-repl
+    emacspire-lang-core emacspire-lang-registry emacspire-lazy emacspire-repl
     emacspire-test-runner emacspire-debug emacspire-rest emacspire-database
     emacspire-devops emacspire-terminal)
   "Modules that need nothing beyond Emacs.  They load in every mode.

@@ -5,7 +5,9 @@
 #      warning is an error.  Modules that use packages are compiled with
 #      test/compile-stubs.el, and warnings about package-provided symbols are
 #      suppressed, since those cannot be resolved without the packages.
-#   2. run the ERT suites (network tests run only when EMACSPIRE_NETWORK_TESTS is set)
+#   2. run the ERT suites (network tests run only when EMACSPIRE_NETWORK_TESTS is set;
+#      real-tool tests, which run an installed spell checker, only when
+#      EMACSPIRE_REAL_TOOL_TESTS is set, and then fail rather than skip if it is missing)
 #   3. validate the shipped config.yml against the schema
 #   4. boot init.el in safe mode, and check that docs/KEYS.md matches the registry
 #   5. with EMACSPIRE_NETWORK_TESTS set: bootstrap straight.el from an empty
