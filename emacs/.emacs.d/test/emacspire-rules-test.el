@@ -89,9 +89,7 @@
                               (delete-dups keys)))))
 
 (defconst emacspire-rules-test--load-time-debt
-  '("emacspire-completion.el" "emacspire-snippets.el" "emacspire-editing.el"
-    "emacspire-format.el" "emacspire-lsp.el" "emacspire-terminal.el"
-    "emacspire-dashboard.el" "emacspire-modeline-doom.el" "emacspire-workspace.el")
+  '()
   "Modules that read a setting when they load and have no reload handler yet.
 Each must register a reload handler and leave this list.  The test fails when a
 module on this list is already fixed, so the list only shrinks.")

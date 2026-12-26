@@ -54,6 +54,20 @@ error.  Each failure is recorded in the runtime error list."
       (dolist (name (reverse (emacspire-workspace-defaults)))
         (emacspire-guard "workspace-defaults" (persp-switch name))))))
 
+(defun emacspire-workspace--apply ()
+  "Set the workspace state file and the project-switch hook from config.yml.
+Runs at load and on reload.  Turning the workspaces on or off as a whole is
+decided at startup and needs a restart."
+  (setq persp-state-default-file
+        (emacspire-config-get "workspace.state-file"
+                              (expand-file-name "var/persp-state" user-emacs-directory)))
+  (if (emacspire-config-get "workspace.enable" t)
+      (advice-add 'project-switch-project :after #'emacspire-workspace--after-project-switch)
+    (advice-remove 'project-switch-project #'emacspire-workspace--after-project-switch)))
+
+(add-hook 'emacspire-config-reload-hook #'emacspire-workspace--apply)
+(emacspire-config-watch-for-restart "workspace.enable")
+
 (use-package perspective
   :if (emacspire-config-get "workspace.enable" t)
   :demand t
@@ -62,16 +76,13 @@ error.  Each failure is recorded in the runtime error list."
   ;; perspective's own prefix map is not needed.  Without this flag, perspective
   ;; warns on every start under Emacs 28 and later.
   (setq persp-suppress-no-prefix-key-warning t)
-  (setq persp-state-default-file (emacspire-config-get "workspace.state-file"
-                                                       (expand-file-name "var/persp-state"
-                                                                         user-emacs-directory)))
+  (emacspire-workspace--apply)
   :config
   (persp-mode 1)
   (emacspire-workspace--start)
   (add-hook 'kill-emacs-hook #'emacspire-workspace--save))
 
-(when (emacspire-config-get "workspace.enable" t)
-  (advice-add 'project-switch-project :after #'emacspire-workspace--after-project-switch))
+(emacspire-workspace--apply)
 
 (provide 'emacspire-workspace)
 ;;; emacspire-workspace.el ends here

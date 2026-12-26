@@ -55,8 +55,8 @@
                 ((symbol-function 'emacspire-spelling--installed-dictionaries)
                  (lambda (_program) '("en_US"))))
         (should (emacspire-spelling-setup)))
-      (should (memq #'flyspell-mode text-mode-hook))
-      (should (memq #'flyspell-prog-mode prog-mode-hook))
+      (should (memq #'emacspire-spelling--text-on text-mode-hook))
+      (should (memq #'emacspire-spelling--prog-on prog-mode-hook))
       (should-not emacspire-runtime-errors))))
 
 (ert-deftest emacspire-spelling-health-warns-about-a-missing-dictionary ()
@@ -74,11 +74,32 @@
          (emacspire-config--current (unwind-protect (emacspire-config-build file)
                                       (delete-file file)))
          (emacspire-runtime-errors nil)
-         (text-mode-hook (list #'flyspell-mode))
-         (prog-mode-hook (list #'flyspell-prog-mode)))
+         (text-mode-hook (list #'emacspire-spelling--text-on))
+         (prog-mode-hook (list #'emacspire-spelling--prog-on)))
     (should-not (emacspire-spelling-setup))
-    (should-not (memq #'flyspell-mode text-mode-hook))
-    (should-not (memq #'flyspell-prog-mode prog-mode-hook))))
+    (should-not (memq #'emacspire-spelling--text-on text-mode-hook))
+    (should-not (memq #'emacspire-spelling--prog-on prog-mode-hook))))
+
+(ert-deftest emacspire-spelling-flyspell-gets-a-locale-for-hunspell-when-lang-is-unset ()
+  (let ((process-environment (cl-remove-if (lambda (s) (string-prefix-p "LANG=" s))
+                                           process-environment))
+        (ispell-dictionary "en_US")
+        (seen nil))
+    (emacspire-spelling--with-locale
+     (lambda () (setq seen (getenv "LANG"))))
+    (should (equal "en_US.UTF-8" seen))
+    (should-not (getenv "LANG"))))
+
+(ert-deftest emacspire-spelling-flyspell-keeps-the-session-locale-when-lang-is-set ()
+  (let ((process-environment (cons "LANG=de_DE.UTF-8"
+                                   (cl-remove-if (lambda (s) (string-prefix-p "LANG=" s))
+                                                 process-environment)))
+        (ispell-dictionary "en_US")
+        (seen nil))
+    (emacspire-spelling--with-locale
+     (lambda () (setq seen (getenv "LANG"))))
+    (should (equal "de_DE.UTF-8" seen))))
 
 (provide 'emacspire-spelling-test)
 ;;; emacspire-spelling-test.el ends here
+

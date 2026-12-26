@@ -659,5 +659,23 @@ M-x emacspire-timeline) and the rest still run."
   (interactive)
   (find-file emacspire-config-file))
 
+(defvar emacspire-config--restart-watch nil
+  "Alist of (KEY . VALUE-AT-STARTUP) for settings that only take effect at startup.")
+
+(defun emacspire-config-watch-for-restart (key)
+  "Remember the value of KEY at startup, so a reload can report a change to it.
+Some settings choose what is loaded at startup, and a reload cannot apply them.
+They are recorded here, and a reload says that a restart is needed."
+  (unless (assoc key emacspire-config--restart-watch)
+    (push (cons key (emacspire-config-get key nil)) emacspire-config--restart-watch)))
+
+(defun emacspire-config--report-restart ()
+  "Tell the user which startup-only settings have changed since startup."
+  (dolist (entry emacspire-config--restart-watch)
+    (unless (equal (cdr entry) (emacspire-config-get (car entry) nil))
+      (message "emacspire: %s changed; restart Emacs to apply it" (car entry)))))
+
+(add-hook 'emacspire-config-reload-hook #'emacspire-config--report-restart)
+
 (provide 'emacspire-config)
 ;;; emacspire-config.el ends here

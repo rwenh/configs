@@ -53,10 +53,30 @@ Hunspell lists each dictionary as a path, and aspell lists the bare names."
   "Non-nil when PROGRAM reports the dictionary LANGUAGE as installed."
   (and (member language (emacspire-spelling--installed-dictionaries program)) t))
 
+(defun emacspire-spelling--with-locale (mode)
+  "Call MODE, a Flyspell command, with a locale for the checker when LANG is unset.
+Hunspell takes its default dictionary from LANG.  With LANG unset it names none,
+and Emacs stops with a \"$LANG unset\" error.  The locale is given only while
+Flyspell starts, so the rest of the session keeps its own environment."
+  (let ((process-environment
+         (if (or (getenv "LANG") (not (stringp ispell-dictionary)))
+             process-environment
+           (cons (format "LANG=%s.UTF-8" ispell-dictionary) process-environment))))
+    (funcall mode)))
+
+(defun emacspire-spelling--text-on ()
+  "Turn Flyspell on in a text buffer."
+  (emacspire-spelling--with-locale #'flyspell-mode))
+
+(defun emacspire-spelling--prog-on ()
+  "Turn Flyspell on in a programming buffer.
+Only comments and strings are checked there."
+  (emacspire-spelling--with-locale #'flyspell-prog-mode))
+
 (defun emacspire-spelling--unhook ()
   "Stop turning Flyspell on in new buffers."
-  (remove-hook 'text-mode-hook #'flyspell-mode)
-  (remove-hook 'prog-mode-hook #'flyspell-prog-mode))
+  (remove-hook 'text-mode-hook #'emacspire-spelling--text-on)
+  (remove-hook 'prog-mode-hook #'emacspire-spelling--prog-on))
 
 (defun emacspire-spelling-setup ()
   "Turn spell checking on or off to match the config.
@@ -83,8 +103,8 @@ and on reload."
      (t
       (setq ispell-program-name program
             ispell-dictionary language)
-      (add-hook 'text-mode-hook #'flyspell-mode)
-      (add-hook 'prog-mode-hook #'flyspell-prog-mode)
+      (add-hook 'text-mode-hook #'emacspire-spelling--text-on)
+      (add-hook 'prog-mode-hook #'emacspire-spelling--prog-on)
       t))))
 
 (emacspire-spelling-setup)

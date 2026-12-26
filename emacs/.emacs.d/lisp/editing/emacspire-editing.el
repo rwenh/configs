@@ -49,9 +49,6 @@ Other files are left alone, as the git.auto-revert setting says."
 
 (add-hook 'find-file-hook #'emacspire-editing--auto-revert)
 
-(unless (emacspire-config-get "editing.smartparens" t)
-  (electric-pair-mode 1))
-
 (defun emacspire-editing--trim-on-save ()
   "Delete trailing whitespace before saving, when editing.trim-on-save is on.
 Markdown, Org and diff files keep it, because there it is content.
@@ -68,17 +65,34 @@ A failure is recorded and never stops the save."
   :init
   (setq undo-tree-auto-save-history nil))
 
+(declare-function smartparens-mode "smartparens")
+
 (use-package smartparens
-  :if (emacspire-config-get "editing.smartparens" t)
-  :hook ((prog-mode text-mode) . smartparens-mode)
-  :config
+  :commands (smartparens-mode))
+
+(with-eval-after-load 'smartparens
   (require 'smartparens-config nil t))
+
+(defun emacspire-editing--apply-pairing ()
+  "Use smartparens, or Emacs's electric pairs, as editing.smartparens says.
+Runs at load and on reload.  smartparens is hooked only when its package is
+installed, so a missing package never breaks a buffer."
+  (let ((on (emacspire-config-get "editing.smartparens" t)))
+    (electric-pair-mode (if on -1 1))
+    (dolist (hook '(prog-mode-hook text-mode-hook))
+      (if (and on (locate-library "smartparens"))
+          (add-hook hook #'smartparens-mode)
+        (remove-hook hook #'smartparens-mode)))))
+
+(emacspire-editing--apply-pairing)
+(add-hook 'emacspire-config-reload-hook #'emacspire-editing--apply-pairing)
 
 (use-package expand-region :commands er/expand-region)
 (use-package avy :commands avy-goto-char-timer)
 (use-package move-text :commands (move-text-up move-text-down))
 (use-package multiple-cursors :commands mc/mark-next-like-this)
 
+(emacspire-config-watch-for-restart "editing.surround")
 (use-package surround
   :if (emacspire-config-get "editing.surround" t)
   :bind-keymap ("M-'" . surround-keymap))

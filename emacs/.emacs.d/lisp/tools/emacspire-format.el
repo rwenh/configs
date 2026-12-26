@@ -67,12 +67,31 @@ formatters."
   (setq apheleia-log-only-errors
         (not (eq (emacspire-config-get "formatting.show-errors" 'errors) 'all))))
 
+(declare-function apheleia-mode "apheleia")
+
+(defun emacspire-format--apply ()
+  "Format on save as formatting.on-save says, and keep the formatter table current.
+Runs at load and on reload.  The save hook is added only when apheleia is
+installed, so a missing package never breaks a buffer."
+  (let ((on (emacspire-config-get "formatting.on-save" t)))
+    (if (and on (locate-library "apheleia"))
+        (add-hook 'prog-mode-hook #'apheleia-mode)
+      (remove-hook 'prog-mode-hook #'apheleia-mode))
+    (when (featurep 'apheleia)
+      (emacspire-format--configure)
+      (unless on
+        (dolist (buffer (buffer-list))
+          (with-current-buffer buffer
+            (when (bound-and-true-p apheleia-mode)
+              (apheleia-mode -1))))))))
+
 (use-package apheleia
   :commands (apheleia-format-buffer apheleia-mode)
-  :hook (prog-mode . apheleia-mode)
-  :if (emacspire-config-get "formatting.on-save" t)
   :config
-  (emacspire-format--configure))
+  (emacspire-format--apply))
+
+(emacspire-format--apply)
+(add-hook 'emacspire-config-reload-hook #'emacspire-format--apply)
 
 (provide 'emacspire-format)
 ;;; emacspire-format.el ends here

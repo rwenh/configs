@@ -17,10 +17,13 @@
 (declare-function vterm "vterm")
 
 ;; Set before vterm loads: its own definitions keep these values.
-(setq vterm-max-scrollback
-      (emacspire-config-get "terminal.max-scrollback" 100000)
-      vterm-kill-buffer-on-exit
-      (emacspire-config-get "terminal.kill-buffer-on-exit" t))
+(defun emacspire-terminal--apply ()
+  "Set the vterm options from config.yml.  Runs at load and on reload."
+  (setq vterm-max-scrollback (emacspire-config-get "terminal.max-scrollback" 100000)
+        vterm-kill-buffer-on-exit (emacspire-config-get "terminal.kill-buffer-on-exit" t)))
+
+(emacspire-terminal--apply)
+(add-hook 'emacspire-config-reload-hook #'emacspire-terminal--apply)
 
 (defun emacspire-terminal--require-enabled ()
   "Stop with a clear message unless terminals are enabled."

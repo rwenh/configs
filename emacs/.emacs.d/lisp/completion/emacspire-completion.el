@@ -28,14 +28,29 @@
   "Return `completion-styles' for FUZZY matching: Orderless with basic, or plain."
   (if fuzzy '(orderless basic) '(basic partial-completion)))
 
+(defun emacspire-completion--apply ()
+  "Set the completion options from config.yml.  Runs at load and on reload.
+These are read as completion runs, so a change takes effect at once."
+  (let ((fuzzy (emacspire-config-get "completion.fuzzy-matching" t))
+        (height (emacspire-config-get "completion.popup-height" 16)))
+    (setq vertico-count height
+          vertico-cycle t
+          completion-styles (emacspire-completion-styles fuzzy)
+          completion-category-defaults nil
+          completion-category-overrides '((file (styles partial-completion)))
+          corfu-auto t
+          corfu-auto-delay (emacspire-config-get "completion.delay" 0.15)
+          corfu-auto-prefix (emacspire-config-get "completion.auto-prefix" 1)
+          corfu-count height
+          corfu-preview-current (emacspire-config-get "completion.preview" t)
+          corfu-cycle t)))
+
 (savehist-mode 1)
 (setq savehist-file (expand-file-name "history" emacspire-var-directory))
 
 (use-package vertico
   :demand t
   :config
-  (setq vertico-count (emacspire-config-get "completion.popup-height" 16)
-        vertico-cycle t)
   (vertico-mode 1))
 
 (use-package vertico-directory
@@ -44,12 +59,7 @@
   :hook (rfn-eshadow-update-overlay . vertico-directory-tidy))
 
 (use-package orderless
-  :demand t
-  :config
-  (setq completion-styles
-        (emacspire-completion-styles (emacspire-config-get "completion.fuzzy-matching" t))
-        completion-category-defaults nil
-        completion-category-overrides '((file (styles partial-completion)))))
+  :demand t)
 
 (use-package marginalia
   :demand t
@@ -78,15 +88,11 @@
 
 (use-package corfu
   :demand t
-  :init
-  (setq corfu-auto t
-        corfu-auto-delay (emacspire-config-get "completion.delay" 0.15)
-        corfu-auto-prefix (emacspire-config-get "completion.auto-prefix" 1)
-        corfu-count (emacspire-config-get "completion.popup-height" 16)
-        corfu-preview-current (emacspire-config-get "completion.preview" t)
-        corfu-cycle t)
   :config
   (global-corfu-mode 1))
+
+(emacspire-completion--apply)
+(add-hook 'emacspire-config-reload-hook #'emacspire-completion--apply)
 
 (use-package cape
   :demand t

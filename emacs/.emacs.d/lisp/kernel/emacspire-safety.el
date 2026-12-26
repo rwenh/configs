@@ -17,7 +17,6 @@
 (defvar gnutls-min-prime-bits)
 (defvar tls-checktrust)
 (defvar network-security-level)
-(defvar package-check-signature)
 (defvar auth-sources)
 (defvar custom-file)
 (defvar user-init-file)
@@ -26,15 +25,13 @@
   "Apply the security section of config.yml.  Idempotent.  Return t."
   (let ((verify (emacspire-config-get "security.tls-verify" t))
         (prime-bits (emacspire-config-get "security.tls-min-prime-bits" 3072))
-        (signatures (emacspire-config-get "security.package-signatures" 'require))
         (level (emacspire-config-get "security.network-security-level" 'high))
         (sources (emacspire-config-get "security.auth-sources" nil)))
     (when (require 'gnutls nil t)
       (setq gnutls-verify-error verify
             gnutls-min-prime-bits prime-bits))
     (setq tls-checktrust verify
-          network-security-level level
-          package-check-signature (if (eq signatures 'require) t 'allow-unsigned))
+          network-security-level level)
     (require 'auth-source)
     (setq auth-sources sources)
     t))
@@ -60,10 +57,14 @@ Return a list of (STATUS . TEXT), where STATUS is `ok', `warn' or `fail'."
           items)
     ;; straight.el installs packages from git and never reads
     ;; `package-check-signature', which belongs to package.el.  No setting can
-    ;; make a signature check pass here, so the audit says what is really
-    ;; verified instead of reporting a policy that has no effect.
-    (push (cons 'warn "Signatures: not verified; straight.el installs from git. Integrity rests on the pinned bootstrap commit and emacspire.lock.el")
+    ;; make a signature check pass here, so this is information, not a warning:
+    ;; it stays true on every machine, and a permanent warning teaches people to
+    ;; ignore the health report.
+    (push (cons 'info "Signatures: not verified; straight.el installs from git. Integrity rests on the pinned bootstrap commit and emacspire.lock.el")
           items)
+    (unless (eq (emacspire-config-get "security.package-signatures" 'require) 'require)
+      (push (cons 'info "security.package-signatures is set, but straight.el never reads it, so it has no effect")
+            items))
     (push (if (cl-some (lambda (source)
                          (and (stringp source) (string-match-p "\\.\\(gpg\\|age\\)\\'" source)))
                        (and (boundp 'auth-sources) auth-sources))
@@ -98,6 +99,8 @@ Return a list of (STATUS . TEXT), where STATUS is `ok', `warn' or `fail'."
         (insert (format "  [%-4s] %s\n" (upcase (symbol-name (car item))) (cdr item))))
       (special-mode))
     (pop-to-buffer (current-buffer))))
+
+(add-hook 'emacspire-config-reload-hook #'emacspire-safety-apply)
 
 (provide 'emacspire-safety)
 ;;; emacspire-safety.el ends here

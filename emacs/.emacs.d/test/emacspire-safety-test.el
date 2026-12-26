@@ -9,12 +9,25 @@
 (defvar package-check-signature)
 
 (ert-deftest emacspire-safety-audit-never-claims-signatures-are-verified ()
-  (dolist (value '(t allow-unsigned nil))
-    (let* ((package-check-signature value)
-           (item (cl-find-if (lambda (r) (string-match-p "not verified" (cdr r)))
-                             (emacspire-safety-audit))))
-      (should item)
-      (should (eq 'warn (car item))))))
+  "The signature line says the truth, as information, not as a permanent warning."
+  (let ((item (cl-find-if (lambda (r) (string-match-p "not verified" (cdr r)))
+                          (emacspire-safety-audit))))
+    (should item)
+    (should (eq 'info (car item)))))
+
+(ert-deftest emacspire-safety-signature-setting-is-reported-as-having-no-effect ()
+  (let ((file (emacspire-test-write-file "security:\n  package-signatures: allow-unsigned\n")))
+    (unwind-protect
+        (emacspire-test-with-environment nil
+          (emacspire-config-load file)
+          (should (eq 'info (car (cl-find-if (lambda (r) (string-match-p "no effect" (cdr r)))
+                                             (emacspire-safety-audit))))))
+      (delete-file file)
+      (emacspire-config-load (expand-file-name "config.yml" emacspire-test-root))
+      (emacspire-safety-apply))))
+
+(ert-deftest emacspire-safety-the-policy-is-re-applied-on-reload ()
+  (should (memq #'emacspire-safety-apply emacspire-config-reload-hook)))
 
 (ert-deftest emacspire-safety-apply-enforces-the-configured-policy ()
   (let ((file (emacspire-test-write-file
@@ -23,7 +36,9 @@
         (emacspire-test-with-environment nil
           (emacspire-config-load file)
           (should (emacspire-safety-apply))
-          (should (eq t package-check-signature)))
+          (should (emacspire-safety-apply))
+          (should-not (cl-find-if (lambda (r) (string-match-p "no effect" (cdr r)))
+                                  (emacspire-safety-audit))))
       (delete-file file))))
 
 (ert-deftest emacspire-safety-apply-can-relax-signatures-explicitly ()
@@ -32,7 +47,8 @@
         (emacspire-test-with-environment nil
           (emacspire-config-load file)
           (emacspire-safety-apply)
-          (should (eq 'allow-unsigned package-check-signature)))
+          (should (cl-find-if (lambda (r) (string-match-p "no effect" (cdr r)))
+                              (emacspire-safety-audit))))
       (delete-file file)
       (emacspire-config-load (expand-file-name "config.yml" emacspire-test-root))
       (emacspire-safety-apply))))

@@ -20,9 +20,16 @@
   "Offer tempel templates in this buffer."
   (add-hook 'completion-at-point-functions #'tempel-expand nil t))
 
-(when (emacspire-config-get "completion.snippets" t)
-  (add-hook 'prog-mode-hook #'emacspire-snippets--enable)
-  (add-hook 'text-mode-hook #'emacspire-snippets--enable))
+(defun emacspire-snippets--apply ()
+  "Offer templates in code and text buffers, as completion.snippets says.
+Runs at load and on reload, so turning snippets off takes effect at once."
+  (dolist (hook '(prog-mode-hook text-mode-hook))
+    (if (emacspire-config-get "completion.snippets" t)
+        (add-hook hook #'emacspire-snippets--enable)
+      (remove-hook hook #'emacspire-snippets--enable))))
+
+(emacspire-snippets--apply)
+(add-hook 'emacspire-config-reload-hook #'emacspire-snippets--apply)
 
 (provide 'emacspire-snippets)
 ;;; emacspire-snippets.el ends here

@@ -96,14 +96,25 @@ A failure is recorded and never stops the buffer from opening."
   :init
   (add-hook 'xref-backend-functions #'dumb-jump-xref-activate t))
 
+(defun emacspire-lsp--apply ()
+  "Set the lsp-mode options from config.yml.  Runs at load and on reload.
+These are variables lsp-mode reads as it runs.  Choosing the client, and turning
+diagnostics on or off, is decided at startup and needs a restart."
+  (setq lsp-keymap-prefix "C-c e"
+        lsp-idle-delay (emacspire-config-get "lsp.idle-delay" 0.3)
+        lsp-file-watch-threshold (emacspire-config-get "lsp.file-watch-threshold" 1000)
+        lsp-inlay-hint-enable (emacspire-config-get "lsp.inlay-hints" t)))
+
+(emacspire-lsp--apply)
+(add-hook 'emacspire-config-reload-hook #'emacspire-lsp--apply)
+(emacspire-config-watch-for-restart "lsp.backend")
+(emacspire-config-watch-for-restart "lsp.diagnostics-provider")
+
 (when (eq (emacspire-lsp-backend) 'lsp-mode)
   (use-package lsp-mode
     :commands (lsp lsp-deferred lsp-rename lsp-execute-code-action)
     :init
-    (setq lsp-keymap-prefix "C-c e"
-          lsp-idle-delay (emacspire-config-get "lsp.idle-delay" 0.3)
-          lsp-file-watch-threshold (emacspire-config-get "lsp.file-watch-threshold" 1000)
-          lsp-inlay-hint-enable (emacspire-config-get "lsp.inlay-hints" t)))
+    (emacspire-lsp--apply))
   (use-package flycheck
     :if (eq (emacspire-config-get "lsp.diagnostics-provider" 'flycheck) 'flycheck)
     :commands (flycheck-mode flycheck-list-errors)
