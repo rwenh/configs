@@ -59,6 +59,19 @@ let s:home    = expand('~/.vim')
 let mapleader      = ' '
 let maplocalleader = ','
 
+" Platform, detected once. before.vim and section 2 both read g:vimspire_os.
+function! s:DetectOs() abort
+  if has('mac') || has('macunix')
+    return 'macos'
+  endif
+  if has('wsl') || (filereadable('/proc/version')
+    \ && get(readfile('/proc/version', '', 1), 0, '') =~? 'microsoft')
+    return 'wsl'
+  endif
+  return has('unix') ? 'linux' : 'other'
+endfunction
+let g:vimspire_os = get(g:, 'vimspire_os', s:DetectOs())
+
 " Hook 1 of 2. Runs before any default is read, so it can override the flags below.
 if filereadable(s:home . '/local/before.vim')
   execute 'source ' . fnameescape(s:home . '/local/before.vim')
@@ -178,11 +191,9 @@ endfunction
 " Detected once at startup. Nothing is installed or required here.
 " =============================================================================
 
-let s:is_mac = has('mac') || has('macunix')
-let s:is_wsl = has('wsl') || (filereadable('/proc/version')
-  \ && get(readfile('/proc/version', '', 1), 0, '') =~? 'microsoft')
-
-let s:platform    = s:is_mac ? 'macos' : s:is_wsl ? 'wsl' : has('unix') ? 'linux' : 'other'
+" Platform comes from section 0, so it is detected only once.
+let s:platform = g:vimspire_os
+let s:is_mac   = s:platform ==# 'macos'
 " $WAYLAND_DISPLAY alone is not a display here: Vim's + register uses X11 only,
 " so a Wayland-only session must fall through to a tool such as wl-copy.
 let s:has_display = !empty($DISPLAY) || s:is_mac
@@ -275,6 +286,9 @@ endfunction
 
 " --- Report what is missing. Shown by :Vimspire doctor, never at startup ---
 function! s:ReportEnvironment() abort
+  if isdirectory(s:home . '/local/os')
+    call s:Report('warn', '~/.vim/local/os/ is no longer read: move its settings into before.vim')
+  endif
   if !s:want_node
     call s:Report('warn', 'node not found: LSP (coc.nvim) and markdown preview are off')
   endif
@@ -459,6 +473,26 @@ function! s:LargeFileGuard() abort
     setlocal nowrap nocursorline norelativenumber
   endif
 endfunction
+
+" context.vim keeps its state per window, not per buffer. A big buffer switches it
+" off in its window. A normal buffer shown there later switches it back on, but
+" only a window that this function turned off.
+function! s:ContextForBuffer() abort
+  if get(b:, 'vimspire_big', 0)
+    silent! ContextDisableWindow
+    let w:vimspire_ctx_off = 1
+  elseif get(w:, 'vimspire_ctx_off', 0)
+    silent! ContextEnableWindow
+    let w:vimspire_ctx_off = 0
+  endif
+endfunction
+
+augroup VimspireContext
+  autocmd!
+  autocmd BufWinEnter * call s:ContextForBuffer()
+  " context.vim activates at VimEnter and clears window state, so apply again after it
+  autocmd VimEnter * ++once call timer_start(0, {-> s:ContextForBuffer()})
+augroup END
 
 " context.vim switches per window, not per buffer. A big buffer turns it off in its
 " window, and a normal buffer shown there later turns it back on.
@@ -770,6 +804,7 @@ let g:matchup_matchparen_hi_surround_always = 1
 let g:matchup_motion_enabled                = 1
 let g:matchup_text_obj_enabled              = 1
 
+" context.vim reads these exact names. A misspelt name is ignored without a warning.
 let g:context_enabled            = 1
 let g:context_max_height         = 5
 let g:context_filetype_blacklist = ['fern', 'startify', 'help', 'qf', 'dbui', 'floaterm', 'undotree']
@@ -887,9 +922,9 @@ if g:vimspire_ale
     \ 'rust':       ['cargo']
     \ }
   " Trailing whitespace is left to the built-in strip on save, which keeps markdown,
-" diff, gitcommit and cobol (s:keep_trailing). trim_whitespace here would strip the
-" two trailing spaces that make a Markdown hard line break.
-let g:ale_fixers = {
+  " diff, gitcommit and cobol (s:keep_trailing). trim_whitespace here would strip the
+  " two trailing spaces that make a Markdown hard line break.
+  let g:ale_fixers = {
     \ '*':          ['remove_trailing_lines'],
     \ 'python':     ['black', 'isort'],
     \ 'javascript': ['prettier', 'eslint'],

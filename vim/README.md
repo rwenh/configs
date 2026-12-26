@@ -1,66 +1,41 @@
 # Vimspire
 
-A generic Vim configuration in one file (`.vimrc`), with small local hook files for machine- and OS-specific settings. Each feature is wired only when the tool it needs is installed, so a bare machine starts cleanly and a fully equipped one gets everything.
+A generic Vim configuration in one file (`.vimrc`), with two small hook files for your own machine settings. Each feature loads only when the tool it needs is installed, so a bare machine starts cleanly and a fully equipped one gets its features. ALE and the debugger stay off until you set their flags.
 
-> **Status:** Tested in Vim 9.1 on Linux. The hook files ran with simulated
-environments, and a headless startup on a clean profile with the full plugin set
-produced no errors. Not yet tested: interactive use (coc and its language
-servers, clipboard on a desktop), WSL, and macOS. Native Windows is not
-supported; see [Platforms](#platforms). The items under
-[Known limits](#known-limits) are trade-offs and setup steps, not open bugs.
-If something fails, run `:messages` and note the first error and its line
-number.
+> **Status:** Tested in Vim 9.1 on Linux, headless: startup prints no messages and `:Vimspire doctor` reports no problems. Sticky context was also checked in tmux. Not yet tested: interactive coc use, desktop clipboard, SSH, WSL and macOS. If something fails, run `:messages` and note the first error and its line number.
 
-## Platforms
+## Quick start
 
-| Platform | Status | Clipboard |
-|---|---|---|
-| Linux | Supported | Wayland or X11 tools, or Vim's own register |
-| WSL | Supported | `clip.exe`, or Vim's own register under WSLg |
-| macOS | Supported, untested | `pbcopy`, or Vim's own register |
-| Native Windows | Not supported. The vimrc stops early and prints a message. |
-Windows Vim reads `_vimrc` and `vimfiles`, not `~/.vimrc` and `~/.vim`, and the
-clipboard fallback runs through `sh`. Run Vim inside WSL. |
+You need Vim 9.1 (other versions are untested), git and curl. Icons need a Nerd Font; on WSL, install it on Windows and select it in your terminal profile.
 
-## Files
+1. Copy `.vimrc` to `~/.vimrc`.
+2. Create the hook folder and copy the two hooks into it, from the project folder:
 
-```
-~/.vimrc                      the configuration: .vimrc from this project, unchanged
-~/.vim/local/before.vim       hook 1: your flags, and OS selection
-~/.vim/local/os/linux.vim     loaded by before.vim on Linux
-~/.vim/local/os/macos.vim     loaded by before.vim on macOS
-~/.vim/local/os/wsl.vim       loaded by before.vim on WSL
-~/.vim/local/after.vim        hook 2: your mappings and autocommands
-```
+   ```bash
+   mkdir -p ~/.vim/local
+   cp before.vim after.vim ~/.vim/local/
+   ```
 
-Created automatically:
+3. Open Vim, run `:PlugInstall`, then restart Vim.
+4. Check the setup with `:Vimspire doctor` (missing tools and closed gates) and `:Vimspire info` (versions, clipboard mode, theme).
+5. Try it: `gd` on a definition (needs Node.js and a language server), `F5` in a runnable file, and `<leader>yy` on a line, then paste into another app.
 
-| Path | Created by |
-|---|---|
-| `~/.vim/{swap,backup,undo,tags,sessions,db_ui}` | `.vimrc`, on start |
-| `~/.vim/autoload/plug.vim`, `~/.vim/plugged/` | vim-plug, on first start |
-| `~/.vim/plugin-lock.vim` | `:Vimspire lock` |
+Coc installs its extensions on the first start after `:PlugInstall`. If `gd` still does nothing after a restart, see [Troubleshooting](#troubleshooting).
 
-## Requirements
+## Optional tools
 
-- Vim 8.2+ (9.0+ recommended), Git, and curl
-- A Nerd Font for icons. On WSL, install it on Windows and select it in your terminal profile.
-
-Optional tools, each enabling one feature. Install only the ones for features
-you use. `:Vimspire doctor` lists what is missing and what it switches off.
+Each tool enables one feature. Install only the ones you use; `:Vimspire doctor` shows what is missing.
 
 | Tool | Enables |
 |---|---|
-| Node.js and npm | Language servers (coc.nvim), Markdown preview |
+| Node.js and npm | coc.nvim language servers, Markdown preview |
 | Universal Ctags | Tags and Tagbar |
-| ripgrep | `:Rg` and fast grep |
+| ripgrep | `:Rg`, and a faster `grep` (plain grep otherwise) |
 | fzf and bat | fzf pickers and previews |
 | Go | Go tooling |
 | tmux | Window names and pane navigation |
 | vint | `:Vimspire lint` |
-| A clipboard tool | Yanks reach other apps; see [Clipboard](#clipboard) |
-
-Install with your package manager:
+| A clipboard tool | Yanks reach other apps (see [Clipboard](#clipboard)) |
 
 ```bash
 # Arch / EndeavourOS
@@ -73,82 +48,33 @@ sudo apt install git curl nodejs npm ripgrep fzf bat universal-ctags wl-clipboar
 brew install git node ripgrep fzf bat universal-ctags
 ```
 
-`wl-clipboard` provides `wl-copy` and `wl-paste`. Install it on Wayland
-sessions, and `xclip` on X11. On a Wayland session with no XWayland, `:Vimspire
-doctor` warns when `wl-copy` is missing. Confirm Ctags is Universal Ctags with
-`ctags --version`.
+Use `wl-clipboard` on Wayland and `xclip` on X11. Confirm that Ctags is Universal Ctags with `ctags --version`.
 
-## Install
+## Platforms
 
-1. Copy `.vimrc` to `~/.vimrc`.
-2. Create the local folder: `mkdir -p ~/.vim/local/os`
-3. Copy `before.vim` and `after.vim` to `~/.vim/local/`. Copy the three OS files to `~/.vim/local/os/`. Only the file for the current OS loads, so copying all three to every machine is safe.
-4. Open Vim, run `:PlugInstall`, then restart Vim.
-5. Run `:Vimspire doctor`, `:Vimspire info`, and `:echo has('clipboard')`.
-6. Test:
-   - `gd` on a definition in a Python, TypeScript, Go, Rust, or C file. This needs Node.js and the language server.
-   - `F5` in a runnable file.
-   - `<leader>yy` on a line, then paste it into another app. The `<leader>y`
-      keys exist only when a clipboard mode is found; see
-      [Clipboard](#clipboard).
-
-Coc installs its extensions on the first start after `:PlugInstall`. If `gd` still does nothing after a restart, see [Troubleshooting](#troubleshooting).
-
-## Load order
-
-1. Section 0 reads `~/.vim/local/before.vim` (hook 1). That file selects and loads its OS file. Then each flag gets its default, unless it is already set.
-2. Sections 1 and 2 set up the keymap registry, which-key, and environment detection: platform, tools, clipboard, theme, and databases.
-3. Sections 3 to 5 set options, editor behaviour, and plugin settings.
-4. Section 6 declares the plugins whose gates are open, then calls `plug#end()`.
-5. Sections 7 to 11 set filetypes, appearance, coc, keymaps, and commands.
-6. Section 12 reads `~/.vim/local/after.vim` (hook 2) and records startup time.
-
-## Configuration map
-
-`.vimrc` is written in thirteen sections (0 to 12), each with a banner. Above
-section 0, a short guard stops the file with a message on native Windows.
-
-| Section | Contents |
-|---|---|
-| 0 | Flags and hook 1 |
-| 1 | Reporting, keymap registry, which-key tree |
-| 2 | Environment: platform, tools, clipboard, themes, databases |
-| 3 | Options |
-| 4 | Behaviour: helpers and autocommands |
-| 5 | Plugin settings, read before `plug#end()` |
-| 6 | Plugin table and vim-plug bootstrap |
-| 7 | Filetypes: indent and format rules, as data |
-| 8 | Appearance: colourscheme and statusline |
-| 9 | Language intelligence: coc.nvim |
-| 10 | Keymaps, each declared once |
-| 11 | Commands and runners |
-| 12 | Hook 2 and startup timing |
-
-Plugins load through gates. A gate that is closed means the plugin is never declared, so it neither loads nor errors:
-
-| Gate | Opens when | Enables |
+| Platform | Status | Clipboard |
 |---|---|---|
-| always | Always | Core plugins, editing aids, terminal, tests, REST, databases |
-| node | `node` is on PATH | Markdown preview |
-| coc | `node` is on PATH | coc.nvim, vim-snippets, and the coc keys: `gd`,
-`gy`, `gi`, `gr`, `K`, `]g`, `[g`, `<leader>c` |
-| go | `go` is on PATH | vim-go |
-| git | `git` is on PATH | fugitive, gitgutter, GV, diffconflicts, `:Git` keys |
-| fzf | `fzf` is on PATH | fzf.vim pickers |
-| ctags | Universal Ctags is on PATH | gutentags, Tagbar |
-| nerd | `g:vimspire_nerd_font` is 1 | Icons and powerline separators |
-| ale | `g:vimspire_ale` is 1 | ALE linting and fixing |
-| debug | `g:vimspire_debug` is 1 | vimspector and its keys |
+| Linux | Tested, headless | Wayland or X11 tools, or Vim's own register |
+| WSL | Untested | `clip.exe`, or Vim's own register under WSLg |
+| macOS | Untested | `pbcopy`, or Vim's own register |
+| Native Windows | Not supported | None |
 
-coc.nvim also needs its plugin installed. `:Vimspire doctor` shows each gate as on or off.
+Native Windows Vim reads `_vimrc` and `vimfiles`, not `~/.vimrc` and `~/.vim`. The vimrc stops early with a message there, so run Vim inside WSL instead.
+
+## Files
+
+```
+~/.vimrc                      the configuration: this project's .vimrc, unchanged
+~/.vim/local/before.vim       hook 1: your flags and per-platform settings
+~/.vim/local/after.vim        hook 2: your mappings and autocommands
+vimspire/tests/smoke.sh       smoke test; run from vimspire/ (see Tests)
+```
+
+Vimspire also creates `~/.vim/{swap,backup,undo,tags,sessions,db_ui}` on start, `~/.vim/autoload/plug.vim` and `~/.vim/plugged/` on first start (vim-plug), and `~/.vim/plugin-lock.vim` when you run `:Vimspire lock`.
 
 ## Configuration
 
-Set flags in `~/.vim/local/before.vim`. Vimspire keeps any value you set there.
-Flags are read at startup, and `:Vimspire reload` re-reads them, but plugin
-changes need a restart. Put your own mappings and autocommands in `after.vim`,
-with a comment for each mapping, and do not reuse a key that `:Vimspire keys`
-lists. Example:
+Set flags in `~/.vim/local/before.vim`. Vimspire keeps any value you set there. Flags are read at startup. `:Vimspire reload` re-reads them, but plugin changes need a restart.
 
 ```vim
 " ~/.vim/local/before.vim
@@ -156,85 +82,66 @@ let g:vimspire_ale     = 1
 let g:vimspire_runners = {'python': {'run': 'python3.12 {fp}'}}
 ```
 
-Per-OS files in `~/.vim/local/os/` set defaults only. `before.vim` loads them
-first and then reads your settings, so a value you set in `before.vim` wins over
-them.
+Put your own mappings and autocommands in `after.vim`. Comment each mapping, and do not reuse a key that `:Vimspire keys` lists.
+
+Platform-specific settings go in `before.vim`, guarded by `g:vimspire_os`. Vimspire sets it in section 0, before `before.vim` is read, to `'linux'`, `'wsl'`, `'macos'` or `'other'`. Set it with `vim --cmd` to override. `before.vim` has commented WSL and macOS examples.
+
+**Upgrading from the per-OS files:** `~/.vim/local/os/` is no longer read. Move its settings into `before.vim`, then delete the folder. `:Vimspire doctor` warns while it exists.
 
 | Flag | Default | Effect |
 |---|---|---|
-| `g:vimspire_theme` | `catppuccin_mocha` | Colourscheme. `$VIMSPIRE_THEME` sets the default. |
-| `g:vimspire_clipboard` | `'auto'` | `'auto'`, `'mirror'`, or `'none'`. See [Clipboard](#clipboard). |
+| `g:vimspire_theme` | `catppuccin_mocha` | Colourscheme; `$VIMSPIRE_THEME` sets the default. Also `catppuccin_macchiato`, `catppuccin_frappe`, `catppuccin_latte`, `gruvbox`, `onedark`, `default`. |
+| `g:vimspire_clipboard` | `'auto'` | `'auto'`, `'mirror'` or `'none'`. See [Clipboard](#clipboard). |
 | `g:vimspire_nerd_font` | `1` | Icons and powerline separators |
 | `g:vimspire_ale` | `0` | ALE linting and fixing |
-| `g:vimspire_debug` | `0` | vimspector, and startup messages |
+| `g:vimspire_debug` | `0` | vimspector and its keys; also shows the startup time |
 | `g:vimspire_format_on_save` | `0` | Format with coc on save |
 | `g:vimspire_strip_whitespace` | `1` | Remove trailing spaces on save |
 | `g:vimspire_session_autoload` | `0` | Reopen the last session at startup |
 | `g:vimspire_tmux_rename` | `1` | Name the tmux window after the file |
 | `g:vimspire_ctags` | `'ctags'` | Ctags executable |
 | `g:vimspire_root_markers` | VCS and project files | What marks a project root |
-| `g:vimspire_runners` | `{}` | F5–F8 overrides, by filetype. An entry replaces the default for that filetype. |
-| `g:vimspire_big_file` | `500 * 1024` | Above this size, context, matchup, gitgutter, and coc turn off |
-| `g:vimspire_huge_file` | `10 * 1024 * 1024` | Above this size, swap and undo
-also turn off, along with wrap, the cursor line, and relative numbers |
+| `g:vimspire_runners` | `{}` | F5–F8 overrides by filetype; an entry replaces the default for that filetype |
+| `g:vimspire_big_file` | `500 * 1024` | Above this size, context, matchup, gitgutter and coc turn off |
+| `g:vimspire_huge_file` | `10 * 1024 * 1024` | Above this size, swap and undo also turn off, along with wrap, the cursor line and relative numbers |
 | `g:vimspire_slow_ms` | `150` | Startup time above which `:Vimspire doctor` warns |
-
-Themes: `catppuccin_mocha`, `catppuccin_macchiato`, `catppuccin_frappe`, `catppuccin_latte`, `gruvbox`, `onedark`, `default`.
+| `g:vimspire_os` | detected | Platform, as described above |
 
 ## Clipboard
 
-Vimspire picks one mode at startup, in this order:
+Vimspire picks one mode at startup:
 
 1. If `g:vimspire_clipboard` is `'none'`, the mode is **none**.
-2. Unless the setting is `'mirror'`, Vim has `+clipboard`, and `$DISPLAY` is set or the platform is macOS, the mode is **system**. The `+` and `*` registers use Vim's own clipboard.
-3. Otherwise the first tool found is used, in this order: `clip.exe` (WSL),
-`pbcopy` (macOS), `wl-copy` (Wayland, which needs `$WAYLAND_DISPLAY`), then
-`xclip` and `xsel` (X11, which need `$DISPLAY`). The mode is **mirror**.
+2. Otherwise, if the setting is not `'mirror'`, Vim has `+clipboard`, and `$DISPLAY` is set (or the platform is macOS), the mode is **system**. The `+` and `*` registers use Vim's own clipboard.
+3. Otherwise, the first tool found is used: `clip.exe` (WSL), `pbcopy` (macOS), `wl-copy` (needs `$WAYLAND_DISPLAY`), or `xclip` and `xsel` (need `$DISPLAY`). The mode is **mirror**.
 4. Otherwise the mode is **none**, and yanks stay inside Vim.
 
-To check your setup:
+Check it with `:Vimspire info` (the mode), `:echo has('clipboard')` (prints `1` when Vim has clipboard support), and a `<leader>yy` yank pasted into another app.
 
-- `:Vimspire info` shows the selected mode.
-- `:echo has('clipboard')` prints `1` when Vim has clipboard support compiled in.
-- Yank with `<leader>yy` and paste into another application.
+- **Wayland without XWayland:** Vim's `+` register talks only to X11, so system mode never applies without `$DISPLAY`. Vimspire uses mirror mode through `wl-copy` if it is installed, and none otherwise.
+- **WSL (untested):** under WSLg with `+clipboard`, Vim's own register is used, so pastes do not start PowerShell. Without WSLg, yanks go through `clip.exe`, and each paste starts PowerShell.
+- **SSH (untested):** `ssh -X` with a Vim that has clipboard support gives system mode. Without forwarding, your local clipboard is not reached. Vimspire does not use OSC 52.
 
-To force mirror mode, set `let g:vimspire_clipboard = 'mirror'` in
-`before.vim`. Vimspire does not force it. On Linux the default is `'auto'`,
-which uses `wl-copy` on a Wayland session with no `$DISPLAY`, and Vim's own
-register when `$DISPLAY` is set and Vim has `+clipboard`.
+Set `let g:vimspire_clipboard = 'mirror'` in `before.vim` only if Vim's own register does not reliably reach your other apps.
 
-**Wayland without XWayland:** Vim's `+` register talks to X11 only, so a
-session with no `$DISPLAY` never gets system mode. Vimspire uses mirror mode
-through `wl-copy` when it is installed, and none otherwise. `:Vimspire doctor`
-warns when `wl-copy` is missing in this case.
-
-**WSL:** under WSLg, Vim's own register is used, and pastes are usually quicker. Without
-WSLg, yanks go through `clip.exe`, and each paste starts PowerShell. See
-[Known limits](#known-limits).
-
-Over SSH, the mode depends on what the remote machine has. `ssh -X` with a Vim that has clipboard support gives system mode. Without forwarding, your local clipboard is not reached. Vimspire does not use OSC 52.
-
-## Commands
+## Keys and commands
 
 | Command | Purpose |
 |---|---|
-| `:Vimspire doctor` | Missing tools and which features are on or off |
-| `:Vimspire keys` | Every binding and its description |
-| `:Vimspire info` | Versions, clipboard mode, theme, and tools |
+| `:Vimspire doctor` | Missing tools, closed gates and warnings |
+| `:Vimspire keys` | Every binding and its description (not `after.vim` or plugin mappings) |
+| `:Vimspire info` | Versions, clipboard mode, theme and tools |
 | `:Vimspire timing` | Startup time |
-| `:Vimspire lint` | Check this vimrc with vint |
-| `:Vimspire reload` | Re-read the vimrc and its flags. Plugin changes need a
-restart. |
+| `:Vimspire lint` | Lint this vimrc with vint |
+| `:Vimspire reload` | Re-read the vimrc and its flags |
 | `:Vimspire clean` | Close saved buffers that no window shows |
 | `:Vimspire root` | Move to the project root |
 | `:Vimspire lock` | Pin plugin commits to `~/.vim/plugin-lock.vim` |
 | `:Vimspire restore` | Check out the pinned commits |
 
-`:Vimspire help` lists these inside Vim. The older names still work: `:VimInfo`, `:LintConfig`, `:CleanBuffers`, `:ProjectRoot`, and `:ReloadConfig`.
+`:Vimspire help` lists these inside Vim. The older names still work: `:VimInfo`, `:LintConfig`, `:CleanBuffers`, `:ProjectRoot` and `:ReloadConfig`.
 
-## Keys
-
-Space is the leader. Pause after pressing it and which-key shows the groups.
+Space is the leader. Pause after pressing it and which-key shows the groups:
 
 | Prefix | Group |
 |---|---|
@@ -254,48 +161,78 @@ Space is the leader. Pause after pressing it and which-key shows the groups.
 
 Other keys:
 
-- `F5`–`F8` run, compile, build, and test.
-- `F1`–`F4` and `F10`–`F12` belong to the debugger, which needs `g:vimspire_debug`.
-- `Ctrl-h/j/k/l` move between Vim windows and tmux panes.
-- `Ctrl-\` toggles the terminal.
-- `]b` and `[b` step through file buffers. `]g` and `[g` step through coc
-diagnostics. `]h` and `[h` step through git hunks, when git is on PATH.
-- `gd`, `gy`, `gi`, `gr`, and `K` are coc navigation and hover.
-- `jk` or `kj` leave insert mode. `Alt-j` and `Alt-k` move lines.
+- `F5`–`F8`: run, compile, build, test.
+- `F1`–`F4` and `F10`–`F12`: the debugger, when `g:vimspire_debug` is 1.
+- `Ctrl-h/j/k/l`: move between Vim windows and tmux panes. `Ctrl-\`: toggle the terminal.
+- `]b` and `[b`: file buffers. `]g` and `[g`: coc diagnostics. `]h` and `[h`: git hunks.
+- `gd`, `gy`, `gi`, `gr`, `K`: coc navigation and hover.
+- `jk` or `kj`: leave insert mode. `Alt-j` and `Alt-k`: move lines. `]e` and `[e` also move lines (vim-unimpaired), so use `]g` and `[g` for diagnostics.
+- `H` and `zt` account for the sticky header, because context.vim remaps them. To keep Vim's own, set `let g:context_add_mappings = 0` in `before.vim`.
 
-`:Vimspire keys` lists every binding, including buffer-local ones. It does not
-list mappings from `after.vim` or from plugins.
+## Tests
+
+`tests/smoke.sh` checks a fresh install headlessly. It confirms that startup prints no messages, that every declared plugin installs, that no key is declared twice, that context.vim reads its blacklists, and that sticky context is off in a big buffer and on in a small one.
+
+Run it from the project folder:
+
+```bash
+cd /path/to/vimspire
+tests/smoke.sh                  # tests the .vimrc in this folder
+tests/smoke.sh path/to/.vimrc   # tests another .vimrc
+```
+
+- **Keep `tests/` in the project folder**, beside `.vimrc`, `before.vim` and `after.vim`. The script copies those three from the folder above `tests/`. It will not work from `~/.vim` or `~`, because your installed hooks live in `~/.vim/local/`.
+- **Cleanup:** the script builds a throwaway `HOME` in a temporary folder, so your `~/.vim` and the project folder are not changed. It deletes that folder when it exits, even if a check fails.
+- **Needs** network access (to clone vim-plug and run `:PlugInstall`), git and curl. The sticky-context check needs tmux and is skipped without it. It was run with Vim 9.1.
 
 ## Troubleshooting
 
-| Symptom | Check |
+| Symptom | Fix |
 |---|---|
-| Errors at startup | `:messages` |
-| A feature does nothing | `:Vimspire doctor` lists missing tools and closed gates |
-| Flags in `before.vim` do nothing | The file must be at `~/.vim/local/before.vim`. Check with `ls ~/.vim/local/`. |
+| Errors at startup | Run `:messages` |
+| A feature does nothing | Run `:Vimspire doctor` |
+| Flags in `before.vim` do nothing | Check the file is at `~/.vim/local/before.vim` (`ls ~/.vim/local/`) |
+| `~/.vim/local/os/` warning | Move its settings into `before.vim`, then delete the folder |
 | `gd` does nothing | Run `:CocInfo`, then confirm the language server is installed |
 | A key runs the wrong thing | `:Vimspire doctor` warns about keys declared twice |
-| Yanks do not reach other apps | `:echo has('clipboard')`, then `:Vimspire info`. Install `wl-clipboard` (Wayland) or `xclip` (X11). Set `g:vimspire_clipboard = 'mirror'` only if Vim's own register does not reach your apps. |
-| `<leader>y` keys are missing | No clipboard mode was found. `:Vimspire info` shows the mode. |
+| Yanks do not reach other apps | Run `:Vimspire info`; install `wl-clipboard` (Wayland) or `xclip` (X11). See [Clipboard](#clipboard). |
+| `<leader>y` keys are missing | No clipboard mode was found; `:Vimspire info` shows the mode |
 | A plugin change does nothing | Restart Vim. `:Vimspire reload` does not load plugins. |
-| `:MarkdownPreview` fails | Run `npm install` in `~/.vim/plugged/markdown-preview.nvim/app`. `:Vimspire doctor` lists this step while it is pending. |
-| A key from `after.vim` is missing from `:Vimspire keys` | Expected. See [Known limits](#known-limits). |
-| Native Windows stops with a message | Run Vim inside WSL. |
-| F5 says no run command | Add the filetype to `g:vimspire_runners` |
+| `:MarkdownPreview` fails | Run `npm install` in `~/.vim/plugged/markdown-preview.nvim/app`. Doctor lists this step while it is pending. |
+| A key from `after.vim` is missing from `:Vimspire keys` | Expected; `after.vim` mappings are not listed |
+| Native Windows stops with a message | Run Vim inside WSL |
+| F5 says there is no run command | Add the filetype to `g:vimspire_runners` |
 
 ## Known limits
 
-These are trade-offs and setup steps. Each item says what to do about it.
+- **WSL paste is untested and may be slow:** each paste starts PowerShell. Under WSLg, Vim's own register avoids that, so remove `'mirror'` from `before.vim` if you set it.
+- **Tags skip coc's languages.** With coc and Node.js present, gutentags leaves Python, JavaScript and TypeScript untagged, and Go, Rust and C-family when their language server is on PATH. JSON, YAML, GraphQL, CSV, Markdown and plain text are never tagged. Keep the defaults so tags and coc do not overlap. Editing `s:coc_servers` in `.vimrc` also changes which coc extensions get installed.
+- **Mappings in `after.vim`** are plain Vim mappings. They do not appear in `:Vimspire keys` and skip the duplicate-key check.
+- **The duplicate-key check covers only Vimspire's own bindings.** When you add a plugin, check its mappings against `:Vimspire keys` yourself.
+- **Markdown preview** needs its npm step, which vim-plug runs after `:PlugInstall`. If that fails, run it by hand. Skip it if you do not use `:MarkdownPreview`.
 
-- **Clipboard on Wayland without `wl-copy`.** Install `wl-clipboard` and leave `g:vimspire_clipboard` at `'auto'`. On a Wayland session with no `$DISPLAY`, `'auto'` uses `wl-copy`. Set `'mirror'` only if Vim's `+` register does not reliably reach your other apps. `:Vimspire doctor` warns when `wl-copy` is missing. See [Clipboard](#clipboard).
-- **WSL paste is slow.** Each paste starts PowerShell to read the clipboard, and copying out is fast. Accept it. Under WSLg, Vim's own register is used by default and is often quicker, so remove `'mirror'` from `before.vim` if you set it. `:Vimspire doctor` notes the PowerShell path.
-- **Native Windows is not supported.** Run Vim inside WSL. On native Windows, the vimrc stops early with a message.
-- **Plugin changes need a restart.** Restart Vim after `:PlugInstall` and after any change to the plugin table. `:Vimspire reload` re-reads settings only.
-- **Missing tools switch features off.** Install only the optional tools for the features you use. `:Vimspire doctor` lists what is off and why.
-- **Mappings in `after.vim` are plain Vim mappings.** They do not appear in `:Vimspire keys`, and they skip the duplicate-key check. Keep a comment for each one in `after.vim`, and do not reuse a key that `:Vimspire keys` lists.
-- **The duplicate-key check covers Vimspire's own bindings only.** Plugin mappings are not checked, so a clean `:Vimspire doctor` does not rule out a clash. When you add a plugin, check its mappings against `:Vimspire keys` yourself.
-- **Large files** (over `g:vimspire_big_file`, 500 KB by default) lose context, matchup, gitgutter, and coc. Over `g:vimspire_huge_file`, 10 MB by default, swap and undo are also off. Keep the defaults. Raise the thresholds in `before.vim` only if the shutoffs get in the way and your machine handles larger files comfortably.
-- **Tags skip coc's languages.** When coc is installed and Node.js is present, gutentags leaves these untagged: Python, JavaScript, and TypeScript (with their JSX and TSX variants) always, and Go, Rust, and C-family only when their language server is on PATH. Keep the defaults, so tags and coc do not cover the same languages. Edit `s:coc_servers` in `.vimrc` only if you want tags for a language coc handles. That edit also changes which coc extensions get installed.
-- **Markdown preview needs its npm step.** vim-plug runs `npm install` in `~/.vim/plugged/markdown-preview.nvim/app` after `:PlugInstall`. If that fails, run it by hand. `:Vimspire doctor` reports the step while it is pending. Skip it if you do not use `:MarkdownPreview`.
-- **`]e` and `[e`** move lines (vim-unimpaired), so they are not diagnostics.
-Use `]g` and `[g` for diagnostics, which need coc.
+## How it works
+
+`.vimrc` has 13 sections, numbered 0 to 12, each with a banner. The load order is:
+
+1. Section 0 detects the platform into `g:vimspire_os`, reads `before.vim` (hook 1), and gives each unset flag its default.
+2. Sections 1 and 2 set up the keymap registry, which-key, and environment detection: platform, tools, clipboard, theme and databases.
+3. Sections 3 to 5 set options, behaviour and plugin settings.
+4. Section 6 declares the plugins whose gates are open, then calls `plug#end()`.
+5. Sections 7 to 11 set filetypes, appearance, coc, keymaps and commands.
+6. Section 12 reads `after.vim` (hook 2) and records startup time.
+
+Plugins load through gates. A closed gate means the plugin is never declared, so it neither loads nor errors. `:Vimspire doctor` shows each gate as on or off, and coc.nvim also needs its plugin installed.
+
+| Gate | Opens when | Enables |
+|---|---|---|
+| always | Always | Core plugins, editing aids, terminal, tests, REST, databases |
+| node | `node` on PATH | Markdown preview |
+| coc | `node` on PATH | coc.nvim, vim-snippets, and the coc keys: `gd`, `gy`, `gi`, `gr`, `K`, `]g`, `[g`, `<leader>c` |
+| go | `go` on PATH | vim-go |
+| git | `git` on PATH | fugitive, gitgutter, GV, diffconflicts, `:Git` keys |
+| fzf | `fzf` on PATH | fzf.vim pickers |
+| ctags | Universal Ctags on PATH | gutentags, Tagbar |
+| nerd | `g:vimspire_nerd_font` is 1 | Icons and powerline separators |
+| ale | `g:vimspire_ale` is 1 | ALE linting and fixing |
+| debug | `g:vimspire_debug` is 1 | vimspector and its keys |

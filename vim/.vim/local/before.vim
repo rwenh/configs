@@ -1,27 +1,24 @@
 " =============================================================================
 "  ~/.vim/local/before.vim  ·  hook 1 of 2
 "  Sourced by ~/.vimrc (section 0), before any Vimspire default is read, so a
-"  value set here wins. The same file works on Linux, WSL and macOS: it picks
-"  one platform file from ~/.vim/local/os/ and sources it.
+"  value set here wins. g:vimspire_os already holds the platform: 'linux',
+"  'wsl', 'macos' or 'other'. Branch on it for settings that differ by OS.
 " =============================================================================
 scriptencoding utf-8
 
-" --- Platform file -----------------------------------------------------------
-" Sourced first, so the settings below override any default it sets. Optional:
-" a missing file is skipped without an error.
-let s:dir = expand('<sfile>:p:h')
-let s:os  = 'linux'
-if has('mac') || has('macunix')
-  let s:os = 'macos'
-elseif has('wsl') || (filereadable('/proc/version')
-  \ && get(readfile('/proc/version', '', 1), 0, '') =~? 'microsoft')
-  let s:os = 'wsl'
-endif
+" --- Per-platform settings (uncomment to use) --------------------------------
+" WSL: under WSLg, Vim's own + register is the default, and it is usually the
+" quicker paste. Without a display, yanks go through clip.exe, and each paste
+" starts PowerShell to read the clipboard. Leave g:vimspire_clipboard at 'auto'
+" under WSLg, and set 'mirror' only if you need the PowerShell path.
+" See the README's Known limits.
+" if g:vimspire_os ==# 'wsl'
+"   let g:vimspire_nerd_font = 1
+" endif
+" if g:vimspire_os ==# 'macos'
+"   let g:vimspire_nerd_font = 1
+" endif
 
-let s:os_file = s:dir . '/os/' . s:os . '.vim'
-if filereadable(s:os_file)
-  execute 'source ' . fnameescape(s:os_file)
-endif
 " --- Your settings, every machine (uncomment to change) ----------------------
 " Flags are read at startup. :Vimspire reload re-reads them, but a plugin change
 " needs a restart of Vim.
