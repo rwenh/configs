@@ -104,8 +104,7 @@ Each language file moves to `lisp/lang/emacspire-<name>.el`, and is shipped. A l
 | `environments` | unchanged, plus `environments.<name>.match` | Environments match whole words in the host name. |
 | (none) | `environment` | `auto`, or a fixed name. `EMACSPIRE_ENV` overrides it. |
 | `general.theme` in an environment | `environments.<name>.theme` | Read through `emacspire-config-env-get`. |
-| `security.package-signatures: allow-unsigned` | still accepted; reported as
-information | The default is now `require`. |
+| `security.package-signatures: allow-unsigned` | still accepted; reported as information | The default is now `require`. |
 | `performance.gc-threshold` | `performance.gc-threshold-mb` in `config.yml`
 (megabytes) | Was an Elisp `defcustom` in `custom.el`; reloads without a
 restart. |

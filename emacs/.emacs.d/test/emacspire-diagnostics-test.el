@@ -50,7 +50,7 @@
     (should-not (file-exists-p (emacspire-telemetry-log-file)))
     (emacspire-diagnostics-test--config "")))
 
-(ert-deftest emacspire-telemetry-rotates-a-log-that-is_too_large ()
+(ert-deftest emacspire-telemetry-rotates-a-log-that-is-too-large ()
   (let* ((dir (emacspire-test-temp-dir))
          (file (expand-file-name "boot.log" dir)))
     (with-temp-file file (insert (make-string 200 ?x)))

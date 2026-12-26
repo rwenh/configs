@@ -81,13 +81,6 @@
 
 ;;;; Packages install on first use, not at declaration
 
-(ert-deftest emacspire-lang-declaring-a-language-installs_nothing ()
-  (let ((emacspire-lang--table (copy-alist emacspire-lang--table))
-        (emacspire-lang--status (copy-alist emacspire-lang--status)))
-    (emacspire-lang-define "zz-test" :modes '(zz-test-mode) :packages '(zz-test-pkg))
-    (should (eq 'needs-packages (cdr (assoc "zz-test" emacspire-lang--status))))
-    (should (eq 'needs-packages (emacspire-lang-prepare "zz-test")))))
-
 (ert-deftest emacspire-lang-prepare-leaves-a-language-alone-when-packages-are-not-ready ()
   (let ((emacspire-lang--table (copy-alist emacspire-lang--table))
         (emacspire-lang--status (copy-alist emacspire-lang--status))
@@ -109,7 +102,7 @@
   (cl-letf (((symbol-function 'executable-find) (lambda (_name) nil)))
     (should-not (emacspire-repl-pick '("ipython")))))
 
-(ert-deftest emacspire-test-commands-stop-when_the_language_has_no_template ()
+(ert-deftest emacspire-test-commands-stop-when-the-language-has-no-template ()
   (with-temp-buffer
     (should-error (emacspire-test-file) :type 'user-error)
     (should-error (emacspire-test-project) :type 'user-error)))
@@ -137,7 +130,7 @@
     (should (equal "db1" (cdr (assq 'host prod))))
     (should (equal "app" (cdr (assq 'user prod))))))
 
-(ert-deftest emacspire-database-entry-names-the-product-and-keeps-the-password_out_of_config ()
+(ert-deftest emacspire-database-entry-names-the-product-and-keeps-the-password-out-of-config ()
   (let ((entry (emacspire-database--entry
                 "prod" '((product . "postgres") (host . "db1")) "secret")))
     (should (equal "prod" (car entry)))

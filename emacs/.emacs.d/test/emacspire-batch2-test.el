@@ -30,7 +30,7 @@
     (should emacspire-recovery-previous-crashed)
     (should (= 1 (emacspire-recovery-crash-count)))))
 
-(ert-deftest emacspire-recovery-ignores-a-marker_left_by_this_process ()
+(ert-deftest emacspire-recovery-ignores-a-marker-left-by-this-process ()
   (let* ((emacspire-recovery-directory (emacspire-test-temp-dir))
          (kill-emacs-hook kill-emacs-hook)
          (emacspire-recovery-previous-crashed nil))

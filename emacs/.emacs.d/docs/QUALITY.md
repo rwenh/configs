@@ -51,7 +51,8 @@ never reads the setting. |
 | `lisp/util/emacspire-text.el`, `emacspire-windows.el`, `emacspire-registers.el` | Opus | Pure logic tested. Registers and windows checked in the live boot. |
 | `lisp/editing/emacspire-pairs.el` | Opus | Wrapping tested on a region. |
 | `lisp/editing/emacspire-spelling.el` | Opus | Checker choice, the no-checker
-path, a missing dictionary, reload
+path, a missing dictionary, reload of open buffers, and the real hunspell check
+in the opt-in tier. |
 | `lisp/editing/emacspire-editing.el` | Opus | Booted with undo-tree, smartparens, expand-region, avy, move-text, multiple-cursors and surround. |
 | `lisp/tools/emacspire-search.el` | Opus | Ripgrep argument list and the TODO pattern tested. |
 | `lisp/completion/emacspire-completion.el` | Opus | Booted: Vertico, Orderless, Marginalia, Corfu, Cape, Consult and Embark bound and active. |
@@ -89,10 +90,7 @@ backed. |
 | `lisp/diagnostics/emacspire-telemetry.el`, `lisp/kernel/emacspire-telemetry-record.el` | Opus | Write, read back, rotate, summarise, and the off switch tested. Booted: a start is recorded, and the log holds labels only. |
 | `lisp/diagnostics/emacspire-profiler.el` | Cockpit | Start and stop tested. Booted. |
 | `lisp/tools/emacspire-analytics.el` | Opus | Argument lists, the built-in counter, the author counts and the git window tested. Booted on the repository. |
-| `test/` | Opus Magnum | 248 tests at this commit. The clone test needs the
-network and runs in CI, with the boot check. The real-tool tests run only when
-`EMACSPIRE_REAL_TOOL_TESTS` is set. The layer rules are checked by
-`test/emacspire-architecture-test.el`. |
+| `test/` | Opus Magnum | 246 tests at this commit. The clone test needs the network and runs in CI, with the boot check. The real-tool tests run only when `EMACSPIRE_REAL_TOOL_TESTS` is set. The layer rules are checked by `test/emacspire-architecture-test.el`. |
 
 Every module of the previous configuration is mapped in [MIGRATION.md](MIGRATION.md), with its status and target grade.
 

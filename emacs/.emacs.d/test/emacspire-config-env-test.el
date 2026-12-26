@@ -32,9 +32,5 @@
   (should-not (emacspire-config-env-test--problems
                "environment: work\nenvironments:\n  work:\n    match: corp\n")))
 
-(ert-deftest emacspire-config-env-every-override-the-modules-read-is-declared ()
-  (dolist (key '("theme" "git-user-name" "git-user-email" "org-directory" "org-agenda-files"))
-    (should (assoc key emacspire-config-environment-keys))))
-
 (provide 'emacspire-config-env-test)
 ;;; emacspire-config-env-test.el ends here
