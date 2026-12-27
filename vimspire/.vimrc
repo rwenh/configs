@@ -1095,7 +1095,7 @@ call extend(s:plugins, [
 call extend(s:plugins, [
   \ ['rust-lang/rust.vim',               {'for': 'rust'},                              'always'],
   \ ['fatih/vim-go',                     {'for': 'go', 'do': ':GoUpdateBinaries'},     'go'],
-  \ ['rhysd/vim-llvm',                   {'for': 'llvm'},                        'always'],
+  \ ['rhysd/vim-llvm',                   {'for': 'llvm'},                              'always'],
   \ ['ziglang/zig.vim',                  {'for': 'zig'},                               'always'],
   \ ['pangloss/vim-javascript',          {'for': ['javascript', 'javascriptreact']},   'always'],
   \ ['leafgarland/typescript-vim',       {'for': ['typescript', 'typescriptreact']},   'always'],

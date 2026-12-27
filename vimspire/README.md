@@ -175,7 +175,7 @@ Other keys:
 
 ## Tests
 
-`smoke.sh` checks a fresh install headlessly. It confirms that startup prints no messages, that every declared plugin installs, that no key is declared twice, that context.vim reads its blacklists, and that sticky context is off in a big buffer and on in a small one.
+`smoke.sh` checks a fresh install headlessly. It confirms that startup prints no messages of its own, that every declared plugin installs, that no key is declared twice, that context.vim reads its blacklists, and that sticky context is off in a big buffer and on in a small one. It begins by printing your Vim version, which helps when you report a failure.
 
 Run it from the project folder:
 
@@ -186,6 +186,7 @@ cd /path/to/vimspire
 ```
 
 - **Keep `smoke.sh` beside `.vimrc`, `before.vim` and `after.vim`.** It finds them from its own location, so `bash /path/to/vimspire/smoke.sh` works from any directory. If they are missing, it stops with a message before changing anything.
+- **Startup messages:** the check compares startup messages with those of a plain `vim -u NONE` start, and ignores Vim's own `Messages maintainer:` line. Any other line it lists was printed by your vimrc or a plugin.
 - **Cleanup:** the script builds a throwaway `HOME` in a temporary folder, so your `~/.vim` and the project folder are not changed. It deletes that folder when it exits, even if a check fails.
 - **Needs** network access (to clone vim-plug and run `:PlugInstall`), git, curl and Vim 8.2+. The script checks for them first. The sticky-context check needs tmux and is skipped without it. It was run with Vim 9.1.
 
@@ -207,6 +208,7 @@ cd /path/to/vimspire
 | Native Windows stops with a message | Run Vim inside WSL |
 | F5 says there is no run command | Add the filetype to `g:vimspire_runners` |
 | `smoke: cannot find before.vim` | `smoke.sh` must sit in the vimspire folder, beside `before.vim` and `after.vim`. |
+| `FAIL startup printed messages` | The indented lines were printed at startup by your vimrc or a plugin. Run `:messages` in Vim to find the source. |
 
 ## Known limits
 

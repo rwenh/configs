@@ -40,6 +40,8 @@ if ! awk -v v="$vim_ver" 'BEGIN { split(v, a, "."); exit !(a[1] > 8 || (a[1] == 
   exit 2
 fi
 
+printf 'info  %s\n' "$(vim --version | head -n 1)"
+
 work=$(mktemp -d)
 session="vimspire-smoke-$$"
 export WORK=$work
@@ -79,12 +81,22 @@ call writefile(split(execute('messages'), "\n") + [
   \ 'ctx_terminal=' . (has_key(s:tl, 'terminal') ? 1 : 0)],
   \ $WORK . '/startup.txt')
 VIMEOF
+# :messages can begin with a line of Vim's own text ("Messages maintainer: ...").
+# That line is ignored, and so is anything a plain Vim start (-u NONE) prints.
+# Only the lines that the vimrc or its plugins add are counted.
+cat > "$work/plain.vim" <<'VIMEOF'
+call writefile(split(execute('messages'), "\n"), $WORK . '/plain.txt')
+VIMEOF
+: > "$work/plain.txt"
+vim -es -i NONE -u NONE -c "source $work/plain.vim" -c 'qa!' >/dev/null 2>&1
 vimrun -c "source $work/startup.vim" -c 'qa!'
 if [ ! -f "$work/startup.txt" ]; then
   fail "startup probe did not run (the vimrc raised an error at startup)"
 else
-  if grep -v '^os=\|^ctx_' "$work/startup.txt" | grep -q .; then
-    fail "startup printed messages: $(grep -v '^os=\|^ctx_' "$work/startup.txt" | head -1)"
+  extra=$(grep -v '^Messages maintainer: ' "$work/startup.txt" | grep -vxF -f "$work/plain.txt" | grep -v '^os=\|^ctx_' | grep . || true)
+  if [ -n "$extra" ]; then
+    fail "startup printed messages that a plain Vim start does not:"
+    printf '%s\n' "$extra" | sed 's/^/        /'
   else
     pass "startup prints no messages"
   fi
