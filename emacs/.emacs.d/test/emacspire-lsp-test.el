@@ -52,5 +52,13 @@
         (should-not (emacspire-lsp--start))))
     (should (member "language server start" (mapcar #'car emacspire-runtime-errors)))))
 
+(ert-deftest emacspire-lsp-commands-are-eglot-commands ()
+  (should (eq 'eglot-rename (emacspire-lsp-command 'rename)))
+  (should (eq 'eglot-code-actions (emacspire-lsp-command 'actions))))
+
+(ert-deftest emacspire-keys-lsp-commands-match-the-lsp-module ()
+  (dolist (action '(rename actions diagnostics))
+    (should (eq (emacspire-lsp-command action) (emacspire-keys--lsp action)))))
+
 (provide 'emacspire-lsp-test)
 ;;; emacspire-lsp-test.el ends here

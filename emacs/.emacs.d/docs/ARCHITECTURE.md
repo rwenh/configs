@@ -7,6 +7,7 @@
 ├── early-init.el          startup tuning. No packages. Runs before the first frame.
 ├── init.el                the boot sequence. The only place module order is decided.
 ├── config.yml             the one file users edit. Validated against the schema.
+├── local/init.el          optional, git-ignored personal Elisp, loaded last
 ├── emacspire/
 │   ├── kernel/            the spine: loader, config, security, recovery, health, bootstrap, boot log
 │   ├── core/              built-in helpers and defaults: project root, text, files, windows,
@@ -15,7 +16,7 @@
 │   ├── editing/           editing packages (undo-tree, smartparens, avy and the rest), pairs, spelling
 │   ├── completion/        minibuffer and in-buffer completion, snippets (tempel)
 │   ├── ide/               language intelligence: Eglot, tree-sitter, formatting, debugging, documentation
-│   ├── tools/             Git, terminal, REPL, tests, databases, DevOps, REST
+│   ├── tools/             Git, terminal, REPL, tests, databases, DevOps, REST (the last four load on first use)
 │   ├── workflows/         Org, and research (project search and notes)
 │   ├── languages/         one declaration per language family, loaded at startup; packages on first open
 │   ├── keys/              the key registry, the command palette, the menus; loaded last
@@ -114,6 +115,8 @@ There are three layers, and each is visible.
 Each language is one `emacspire-lang-define` call. The registry gives every language the same behaviour: `C-c x` keys in its buffers, a run command, a REPL, test commands, a debug provider, a language server through Eglot, and tree-sitter modes wherever their grammar is installed. The language's classic mode is used when its grammar is missing, so a missing grammar never leaves a buffer without highlighting.
 11. Self-inspection (`inspect/`) stays off the boot path. Its commands load on first use, through `autoload` declarations in the key file. The one exception is the boot-log recorder, `emacspire/kernel/emacspire-telemetry-record.el`, which must run at startup, so it sits in the kernel as a small file. Nothing in `inspect/` writes outside `var/`.
 
+13. A tool that does no work at load time is autoloaded from the key registry, so it loads on first use. A module with load-time work stays on the boot path, and says why in its header. Two examples: `org` applies its settings whenever Org loads, so it cannot wait for an Org command; `devops` runs an exit hook that must run in every session.
+
 12. The layer rules in the table above are checked by `test/emacspire-architecture-test.el`, which reads every `require` line. The one exception is the language registry: every language file requires `emacspire-lang-registry`, because each language is declared through it. Languages do not require one another, and the read side of the registry (`emacspire-lang-core`, in `core/`) is what tools use, so tools never depend on `languages/`.
 
 ## Diagnostics and the boot budget
@@ -124,3 +127,7 @@ Emacs's own process start and frame creation are not part of it. CI runs this
 check.
 
 The self-inspection tools are the spot check (`C-c i x`), the report (`C-c i d`), the profiler (`C-c i p` and `C-c i r`), and the local boot log (`C-c i l`). The spot check compares every declared key with what Emacs binds, so it is the first place to look after a key or package change.
+
+## Personal settings
+
+`local/init.el`, when it exists, is loaded last, after the key registry. It is git-ignored, so personal Elisp stays out of the repository. It is guarded: an error in it is recorded in the runtime-error list, which `C-c i h` and the dashboard footer show, and it never stops the boot. Anything it sets can be checked with the spot check (`C-c i x`), which reports any key it takes over.

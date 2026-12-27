@@ -2,6 +2,10 @@
 
 ;;; Commentary:
 
+;; This module loads at startup on purpose, and is not autoloaded: its exit hook removes
+;; a saved Terraform plan that was never applied, so that no secrets stay on disk.  The
+;; hook must run in every session, including one that never uses devops.
+
 ;; Docker and Kubernetes come from their own packages, installed the first time
 ;; they are used.  Terraform runs through `compile', from the project root.
 ;; Anything that changes real infrastructure, or deletes Docker data, asks first.

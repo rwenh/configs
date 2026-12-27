@@ -146,5 +146,19 @@
   (should (eq 'emacspire-diagnose (lookup-key global-map (kbd "C-c i d"))))
   (should (eq 'emacspire-profiler-toggle (lookup-key global-map (kbd "C-c i p")))))
 
+(defun emacspire-audit-test--store (path)
+  "Store PATH as the quick file init, and return the registers stored."
+  (cl-letf (((symbol-function 'emacspire-config-children)
+             (lambda (_prefix) (list (cons "init" path)))))
+    (emacspire-registers-store-quick-files)))
+
+(ert-deftest emacspire-audit-redact-removes-url-passwords-and-other-users ()
+  (require 'emacspire-diagnose)
+  (let ((text (emacspire-diagnose--redact
+               "git clone https://user:ghp_SECRET@github.com/x/y failed in /home/otheruser/proj")))
+    (should-not (string-match-p "ghp_SECRET" text))
+    (should-not (string-match-p "otheruser" text))
+    (should (string-match-p "https://REDACTED@github.com/x/y" text))))
+
 (provide 'emacspire-diagnostics-test)
 ;;; emacspire-diagnostics-test.el ends here

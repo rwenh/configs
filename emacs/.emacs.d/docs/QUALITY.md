@@ -79,7 +79,7 @@ are tested directly. The layer rule is checked by
 compiles. Five of them (Python, C, Rust, Go, Markdown) were opened in a real
 boot. The rest are data, checked by the index test; their packages were not all
 installed here. |
-| `emacspire/tools/emacspire-repl.el`, `emacspire-test-runner.el` | Opus | Starter selection and command expansion tested. Test commands refuse cleanly when a language has none. |
+| `emacspire/tools/emacspire-repl.el`, `emacspire-test-runner.el` | Opus | Starter selection and command expansion tested. Test commands refuse cleanly when a language has none. Autoloaded from the key registry, so they load on first use. |
 | `emacspire/ide/emacspire-debug.el` | Opus | Off switch tested. dap-mode not installed in this sandbox, so the adapter path is not exercised. |
 | `emacspire/tools/emacspire-database.el` | Opus | Connection grouping and the password path (never stored in config) tested. sql.el not exercised against a real database. |
 | `emacspire/tools/emacspire-devops.el`, `emacspire-terminal.el` | Opus | Guards and locations tested. Their packages install on first use, so they were not installed in the boot check. |

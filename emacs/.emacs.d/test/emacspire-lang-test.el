@@ -196,5 +196,94 @@
             (puthash pattern (car entry) owners)))))
     (should (equal nil clashes))))
 
+(defun emacspire-audit-test--fallback (language feature classic)
+  "Check that LANGUAGE declares CLASSIC as the fallback when its grammar is missing."
+  (require feature)
+  (let* ((plist (cdr (assoc language emacspire-lang--table)))
+         (modes (plist-get plist :modes)))
+    (should (memq classic modes))
+    (should (member classic (plist-get plist :packages)))
+    (cl-letf (((symbol-function classic) #'ignore))
+      (should (equal (list (cons (intern (replace-regexp-in-string
+                                          "-mode\\'" "-ts-mode" (symbol-name classic)))
+                                 classic))
+                     (emacspire-lang--remap-pairs modes nil))))))
+
+(defun emacspire-audit-test--commands (plist)
+  "Return the command templates in the language declaration PLIST."
+  (let ((tests (plist-get plist :test)))
+    (delq nil (list (plist-get plist :run)
+                    (plist-get tests :file)
+                    (plist-get tests :project)
+                    (plist-get tests :point)))))
+
+(ert-deftest emacspire-audit-typescript-declares-a-classic-fallback ()
+  (emacspire-audit-test--fallback "typescript" 'emacspire-web 'typescript-mode))
+
+(ert-deftest emacspire-audit-csharp-declares-a-classic-fallback ()
+  (emacspire-audit-test--fallback "csharp" 'emacspire-apps 'csharp-mode))
+
+(ert-deftest emacspire-audit-no-declared-command-uses-npx ()
+  "npx downloads and runs the latest npm package when none is installed locally."
+  (require 'emacspire-web)
+  (require 'emacspire-format)
+  (dolist (entry emacspire-lang--table)
+    (dolist (command (emacspire-audit-test--commands (cdr entry)))
+      (should-not (string-match-p "\\_<npx\\_>" command))))
+  (dolist (formatter emacspire-format-formatters)
+    (should-not (member "npx" (cdr formatter)))))
+
+(ert-deftest emacspire-audit-unknown-language-names-are-reported ()
+  (require 'emacspire-config)
+  (let ((file (make-temp-file "emacspire-audit-" nil ".yml")))
+    (unwind-protect
+        (progn
+          (with-temp-file file
+            (insert "languages:\n  pyhton: false\nformatting:\n  pyhton: black\n  python: black\n"))
+          (let ((problems (plist-get (emacspire-config-build file) :problems)))
+            (should (cl-some (lambda (p) (string-match-p "languages\\.pyhton" p)) problems))
+            (should (cl-some (lambda (p) (string-match-p "formatting\\.pyhton" p)) problems))
+            (should-not (cl-some (lambda (p) (string-match-p "formatting\\.python" p)) problems))))
+      (delete-file file))))
+
+(ert-deftest emacspire-audit-remote-files-are-routed-without-marker-probes ()
+  "A TRAMP file is routed by name; project markers must not be probed remotely."
+  (emacspire-test-load-languages)
+  (cl-letf (((symbol-function 'emacspire-project-root)
+             (lambda (&rest _) (error "project root probed for a remote file")))
+            ((symbol-function 'file-remote-p)
+             (lambda (file &rest _) (and (string-prefix-p "/ssh:" file) "/ssh:host:"))))
+    ;; A name that a pattern claims is routed without any probe.
+    (should (equal "python"
+                   (plist-get (emacspire-lang-entry-for-file "/ssh:host:/srv/app/tool.py") :name)))
+    ;; A name only a project marker could claim must not probe the remote
+    ;; project root: it is left unrouted, and no error escapes.
+    (should-not (emacspire-lang-entry-for-file "/ssh:host:/srv/app/Makefile"))))
+
+(ert-deftest emacspire-audit-routing-error-does-not-block-find-file ()
+  "An error while routing must be recorded, not raised into find-file."
+  (require 'emacspire-lang-registry)
+  (cl-letf (((symbol-function 'emacspire-lang-entry-for-file)
+             (lambda (&rest _) (error "routing broke"))))
+    (with-temp-buffer
+      (setq buffer-file-name "/tmp/emacspire-audit-x.py")
+      (should-not (emacspire-lang--on-find-file))
+      (setq buffer-file-name nil))))
+
+(ert-deftest emacspire-terraform-has-its-own-language-module ()
+  (should (file-exists-p
+           (expand-file-name "emacspire/languages/emacspire-infra.el" emacspire-test-root))))
+
+(ert-deftest emacspire-terraform-files-route-to-that-module ()
+  (emacspire-test-load-languages)
+  (should (equal "terraform"
+                 (plist-get (emacspire-lang-entry-for-file "/tmp/infra/main.tf") :name))))
+
+(ert-deftest emacspire-terraform-is-not-declared-in-the-prose-module ()
+  (with-temp-buffer
+    (insert-file-contents
+     (expand-file-name "emacspire/languages/emacspire-prose.el" emacspire-test-root))
+    (should-not (search-forward "terraform" nil t))))
+
 (provide 'emacspire-lang-test)
 ;;; emacspire-lang-test.el ends here

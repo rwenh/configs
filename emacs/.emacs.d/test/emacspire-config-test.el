@@ -127,5 +127,19 @@
     (should (eq 'ef-dark (gethash "general.theme" (plist-get built :values))))
     (should (null (plist-get built :problems)))))
 
+(ert-deftest emacspire-config-children-lists-a-prefix ()
+  (let ((file (emacspire-test-write-file "registers:\n  init: /tmp/a.el\n  todo: /tmp/t.org\n")))
+    (unwind-protect
+        (progn
+          (emacspire-test-with-environment nil (emacspire-config-load file))
+          (should (equal '("init" "todo")
+                         (mapcar #'car (emacspire-config-children "registers")))))
+      (delete-file file))))
+
+(ert-deftest emacspire-audit-shipped-config-has-no-placeholder-identity ()
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "config.yml" emacspire-test-root))
+    (should-not (re-search-forward "Your Name\\|you@company\\|you@personal" nil t))))
+
 (provide 'emacspire-config-test)
 ;;; emacspire-config-test.el ends here

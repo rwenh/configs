@@ -193,6 +193,20 @@ the language-server module is not loaded.  A test keeps them equal.")
 (autoload 'emacspire-rest-scratch "emacspire-rest" nil t)
 (autoload 'emacspire-palette "emacspire-palette" nil t)
 
+;; Tools that load on first use: their public functions are autoloaded here, so a key
+;; can name them before the module is loaded.  None of these four modules does any
+;; work at load time, which is what makes this safe.
+(autoload 'emacspire-database-connect "emacspire-database" nil t)
+(autoload 'emacspire-database-connections "emacspire-database" nil nil)
+(autoload 'emacspire-database-repl "emacspire-database" nil nil)
+(autoload 'emacspire-debug-start "emacspire-debug" nil t)
+(autoload 'emacspire-repl-pick "emacspire-repl" nil nil)
+(autoload 'emacspire-repl-send-region "emacspire-repl" nil t)
+(autoload 'emacspire-repl-start "emacspire-repl" nil t)
+(autoload 'emacspire-test-at-point "emacspire-test-runner" nil t)
+(autoload 'emacspire-test-file "emacspire-test-runner" nil t)
+(autoload 'emacspire-test-project "emacspire-test-runner" nil t)
+
 (defun emacspire-keys--lsp (action)
   "Return the Eglot command for ACTION."
   (cdr (assq action emacspire-keys--lsp-commands)))

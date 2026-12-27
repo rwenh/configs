@@ -65,5 +65,13 @@ A nil NAME or EMAIL is written as ~, which means no value.  GIT-OFF turns Git of
     (should-not (getenv "GIT_AUTHOR_NAME"))
     (should-not (getenv "GIT_AUTHOR_EMAIL"))))
 
+(ert-deftest emacspire-git-enabled-follows-the-config ()
+  (let ((file (emacspire-test-write-file "git:\n  enable: false\n")))
+    (unwind-protect
+        (progn
+          (emacspire-test-with-environment nil (emacspire-config-load file))
+          (should-not (emacspire-git-enabled-p)))
+      (delete-file file))))
+
 (provide 'emacspire-git-test)
 ;;; emacspire-git-test.el ends here

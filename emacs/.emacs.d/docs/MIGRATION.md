@@ -185,3 +185,11 @@ The modules moved from `lisp/<layer>/` to `emacspire/<layer>/`, with these chang
 
 Moves that did not change behaviour were made with `git mv`, so their history is kept.
 
+## Second pass (December 2026)
+
+- Four tools now load on first use, through the key registry: the REPL, the test runner, debug and database. Each has no work at load time. `devops` stays on the boot path, because its exit hook removes an unapplied Terraform plan and must run in every session. `org`, `research`, `terminal` and `git` also stay, for the reasons in the architecture guide.
+- The REST scratch buffer loads on first use too, as before.
+- `local/init.el` is loaded last, guarded, and is git-ignored.
+- The side-window helper planned in the first pass was dropped. Only the REPL places a side window, so there was nothing to share.
+- The test suites are reorganised by subject. `batch2` and `audit` are gone: their tests moved to the suite for their subject, the GC tests joined the kernel suite, and the terraform tests joined the language suite. `calibration` is now `config-readers`, because it checks that each setting has a reader. The total is unchanged.
+

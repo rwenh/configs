@@ -1,3 +1,6 @@
+# Personal settings: local/init.el is loaded last and never committed.
+local/
+
 # Runtime state: never commit these.
 var/
 straight/

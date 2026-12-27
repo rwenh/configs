@@ -1,4 +1,4 @@
-;;; emacspire-calibration-test.el --- Claims that must stay true -*- lexical-binding: t; -*-
+;;; emacspire-config-readers-test.el --- Claims that must stay true -*- lexical-binding: t; -*-
 
 ;;; Code:
 
@@ -93,5 +93,5 @@ appears in code besides its entry in the dynamic list."
 (ert-deftest emacspire-calibration-project-key-is-declared ()
   (should (cl-find "C-c p o" (emacspire-keys-table) :key #'car :test #'equal)))
 
-(provide 'emacspire-calibration-test)
-;;; emacspire-calibration-test.el ends here
+(provide 'emacspire-config-readers-test)
+;;; emacspire-config-readers-test.el ends here

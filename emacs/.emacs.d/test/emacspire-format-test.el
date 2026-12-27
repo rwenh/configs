@@ -38,5 +38,14 @@
   (should (equal (sort (mapcar #'car emacspire-format-formatters) #'string<)
                  (sort (copy-sequence emacspire-config-formatter-names) #'string<))))
 
+(ert-deftest emacspire-format-plan-maps-modes-to-the-configured-formatter ()
+  (let ((plan (emacspire-format-plan
+               '(("python" . "black") ("on-save" . t) ("show-errors" . errors)
+                 ("rust" . "no-such-formatter")))))
+    (should (member '(python-mode . "black") plan))
+    (should (member '(python-ts-mode . "black") plan))
+    (should-not (cl-find "no-such-formatter" plan :key #'cdr :test #'equal))
+    (should-not (cl-find-if (lambda (pair) (memq (car pair) '(on-save show-errors))) plan))))
+
 (provide 'emacspire-format-test)
 ;;; emacspire-format-test.el ends here

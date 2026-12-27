@@ -45,5 +45,22 @@
                    (car emacspire-keys--displaced)))
     (should (member "keys" (mapcar #'car emacspire-runtime-errors)))))
 
+(ert-deftest emacspire-tools-load-on-first-use-not-at-boot ()
+  "Naming a tool command in the key registry must not load the tool module.
+A fresh process loads only the registry, so the command has to be an autoload."
+  (let* ((emacs (expand-file-name invocation-name invocation-directory))
+         (dirs (mapcan (lambda (sub)
+                         (list "-L" (expand-file-name (concat "emacspire/" sub) emacspire-test-root)))
+                       '("kernel" "core" "ui" "editing" "completion" "ide" "tools"
+                         "workflows" "languages" "keys" "inspect")))
+         (output
+          (with-temp-buffer
+            (apply #'call-process emacs nil t nil "-Q" "--batch"
+                   (append dirs
+                           (list "--eval"
+                                 "(progn (require 'emacspire-keys) (princ (if (autoloadp (symbol-function 'emacspire-repl-start)) \"autoload\" \"loaded\")))")))
+            (buffer-string))))
+    (should (string-suffix-p "autoload" (string-trim output)))))
+
 (provide 'emacspire-keys-overrides-test)
 ;;; emacspire-keys-overrides-test.el ends here

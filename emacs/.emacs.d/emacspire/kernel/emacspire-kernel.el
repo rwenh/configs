@@ -61,6 +61,16 @@ Set by early-init.el from the EMACSPIRE_SAFE environment variable.")
   (dolist (sub emacspire-lisp-subdirs)
     (add-to-list 'load-path (expand-file-name (concat "emacspire/" sub) root) t)))
 
+(defun emacspire-kernel-load-local (root)
+  "Load local/init.el under ROOT when it exists, and return non-nil when it did.
+The file is personal and git-ignored.  It is guarded, so a mistake in it is
+recorded in `emacspire-runtime-errors' and never stops the boot.  It loads after
+every module, so everything emacspire provides is already in place."
+  (let ((file (expand-file-name "local/init.el" root)))
+    (when (file-exists-p file)
+      (emacspire-guard "local/init.el" (load file nil 'nomessage))
+      t)))
+
 (defun emacspire-kernel-native-comp-jobs (requested cpus)
   "Return the native-compilation job count for REQUESTED on a machine with CPUS.
 Zero means automatic: half the CPUs, at least one, and at most four.  Any other
