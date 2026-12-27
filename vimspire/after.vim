@@ -17,6 +17,7 @@ scriptencoding utf-8
 " augroup END
 
 " --- Local mappings (not in :Vimspire keys) ----------------------------------
+" Vimspire binds no <leader>o keys, so <leader>o is free for your own mappings.
 " Key            What it does
 " (none yet)
 "

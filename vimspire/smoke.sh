@@ -8,11 +8,38 @@
 #     (needs tmux; skipped without it)
 # Needs network (for git clone and :PlugInstall), git, curl and Vim 8.2+.
 #
-# Usage: tests/smoke.sh [path/to/.vimrc]
+# Keep this file in the vimspire folder, beside .vimrc, before.vim and after.vim.
+# Usage: ./smoke.sh [path/to/.vimrc]
+#        bash /path/to/vimspire/smoke.sh      (works from any directory)
 set -u
 
-here=$(cd "$(dirname "$0")/.." && pwd)
+here=$(cd "$(dirname "$0")" && pwd)
 vimrc=${1:-$here/.vimrc}
+
+# Preflight: stop with a clear message before anything is created or changed.
+for hook in before.vim after.vim; do
+  if [ ! -f "$here/$hook" ]; then
+    echo "smoke: cannot find $hook in $here" >&2
+    echo "smoke: keep smoke.sh beside .vimrc, before.vim and after.vim" >&2
+    exit 2
+  fi
+done
+if [ ! -f "$vimrc" ]; then
+  echo "smoke: no vimrc at $vimrc" >&2
+  exit 2
+fi
+for tool in vim git curl; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "smoke: $tool is not installed" >&2
+    exit 2
+  fi
+done
+vim_ver=$(vim --version 2>/dev/null | sed -n '1s/.*IMproved \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+if ! awk -v v="$vim_ver" 'BEGIN { split(v, a, "."); exit !(a[1] > 8 || (a[1] == 8 && a[2] >= 2)) }'; then
+  echo "smoke: Vim 8.2 or newer is needed (found: ${vim_ver:-none})" >&2
+  exit 2
+fi
+
 work=$(mktemp -d)
 session="vimspire-smoke-$$"
 export WORK=$work
@@ -29,9 +56,15 @@ pass() { printf 'ok    %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1"; fails=$((fails + 1)); }
 vimrun() { vim -es -i NONE -u "$HOME/.vimrc" "$@" >/dev/null 2>&1; }
 
-# 1. vim-plug, at the commit the vimrc pins, then the declared plugins
+# 1. vim-plug, at the commit the vimrc pins, then the declared plugins.
+#    The pin is read from the vimrc so the two cannot drift apart.
+pin=$(grep -o 'vim-plug/[0-9a-f]\{40\}' "$vimrc" | head -1 | cut -d/ -f2)
+if [ -z "$pin" ]; then
+  fail "no vim-plug commit pin found in $vimrc"
+  exit 1
+fi
 git clone -q https://github.com/junegunn/vim-plug "$work/vp" \
-  && git -C "$work/vp" checkout -q 4c4e56b5f7384369927a075804b6a17de7644edd \
+  && git -C "$work/vp" checkout -q "$pin" \
   && cp "$work/vp/plug.vim" "$HOME/.vim/autoload/plug.vim" \
   || { fail "fetch vim-plug"; exit 1; }
 vimrun -c 'PlugInstall --sync' -c 'qa!'
@@ -98,11 +131,24 @@ else
   cat > "$work/ctx.vim" <<'VIMEOF'
 call writefile(['big=' . get(b:, 'vimspire_big', 0), 'active=' . context#util#active()], $WORK . '/ctx.txt')
 VIMEOF
-  send() { tmux send-keys -t "$session" -l "$1"; tmux send-keys -t "$session" Enter; sleep 1; }
-  probe() { rm -f "$work/ctx.txt"; send ":source $work/ctx.vim"; tr '\n' ' ' < "$work/ctx.txt" 2>/dev/null; }
-  tmux new-session -d -s "$session" -x 120 -y 40 "HOME=$HOME vim -u $HOME/.vimrc $work/big.py"
+  # WORK and HOME go on the command line: a tmux server that is already running
+  # does not pass this script's environment to new sessions.
+  tmux new-session -d -s "$session" -x 120 -y 40 "env WORK=$work HOME=$HOME vim -u $HOME/.vimrc $work/big.py"
   sleep 5
-  send ':1wincmd w'
+  send() { tmux send-keys -t "$session" -l "$1"; tmux send-keys -t "$session" Enter; }
+  # Wait up to 10 s for the probe file, instead of a fixed sleep after each key.
+  probe() {
+    rm -f "$work/ctx.txt"
+    send ":source $work/ctx.vim"
+    for _ in $(seq 1 10); do
+      [ -s "$work/ctx.txt" ] && break
+      sleep 1
+    done
+    tr '\n' ' ' 2>/dev/null < "$work/ctx.txt"
+  }
+  # On first start coc may open a "[Coc Extensions]" window and take focus, so
+  # move to the window that shows the big buffer before the first probe.
+  send ":call win_gotoid(bufwinid('big.py'))"
   got=$(probe)
   if [ "$got" = 'big=1 active=0 ' ]; then
     pass "big buffer at startup: sticky context off"

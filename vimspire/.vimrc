@@ -494,25 +494,6 @@ augroup VimspireContext
   autocmd VimEnter * ++once call timer_start(0, {-> s:ContextForBuffer()})
 augroup END
 
-" context.vim switches per window, not per buffer. A big buffer turns it off in its
-" window, and a normal buffer shown there later turns it back on.
-function! s:ContextForBuffer() abort
-  if get(b:, 'vimspire_big', 0)
-    silent! ContextDisableWindow
-    let w:vimspire_ctx_off = 1
-  elseif get(w:, 'vimspire_ctx_off', 0)
-    silent! ContextEnableWindow
-    let w:vimspire_ctx_off = 0
-  endif
-endfunction
-
-augroup VimspireContext
-  autocmd!
-  autocmd BufWinEnter * call s:ContextForBuffer()
-  " context.vim activates at VimEnter and resets window state, so apply again after that
-  autocmd VimEnter * ++once call timer_start(0, {-> s:ContextForBuffer()})
-augroup END
-
 " Trailing spaces matter in these, so they are left alone
 let s:keep_trailing = ['markdown', 'diff', 'gitcommit', 'cobol']
 
@@ -674,6 +655,12 @@ function! VimspireCocStatus() abort
   return get(g:, 'coc_status', '')
 endfunction
 
+" Fugitive is gated on git, so FugitiveHead may not exist. Without this
+" guard, lightline would report an error on every redraw.
+function! VimspireGitBranch() abort
+  return exists('*FugitiveHead') ? FugitiveHead() : ''
+endfunction
+
 let g:lightline = {
   \ 'colorscheme': s:theme.lightline,
   \ 'active': {
@@ -683,7 +670,7 @@ let g:lightline = {
   \ 'tabline': {'left': [['buffers']], 'right': [['close']]},
   \ 'component_expand':   {'buffers': 'lightline#bufferline#buffers'},
   \ 'component_type':     {'buffers': 'tabsel'},
-  \ 'component_function': {'gitbranch': 'FugitiveHead', 'coc_status': 'VimspireCocStatus'}
+  \ 'component_function': {'gitbranch': 'VimspireGitBranch', 'coc_status': 'VimspireCocStatus'}
   \ }
 
 if g:vimspire_nerd_font
@@ -1108,7 +1095,7 @@ call extend(s:plugins, [
 call extend(s:plugins, [
   \ ['rust-lang/rust.vim',               {'for': 'rust'},                              'always'],
   \ ['fatih/vim-go',                     {'for': 'go', 'do': ':GoUpdateBinaries'},     'go'],
-  \ ['rhysd/vim-llvm',                   {'for': ['c', 'cpp']},                        'always'],
+  \ ['rhysd/vim-llvm',                   {'for': 'llvm'},                        'always'],
   \ ['ziglang/zig.vim',                  {'for': 'zig'},                               'always'],
   \ ['pangloss/vim-javascript',          {'for': ['javascript', 'javascriptreact']},   'always'],
   \ ['leafgarland/typescript-vim',       {'for': ['typescript', 'typescriptreact']},   'always'],

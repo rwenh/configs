@@ -6,7 +6,7 @@ A generic Vim configuration in one file (`.vimrc`), with two small hook files fo
 
 ## Quick start
 
-You need Vim 9.1 (other versions are untested), git and curl. Icons need a Nerd Font; on WSL, install it on Windows and select it in your terminal profile.
+You need Vim 8.2 or newer (9.0+ recommended; tested on 9.1), git and curl. Icons need a Nerd Font; on WSL, install it on Windows and select it in your terminal profile.
 
 1. Copy `.vimrc` to `~/.vimrc`.
 2. Create the hook folder and copy the two hooks into it, from the project folder:
@@ -63,11 +63,15 @@ Native Windows Vim reads `_vimrc` and `vimfiles`, not `~/.vimrc` and `~/.vim`. T
 
 ## Files
 
+The project is one flat folder. Each file goes to one place:
+
 ```
-~/.vimrc                      the configuration: this project's .vimrc, unchanged
-~/.vim/local/before.vim       hook 1: your flags and per-platform settings
-~/.vim/local/after.vim        hook 2: your mappings and autocommands
-vimspire/tests/smoke.sh       smoke test; run from vimspire/ (see Tests)
+vimspire/
+├── .vimrc       -> ~/.vimrc                 the configuration, unchanged
+├── before.vim   -> ~/.vim/local/before.vim  hook 1: your flags and per-platform settings
+├── after.vim    -> ~/.vim/local/after.vim   hook 2: your mappings and autocommands
+├── smoke.sh     headless check of a fresh install (see Tests)
+└── README.md    this file
 ```
 
 Vimspire also creates `~/.vim/{swap,backup,undo,tags,sessions,db_ui}` on start, `~/.vim/autoload/plug.vim` and `~/.vim/plugged/` on first start (vim-plug), and `~/.vim/plugin-lock.vim` when you run `:Vimspire lock`.
@@ -171,19 +175,19 @@ Other keys:
 
 ## Tests
 
-`tests/smoke.sh` checks a fresh install headlessly. It confirms that startup prints no messages, that every declared plugin installs, that no key is declared twice, that context.vim reads its blacklists, and that sticky context is off in a big buffer and on in a small one.
+`smoke.sh` checks a fresh install headlessly. It confirms that startup prints no messages, that every declared plugin installs, that no key is declared twice, that context.vim reads its blacklists, and that sticky context is off in a big buffer and on in a small one.
 
 Run it from the project folder:
 
 ```bash
 cd /path/to/vimspire
-tests/smoke.sh                  # tests the .vimrc in this folder
-tests/smoke.sh path/to/.vimrc   # tests another .vimrc
+./smoke.sh                  # tests the .vimrc in this folder
+./smoke.sh path/to/.vimrc   # tests another .vimrc
 ```
 
-- **Keep `tests/` in the project folder**, beside `.vimrc`, `before.vim` and `after.vim`. The script copies those three from the folder above `tests/`. It will not work from `~/.vim` or `~`, because your installed hooks live in `~/.vim/local/`.
+- **Keep `smoke.sh` beside `.vimrc`, `before.vim` and `after.vim`.** It finds them from its own location, so `bash /path/to/vimspire/smoke.sh` works from any directory. If they are missing, it stops with a message before changing anything.
 - **Cleanup:** the script builds a throwaway `HOME` in a temporary folder, so your `~/.vim` and the project folder are not changed. It deletes that folder when it exits, even if a check fails.
-- **Needs** network access (to clone vim-plug and run `:PlugInstall`), git and curl. The sticky-context check needs tmux and is skipped without it. It was run with Vim 9.1.
+- **Needs** network access (to clone vim-plug and run `:PlugInstall`), git, curl and Vim 8.2+. The script checks for them first. The sticky-context check needs tmux and is skipped without it. It was run with Vim 9.1.
 
 ## Troubleshooting
 
@@ -202,6 +206,7 @@ tests/smoke.sh path/to/.vimrc   # tests another .vimrc
 | A key from `after.vim` is missing from `:Vimspire keys` | Expected; `after.vim` mappings are not listed |
 | Native Windows stops with a message | Run Vim inside WSL |
 | F5 says there is no run command | Add the filetype to `g:vimspire_runners` |
+| `smoke: cannot find before.vim` | `smoke.sh` must sit in the vimspire folder, beside `before.vim` and `after.vim`. |
 
 ## Known limits
 

@@ -7,16 +7,19 @@
 scriptencoding utf-8
 
 " --- Per-platform settings (uncomment to use) --------------------------------
-" WSL: under WSLg, Vim's own + register is the default, and it is usually the
-" quicker paste. Without a display, yanks go through clip.exe, and each paste
-" starts PowerShell to read the clipboard. Leave g:vimspire_clipboard at 'auto'
-" under WSLg, and set 'mirror' only if you need the PowerShell path.
+" WSL: under WSLg, Vim's own + register is used and pastes are quick. Without a
+" display, yanks go through clip.exe and each paste starts PowerShell. Set
+" 'mirror' only if Vim's register does not reach your Windows apps.
 " See the README's Known limits.
 " if g:vimspire_os ==# 'wsl'
-"   let g:vimspire_nerd_font = 1
+"   let g:vimspire_clipboard = 'mirror'
 " endif
+"
+" macOS: Apple ships BSD ctags, and Vimspire turns tag generation off when ctags
+" is not Universal Ctags. If Homebrew's copy is not first on PATH, point at it
+" (Apple silicon path shown; Intel Macs use /usr/local/bin).
 " if g:vimspire_os ==# 'macos'
-"   let g:vimspire_nerd_font = 1
+"   let g:vimspire_ctags = '/opt/homebrew/bin/ctags'
 " endif
 
 " --- Your settings, every machine (uncomment to change) ----------------------
@@ -31,4 +34,3 @@ scriptencoding utf-8
 " Large-file thresholds. These are the defaults; keep them unless they get in the way.
 " let g:vimspire_big_file       = 500 * 1024
 " let g:vimspire_huge_file      = 10 * 1024 * 1024
-
