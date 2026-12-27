@@ -60,7 +60,10 @@ Return a list of (STATUS . TEXT), where STATUS is `ok', `warn' or `fail'."
     ;; make a signature check pass here, so this is information, not a warning:
     ;; it stays true on every machine, and a permanent warning teaches people to
     ;; ignore the health report.
-    (push (cons 'info "Signatures: not verified; straight.el installs from git. Integrity rests on the pinned bootstrap commit and emacspire.lock.el")
+    (push (cons 'info
+                (if (file-exists-p (expand-file-name "emacspire.lock.el" user-emacs-directory))
+                    "Signatures: not verified; straight.el installs from git. Integrity rests on the pinned bootstrap and the lock file emacspire.lock.el"
+                  "Signatures: not verified; straight.el installs from git. Only the bootstrap is pinned: no lock file is present, so packages follow git HEAD"))
           items)
     (unless (eq (emacspire-config-get "security.package-signatures" 'require) 'require)
       (push (cons 'info "security.package-signatures is set, but straight.el never reads it, so it has no effect")

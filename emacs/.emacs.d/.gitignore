@@ -4,3 +4,12 @@ straight/
 eln-cache/
 *.elc
 *.eln
+
+# State written by Emacs before init.el redirected it into var/.  Never commit it.
+/places
+/projects
+/bookmarks
+/transient/
+/eshell/
+/url/
+/tramp

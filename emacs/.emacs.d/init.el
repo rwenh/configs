@@ -20,8 +20,24 @@
 (require 'emacspire-kernel)
 (emacspire-extend-load-path user-emacs-directory)
 
-(dolist (dir '("backups/" "auto-save-list/" "eln-cache/" "recovery/"))
+(dolist (dir '("backups/" "auto-save-list/" "eln-cache/" "recovery/"
+               "transient/" "eshell/" "url/"))
   (make-directory (expand-file-name dir emacspire-var-directory) t))
+
+;; Emacs keeps some state under user-emacs-directory, which is this folder, unless
+;; told otherwise.  Point each one into var/ so the config folder holds only config.
+;; This runs before any module loads.  A library's defvar keeps a value that is
+;; already set, so the redirect holds when the library loads later.
+(dolist (redirect '((save-place-file . "places")
+                    (project-list-file . "projects")
+                    (bookmark-default-file . "bookmarks")
+                    (transient-history-file . "transient/history.el")
+                    (transient-levels-file . "transient/levels.el")
+                    (transient-values-file . "transient/values.el")
+                    (eshell-directory-name . "eshell/")
+                    (url-configuration-directory . "url/")
+                    (tramp-persistency-file-name . "tramp")))
+  (set (car redirect) (expand-file-name (cdr redirect) emacspire-var-directory)))
 
 ;;;; Kernel
 

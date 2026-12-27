@@ -15,6 +15,20 @@
     (should item)
     (should (eq 'info (car item)))))
 
+(ert-deftest emacspire-safety-signature-line-names-a-lock-file-only-when-it-exists ()
+  "The signature line must not cite a lock file that is not there."
+  (let* ((dir (file-name-as-directory (emacspire-test-temp-dir)))
+         (user-emacs-directory dir)
+         (line (lambda ()
+                 (cdr (cl-find-if (lambda (r) (string-match-p "not verified" (cdr r)))
+                                  (emacspire-safety-audit))))))
+    (should (string-match-p "no lock file is present" (funcall line)))
+    (should-not (string-match-p "emacspire\\.lock\\.el" (funcall line)))
+    (with-temp-file (expand-file-name "emacspire.lock.el" dir)
+      (insert ";; lock\n"))
+    (should (string-match-p "emacspire\\.lock\\.el" (funcall line)))
+    (should-not (string-match-p "no lock file is present" (funcall line)))))
+
 (ert-deftest emacspire-safety-signature-setting-is-reported-as-having-no-effect ()
   (let ((file (emacspire-test-write-file "security:\n  package-signatures: allow-unsigned\n")))
     (unwind-protect

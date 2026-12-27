@@ -39,7 +39,8 @@ lsp:
   idle-delay: 0.3
   inlay-hints: true
   file-watch-threshold: 1000
-  diagnostics-provider: flycheck
+  # diagnostics-provider (flycheck or flymake) applies only to lsp-mode. Eglot
+  # always reports diagnostics through Flymake, so the setting has no effect there.
 
 formatting:
   on-save: true
@@ -208,7 +209,9 @@ analytics:
 security:
   tls-verify: true
   tls-min-prime-bits: 3072
-  package-signatures: require
+  # package-signatures is not set on purpose: straight.el never verifies
+  # signatures, so a setting here would only look like protection. The
+  # security audit (C-c i s) states this on every machine.
   network-security-level: high
   auth-sources:
     - ~/.authinfo.gpg
