@@ -1,6 +1,6 @@
 # Key map
 
-Generated from the registry in lisp/keys/emacspire-keys.el by
+Generated from the registry in emacspire/keys/emacspire-keys.el by
 scripts/gen-keys.sh.  Do not edit by hand.
 
 | Key | Command | What it does |
@@ -12,6 +12,10 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C->` | `mc/mark-next-like-this` | Mark the next occurrence |
 | `C-S-<backspace>` | `emacspire-text-kill-line-backward` | Kill back to indentation |
 | `C-a` | `emacspire-text-smart-beginning-of-line` | Smart beginning of line |
+| `C-c F d` | `emacspire-files-delete-file-and-buffer` | Delete the file of this buffer |
+| `C-c F r` | `emacspire-files-rename-file-and-buffer` | Rename the file of this buffer |
+| `C-c F s` | `emacspire-files-scratch-buffer-for-mode` | Scratch buffer for a major mode |
+| `C-c O` | `emacspire-text-open-line-above` | Open a line above |
 | `C-c R` | `emacspire-config-reload` | Reload config.yml |
 | `C-c a` | `org-agenda` | Org agenda |
 | `C-c b c` | `emacspire-database-connect` | Connect to a database |
@@ -47,6 +51,7 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-c i s` | `emacspire-safety-show` | Security audit |
 | `C-c i t` | `emacspire-timeline` | Module load timeline |
 | `C-c i x` | `emacspire-spot-check` | Spot-check the key map and modules |
+| `C-c j` | `emacspire-palette` | Command palette: every emacspire command |
 | `C-c k a` | `emacspire-devops-terraform-apply` | Terraform apply (asks first) |
 | `C-c k d` | `emacspire-devops-docker` | Docker |
 | `C-c k k` | `emacspire-devops-kubernetes` | Kubernetes |
@@ -54,8 +59,6 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-c k v` | `emacspire-devops-terraform-validate` | Terraform validate |
 | `C-c k x` | `emacspire-devops-docker-prune` | Docker prune (asks first) |
 | `C-c l` | `org-store-link` | Store an Org link |
-| `C-c m g` | `emacspire-analytics-git-activity` | Commits by author, last 30 days |
-| `C-c m l` | `emacspire-analytics-loc` | Lines of code in the project |
 | `C-c n b` | `emacspire-notes-toggle-backlinks` | Show backlinks |
 | `C-c n f` | `emacspire-notes-find` | Find or create a note |
 | `C-c n i` | `emacspire-notes-insert` | Insert a note link |
@@ -89,6 +92,11 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-c x t` | `emacspire-test-file` | Test the file |
 | `C-c y` | `emacspire-text-copy-file-name` | Copy the file name (C-u: relative) |
 | `C-c z` | `emacspire-text-monocle` | Zoom to one window |
+| `C-h .` | `helpful-at-point` | Describe what is at point |
+| `C-h f` | `helpful-callable` | Describe a function |
+| `C-h k` | `helpful-key` | Describe a key |
+| `C-h o` | `helpful-symbol` | Describe any symbol |
+| `C-h v` | `helpful-variable` | Describe a variable |
 | `C-x b` | `consult-buffer` | Switch buffer |
 | `C-x v t` | `git-timemachine` | Walk through the file's history |
 | `M-+` | `tempel-complete` | Expand a snippet |
@@ -112,5 +120,9 @@ such override is listed here on purpose, with the reason.
 | `M-y` | `yank-pop` | `consult-yank-pop` | Consult previews the kill ring as you move through it. |
 | `M-g g` | `goto-line` | `consult-goto-line` | Consult previews the target line as you type the number. |
 | `M-g i` | `imenu` | `consult-imenu` | Consult previews each definition as you choose it. |
-| `C-S-<backspace>` | `kill-whole-line` | `emacspire-text-kill-line-backward` |
-Kills back to the indentation rather than the whole line. |
+| `C-S-<backspace>` | `kill-whole-line` | `emacspire-text-kill-line-backward` | Kills back to the indentation rather than the whole line. |
+| `C-h f` | `describe-function` | `helpful-callable` | Shows the source and every reference, not only the docstring. |
+| `C-h v` | `describe-variable` | `helpful-variable` | Shows the value, where it is set, and its documentation together. |
+| `C-h k` | `describe-key` | `helpful-key` | Shows the command a key runs, with its source. |
+| `C-h o` | `describe-symbol` | `helpful-symbol` | Describes any symbol, whatever it is bound to. |
+| `C-h .` | `display-local-help` | `helpful-at-point` | Describes whatever is at point, with its source. |

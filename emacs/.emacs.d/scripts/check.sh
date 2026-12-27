@@ -21,11 +21,11 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 emacs=${EMACS:-emacs}
-load_path="-L lisp/kernel -L lisp/util -L lisp/ui -L lisp/editing -L lisp/completion -L lisp/tools -L lisp/lang -L lisp/keys -L lisp/diagnostics"
+load_path="-L emacspire/kernel -L emacspire/core -L emacspire/ui -L emacspire/editing -L emacspire/completion -L emacspire/ide -L emacspire/tools -L emacspire/workflows -L emacspire/languages -L emacspire/keys -L emacspire/inspect"
 
-echo "==> 1/4 byte-compiling lisp/"
-strict=$(grep -L '(use-package ' $(find lisp -name '*.el') || true)
-relaxed=$(grep -l '(use-package ' $(find lisp -name '*.el') || true)
+echo "==> 1/4 byte-compiling emacspire/"
+strict=$(grep -L '(use-package ' $(find emacspire -name '*.el') || true)
+relaxed=$(grep -l '(use-package ' $(find emacspire -name '*.el') || true)
 # shellcheck disable=SC2086
 "$emacs" -Q --batch $load_path \
   --eval '(setq byte-compile-error-on-warn t)' \
@@ -34,7 +34,7 @@ relaxed=$(grep -l '(use-package ' $(find lisp -name '*.el') || true)
 "$emacs" -Q --batch $load_path -l test/compile-stubs.el \
   --eval '(setq byte-compile-error-on-warn t byte-compile-warnings (quote (not unresolved free-vars)))' \
   -f batch-byte-compile $relaxed
-find lisp -name '*.elc' -delete
+find emacspire -name '*.elc' -delete
 
 echo "==> 2/4 running tests"
 # Every test file matching the pattern runs, so a new file cannot be left out.
@@ -47,7 +47,7 @@ done
 "$emacs" -Q --batch -l test/emacspire-test-helper.el "$@" -f ert-run-tests-batch-and-exit
 
 echo "==> 3/4 validating config.yml"
-"$emacs" -Q --batch -L lisp/kernel -l lisp/kernel/emacspire-config.el --eval "
+"$emacs" -Q --batch -L emacspire/kernel -l emacspire/kernel/emacspire-config.el --eval "
 (let ((problems (emacspire-config-validate \"config.yml\")))
   (dolist (problem problems) (message \"config.yml: %s\" problem))
   (when problems (kill-emacs 1)))"

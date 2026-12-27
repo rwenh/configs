@@ -35,7 +35,7 @@
 (ert-deftest emacspire-rules-every-use-package-names-how-it-starts ()
   (let ((emacspire-rules-test--missing nil))
     (dolist (file (directory-files-recursively
-                   (expand-file-name "lisp" emacspire-test-root) "\\.el\\'"))
+                   (expand-file-name "emacspire" emacspire-test-root) "\\.el\\'"))
       (with-temp-buffer
         (insert-file-contents file)
         (goto-char (point-min))
@@ -46,8 +46,8 @@
     (should-not emacspire-rules-test--missing)))
 
 (defun emacspire-rules-test--lisp-files ()
-  "Return every Emacs Lisp file under lisp/."
-  (directory-files-recursively (expand-file-name "lisp" emacspire-test-root) "\\.el\\'"))
+  "Return every Emacs Lisp file under emacspire/."
+  (directory-files-recursively (expand-file-name "emacspire" emacspire-test-root) "\\.el\\'"))
 
 (defun emacspire-rules-test--matches (regexp)
   "Return FILE:LINE for each line of the sources that matches REGEXP."

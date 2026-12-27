@@ -12,18 +12,21 @@
 
 (defconst emacspire-architecture-test--allowed
   '(("kernel"      "kernel")
-    ("util"        "kernel" "util")
-    ("ui"          "kernel" "util" "ui")
-    ("editing"     "kernel" "util" "ui" "editing")
-    ("completion"  "kernel" "util" "ui" "completion")
-    ("tools"       "kernel" "util" "ui" "editing" "tools")
-    ("lang"        "kernel" "util" "tools" "lang")
+    ("core"        "kernel" "core")
+    ("ui"          "kernel" "core" "ui")
+    ("editing"     "kernel" "core" "ui" "editing")
+    ("completion"  "kernel" "core" "ui" "editing" "completion")
+    ("ide"         "kernel" "core" "ui" "editing" "completion" "ide")
+    ("tools"       "kernel" "core" "ui" "editing" "completion" "ide" "tools")
+    ("workflows"   "kernel" "core" "ui" "editing" "completion" "tools" "workflows")
+    ("languages"   "kernel" "core" "ide" "tools" "languages")
     ;; keys is loaded last and names commands from every layer below it.
-    ("keys"        "kernel" "util" "ui" "editing" "completion" "tools" "lang" "keys")
-    ;; diagnostics may use everything and is never on the boot path, so no
-    ;; layer above lists it.
-    ("diagnostics" "kernel" "util" "ui" "editing" "completion" "tools" "lang"
-     "keys" "diagnostics"))
+    ("keys"        "kernel" "core" "ui" "editing" "completion" "ide" "tools" "workflows"
+                   "languages" "keys")
+    ;; inspect may use everything and is never on the boot path, so no layer
+    ;; above lists it.
+    ("inspect"     "kernel" "core" "ui" "editing" "completion" "ide" "tools" "workflows"
+                   "languages" "keys" "inspect"))
   "For each layer, the layers its modules may require, from docs/ARCHITECTURE.md.")
 
 (defconst emacspire-architecture-test--registry "emacspire-lang-registry"
@@ -32,16 +35,16 @@ Each language is declared through it, so the rule that languages do not
 depend on each other has this single exception.")
 
 (defun emacspire-architecture-test--modules ()
-  "Return an alist of (FEATURE . FILE) for every module under lisp/."
+  "Return an alist of (FEATURE . FILE) for every module under emacspire/."
   (let (modules)
     (dolist (file (directory-files-recursively
-                   (expand-file-name "lisp" emacspire-test-root) "\\.el\\'"))
+                   (expand-file-name "emacspire" emacspire-test-root) "\\.el\\'"))
       (push (cons (file-name-sans-extension (file-name-nondirectory file)) file)
             modules))
     modules))
 
 (defun emacspire-architecture-test--layer (file)
-  "Return the layer FILE belongs to: the name of its directory under lisp/."
+  "Return the layer FILE belongs to: the name of its directory under emacspire/."
   (file-name-nondirectory (directory-file-name (file-name-directory file))))
 
 (defun emacspire-architecture-test--requires (file)
@@ -98,12 +101,12 @@ Return nil when the require is allowed."
           (push (format "%s is in %s, which is not a layer" (car entry) layer) unknown))))
     (should (equal nil unknown))))
 
-(ert-deftest emacspire-architecture-kernel-and-util-declare-no-packages ()
-  ;; The kernel and util layers depend on Emacs alone (ARCHITECTURE.md), so
+(ert-deftest emacspire-architecture-kernel-and-core-declare-no-packages ()
+  ;; The kernel and core layers depend on Emacs alone (ARCHITECTURE.md), so
   ;; neither may declare a package with use-package.
   (let ((offenders nil))
     (dolist (entry (emacspire-architecture-test--modules))
-      (when (member (emacspire-architecture-test--layer (cdr entry)) '("kernel" "util"))
+      (when (member (emacspire-architecture-test--layer (cdr entry)) '("kernel" "core"))
         (with-temp-buffer
           (insert-file-contents (cdr entry))
           (goto-char (point-min))
@@ -120,7 +123,7 @@ Return nil when the require is allowed."
                     (emacspire-architecture-test--requires (cdr entry)))
         (push (emacspire-architecture-test--layer (cdr entry)) users)))
     (dolist (layer users)
-      (should (member layer '("lang" "diagnostics" "keys"))))))
+      (should (member layer '("languages" "inspect" "keys"))))))
 
 (provide 'emacspire-architecture-test)
 ;;; emacspire-architecture-test.el ends here

@@ -32,7 +32,7 @@
   (let ((load-path (list "/keep")))
     (emacspire-extend-load-path "/tmp/root/")
     (should (equal "/keep" (car load-path)))
-    (should (equal "/tmp/root/lisp/kernel" (nth 1 load-path)))))
+    (should (equal "/tmp/root/emacspire/kernel" (nth 1 load-path)))))
 
 (ert-deftest emacspire-kernel-supports-the-minimum-emacs ()
   (should (emacspire-kernel-emacs-supported-p)))

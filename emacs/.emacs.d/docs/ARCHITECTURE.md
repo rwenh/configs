@@ -7,41 +7,44 @@
 ├── early-init.el          startup tuning. No packages. Runs before the first frame.
 ├── init.el                the boot sequence. The only place module order is decided.
 ├── config.yml             the one file users edit. Validated against the schema.
-├── lisp/
-│   ├── kernel/            the spine: loader, config, security, health, bootstrap
-│   ├── util/              helpers: project root, text, windows, registers, and
-the language table and its queries
+├── emacspire/
+│   ├── kernel/            the spine: loader, config, security, recovery, health, bootstrap, boot log
+│   ├── core/              built-in helpers and defaults: project root, text, files, windows,
+│   │                      registers, the language table, the editing defaults
 │   ├── ui/                look and feel: font, theme, modeline, dashboard, workspace
-│   ├── editing/           text editing: pairs, editing commands, spelling
-│   ├── completion/        minibuffer and in-buffer completion, snippets
-│   ├── tools/             Org, Git, LSP, formatting, terminal, REPL, tests, DevOps, databases
-│   ├── lang/              one file per language family, loaded only when a file of that kind opens
-│   ├── keys/              the key registry, loaded last
-│   └── diagnostics/       self-inspection: spot checks, profiler, telemetry. Never on the boot path.
+│   ├── editing/           editing packages (undo-tree, smartparens, avy and the rest), pairs, spelling
+│   ├── completion/        minibuffer and in-buffer completion, snippets (tempel)
+│   ├── ide/               language intelligence: Eglot, tree-sitter, formatting, debugging, documentation
+│   ├── tools/             Git, terminal, REPL, tests, databases, DevOps, REST
+│   ├── workflows/         Org, and research (project search and notes)
+│   ├── languages/         one declaration per language family, loaded at startup; packages on first open
+│   ├── keys/              the key registry, the command palette, the menus; loaded last
+│   └── inspect/           self-inspection: report, spot checks, profiler, boot log. Never on the boot path.
+├── templates/             tempel templates (tempel.eld)
 ├── test/                  ERT suites. Never loaded at runtime.
 ├── scripts/check.sh       the one gate for local work and CI
 ├── docs/                  this directory
 ├── .github/workflows/     CI
-├── emacspire.lock.el      record of package commits, written by M-x
-emacspire-lock-freeze (not yet committed)
+├── emacspire.lock.el      record of package commits (not yet committed)
 └── .gitignore             excludes var/, straight/, eln-cache/, *.elc, *.eln
 ```
 
 Two directories are runtime state and are never committed: `var/` (backups, auto-save files, `custom.el`, native-compilation cache) and `straight/` (installed packages).
 
-The names say when code runs and what it may touch. A module that needs no package loads in every mode, and a module that needs one is grouped as a package module in `init.el`:
+The names say when code runs and what it may touch. A module that needs no package loads in every mode, and a module that needs one is grouped as a package module in `init.el`. A file is either built-in or package-backed, never both.
 
 | Directory | Loads when | May depend on | Must not depend on |
 |---|---|---|---|
 | `kernel/` | first, always | Emacs only | any other emacspire module, any package |
-| `util/` | after the kernel | kernel, Emacs | UI, packages |
-| `ui/` | at startup | kernel, util | tools, keys |
-| `editing/`, `completion/` | at startup or first use | kernel, util, ui | tools |
-| `tools/` | at startup, or first use of the command | kernel, util, ui, editing | lang, keys |
-| `lang/` | when a file of that language opens | kernel, util, tools | other
-lang files, except `emacspire-lang-registry`, which declares every language |
-| `keys/` | the registry last; the transient menus with the built-in modules | every module | nothing; it only names commands |
-| `diagnostics/` | on demand only | everything | the boot path |
+| `core/` | after the kernel, in every mode | kernel, Emacs | ui, editing, completion, ide, tools, workflows, languages, keys, inspect |
+| `ui/` | at startup | kernel, core | editing, ide, tools, workflows, languages, keys |
+| `editing/`, `completion/` | at startup or first use | kernel, core, ui | ide, tools, workflows, languages |
+| `ide/` | first use of its command or language | kernel, core, ui, editing, completion | tools, workflows, languages |
+| `tools/` | first use of its command | kernel, core, ui, editing, completion, ide | workflows, languages |
+| `workflows/` | first use of its command | kernel, core, ui, editing, completion, tools | languages |
+| `languages/` | at startup, as declarations; packages on first open | kernel, core, ide, tools | other language files, workflows |
+| `keys/` | last | every layer; it only names commands | nothing |
+| `inspect/` | on demand only | everything | the boot path |
 
 ## Boot sequence
 
@@ -98,20 +101,20 @@ There are three layers, and each is visible.
 1. A module begins with `(require 'emacspire-…)` for each dependency it uses, and nothing else.
 2. Every package states how it starts: `:demand t`, `:hook`, `:commands` or `:bind`. A package with no trigger is a bug.
 3. A hook body is wrapped in `emacspire-guard`.
-4. A global command is bound only through `emacspire-keys-define`, in `lisp/keys/`. A package's own keymap, such as Markdown's or Surround's, stays in the module that owns it, through `define-key` or `use-package :bind-keymap`.
+4. A global command is bound only through `emacspire-keys-define`, in `emacspire/keys/`. A package's own keymap, such as Markdown's or Surround's, stays in the module that owns it, through `define-key` or `use-package :bind-keymap`.
 5. A setting is read only through `emacspire-config-get` or `emacspire-config-env-get`, and only for a key declared in the schema.
 6. No shell command is built by joining strings. Use `call-process` with an argument list.
 7. Pure logic is separated from effects, so it can be tested without a display or a package.
 8. Test files never load at runtime, and diagnostics never load at boot.
 9. A tool that needs a package installs it the first time its command runs, through a guard that says when packages are not ready. Nothing is installed at startup for a tool that is not used.
-10. A language is a declaration in its feature file, and its routing (file patterns and project markers) is in `emacspire-lazy-index`. A test checks that the two agree. Packages a language needs install when the first file of that language opens.
+10. A language is one declaration, and that declaration is its only routing table: `:files` holds its file-name patterns, and `:markers` holds the project files that identify it. A test checks that no two languages claim the same pattern. Packages a language needs install when the first file of that language opens.
 
 ## Languages
 
 Each language is one `emacspire-lang-define` call. The registry gives every language the same behaviour: `C-c x` keys in its buffers, a run command, a REPL, test commands, a debug provider, a language server through Eglot, and tree-sitter modes wherever their grammar is installed. The language's classic mode is used when its grammar is missing, so a missing grammar never leaves a buffer without highlighting.
-11. Diagnostics stay off the boot path. Their commands load on first use, through `autoload` declarations in the key file. The one exception is the boot-log recorder, `lisp/kernel/emacspire-telemetry-record.el`, which must run at startup, so it sits in the kernel as a small file. Nothing in diagnostics writes outside `var/`.
+11. Self-inspection (`inspect/`) stays off the boot path. Its commands load on first use, through `autoload` declarations in the key file. The one exception is the boot-log recorder, `emacspire/kernel/emacspire-telemetry-record.el`, which must run at startup, so it sits in the kernel as a small file. Nothing in `inspect/` writes outside `var/`.
 
-12. The layer rules in the table above are checked by `test/emacspire-architecture-test.el`, which reads every `require` line. The one exception is the language registry: every language file requires `emacspire-lang-registry`, because each language is declared through it. Languages do not require one another, and the read side of the registry (`emacspire-lang-core`, in `util/`) is what tools use, so tools never depend on `lang/`.
+12. The layer rules in the table above are checked by `test/emacspire-architecture-test.el`, which reads every `require` line. The one exception is the language registry: every language file requires `emacspire-lang-registry`, because each language is declared through it. Languages do not require one another, and the read side of the registry (`emacspire-lang-core`, in `core/`) is what tools use, so tools never depend on `languages/`.
 
 ## Diagnostics and the boot budget
 
@@ -120,4 +123,4 @@ Each language is one `emacspire-lang-define` call. The registry gives every lang
 Emacs's own process start and frame creation are not part of it. CI runs this
 check.
 
-The diagnostic tools are the spot check (`C-c i x`), the report (`C-c i d`), the profiler (`C-c i p` and `C-c i r`), the local boot log (`C-c i l`), and the metrics (`C-c m l`, `C-c m g`). The spot check compares every declared key with what Emacs binds, so it is the first place to look after a key or package change.
+The self-inspection tools are the spot check (`C-c i x`), the report (`C-c i d`), the profiler (`C-c i p` and `C-c i r`), and the local boot log (`C-c i l`). The spot check compares every declared key with what Emacs binds, so it is the first place to look after a key or package change.

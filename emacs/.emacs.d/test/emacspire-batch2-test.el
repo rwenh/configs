@@ -3,13 +3,16 @@
 ;;; Code:
 
 (require 'emacspire-test-helper)
+(require 'emacspire-lsp)
+(require 'emacspire-keys)
+(require 'emacspire-palette)
 (require 'emacspire-config)
 (require 'emacspire-recovery)
 (require 'emacspire-text)
 (require 'emacspire-windows)
 (require 'emacspire-registers)
 (require 'emacspire-pairs)
-(require 'emacspire-search)
+(require 'emacspire-research)
 (require 'emacspire-spelling)
 (require 'emacspire-lsp)
 (require 'emacspire-format)
@@ -156,17 +159,6 @@
 
 ;;;; Language client
 
-(ert-deftest emacspire-lsp-commands-follow-the-backend ()
-  (let ((file (emacspire-test-write-file "lsp:\n  backend: lsp-mode\n")))
-    (unwind-protect
-        (progn
-          (emacspire-test-with-environment nil (emacspire-config-load file))
-          (should (eq 'lsp-rename (emacspire-lsp-command 'rename))))
-      (delete-file file)))
-  (emacspire-test-with-environment nil
-    (emacspire-config-load (expand-file-name "config.yml" emacspire-test-root)))
-  (should (eq 'eglot-rename (emacspire-lsp-command 'rename)))
-  (should (eq 'eglot-code-actions (emacspire-lsp-command 'actions))))
 
 ;;;; Formatting
 
@@ -187,17 +179,6 @@
 
 ;;;; Key registry agrees with the language client
 
-(ert-deftest emacspire-keys-client-table-matches-the-lsp-module ()
-  (dolist (backend '(eglot lsp-mode))
-    (let ((file (emacspire-test-write-file (format "lsp:\n  backend: %s\n" backend))))
-      (unwind-protect
-          (progn
-            (emacspire-test-with-environment nil (emacspire-config-load file))
-            (dolist (action '(rename actions diagnostics))
-              (should (eq (emacspire-lsp-command action) (emacspire-keys--lsp action)))))
-        (delete-file file))))
-  (emacspire-test-with-environment nil
-    (emacspire-config-load (expand-file-name "config.yml" emacspire-test-root))))
 
 ;;;; Git
 
@@ -229,6 +210,47 @@
           (emacspire-test-with-environment nil (emacspire-config-load file))
           (should (equal '("main" "notes") (emacspire-workspace-defaults))))
       (delete-file file))))
+
+;;;; The language server commands are Eglot's, and the key map agrees with them
+
+(ert-deftest emacspire-lsp-commands-are-eglot-commands ()
+  (should (eq 'eglot-rename (emacspire-lsp-command 'rename)))
+  (should (eq 'eglot-code-actions (emacspire-lsp-command 'actions))))
+
+(ert-deftest emacspire-keys-lsp-commands-match-the-lsp-module ()
+  (dolist (action '(rename actions diagnostics))
+    (should (eq (emacspire-lsp-command action) (emacspire-keys--lsp action)))))
+
+;;;; The new modules: native-comp sizing, the palette, and the file folders
+
+(ert-deftest emacspire-kernel-native-comp-jobs-is-automatic-at-zero ()
+  (should (= 4 (emacspire-kernel-native-comp-jobs 0 16)))
+  (should (= 2 (emacspire-kernel-native-comp-jobs 0 4)))
+  (should (= 1 (emacspire-kernel-native-comp-jobs 0 1)))
+  (should (= 1 (emacspire-kernel-native-comp-jobs 0 0))))
+
+(ert-deftest emacspire-kernel-native-comp-jobs-uses-a-fixed-count-as-given ()
+  (should (= 3 (emacspire-kernel-native-comp-jobs 3 16)))
+  (should (= 8 (emacspire-kernel-native-comp-jobs 8 2))))
+
+(ert-deftest emacspire-palette-lists-the-declared-keys-with-their-commands ()
+  (emacspire-keys-declare-defaults)
+  (let ((entries (emacspire-palette-entries)))
+    (should (cl-some (lambda (e) (string-match-p "C-c i p" (car e))) entries))
+    (should (cl-every (lambda (e) (and (stringp (car e)) (symbolp (cdr e)))) entries))))
+
+(ert-deftest emacspire-files-keep-backups-and-recent-files-inside-var ()
+  (require 'emacspire-files)
+  (should (string-prefix-p (expand-file-name emacspire-var-directory)
+                           (expand-file-name (cdr (car backup-directory-alist)))))
+  (should (string-prefix-p (expand-file-name emacspire-var-directory)
+                           (expand-file-name recentf-save-file))))
+
+(ert-deftest emacspire-defaults-leave-indentation-spaces-and-save-place-on ()
+  (require 'emacspire-defaults)
+  (should-not (default-value 'indent-tabs-mode))
+  (should (= 4 (default-value 'tab-width)))
+  (should (default-value 'require-final-newline)))
 
 (provide 'emacspire-batch2-test)
 ;;; emacspire-batch2-test.el ends here

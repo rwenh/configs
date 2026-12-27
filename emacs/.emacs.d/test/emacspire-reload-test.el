@@ -5,13 +5,14 @@
 (require 'emacspire-test-helper)
 (require 'emacspire-config)
 (require 'emacspire-terminal)
-(require 'emacspire-snippets)
+(require 'emacspire-completion)
+(require 'emacspire-defaults)
 (require 'emacspire-editing)
 (require 'emacspire-completion)
 (require 'emacspire-format)
 (require 'emacspire-lsp)
 (require 'emacspire-dashboard)
-(require 'emacspire-modeline-doom)
+(require 'emacspire-look-packages)
 (require 'emacspire-workspace)
 
 (defmacro emacspire-reload-test--config (text &rest body)
@@ -71,6 +72,7 @@
   (let ((prog-mode-hook nil)
         (text-mode-hook nil))
     (emacspire-reload-test--config "editing:\n  smartparens: false\n"
+      (emacspire-defaults--apply-pairing)
       (emacspire-editing--apply-pairing))
     (should electric-pair-mode)
     (should-not (memq #'smartparens-mode prog-mode-hook))))
@@ -121,7 +123,7 @@
 (ert-deftest emacspire-reload-lsp-options-follow-config ()
   (emacspire-reload-test--config "lsp:\n  idle-delay: 0.9\n"
     (emacspire-lsp--apply)
-    (should (= 0.9 lsp-idle-delay))))
+    (should (= 0.9 eglot-send-changes-idle-time))))
 
 (ert-deftest emacspire-reload-dashboard-footer-follows-health ()
   (cl-letf (((symbol-function 'emacspire-health-summary) (lambda () "all checks pass")))
@@ -130,7 +132,7 @@
 
 (ert-deftest emacspire-reload-modeline-height-follows-config ()
   (emacspire-reload-test--config "features:\n  modeline-height: 40\n"
-    (emacspire-modeline-doom--apply)
+    (emacspire-look-packages--doom-apply)
     (should (= 40 doom-modeline-height))))
 
 (ert-deftest emacspire-reload-workspace-state-file-follows-config ()

@@ -10,7 +10,6 @@
 
 (defvar native-comp-speed)
 (defvar native-comp-async-report-warnings-errors)
-(defvar native-comp-async-jobs-number)
 
 ;; Safe mode: kernel only, no packages.  Start with EMACSPIRE_SAFE=1 when a
 ;; configuration change leaves Emacs unusable.
@@ -56,8 +55,7 @@ while the theme loads.  nil leaves Emacs' default in place.")
 ;; Native compilation, when this Emacs has it.  Compiled files go to var/.
 (when (and (fboundp 'native-comp-available-p) (native-comp-available-p))
   (setq native-comp-speed 2
-        native-comp-async-report-warnings-errors 'silent
-        native-comp-async-jobs-number (max 1 (/ (num-processors) 2)))
+        native-comp-async-report-warnings-errors 'silent)
   (when (fboundp 'startup-redirect-eln-cache)
     (startup-redirect-eln-cache
      (expand-file-name "var/eln-cache/" user-emacs-directory))))

@@ -47,7 +47,7 @@ information, not a warning. |
 | `tools-org.el` | `lisp/tools/emacspire-org.el` | Shipped | Opus Magnum | The crash on work and home machines is fixed and covered by a regression test. Paths typed. Lazy until Org loads. |
 | `ui-theme.el` | `lisp/ui/emacspire-theme.el` | Shipped | Opus Magnum | Environment override through one accessor. Clock switching is pure logic and tested. Reload-aware. |
 | `ui-core.el` | `lisp/ui/emacspire-font.el`, `emacspire-look.el`, `emacspire-look-packages.el` | Shipped | Opus | Each visual feature is switched by a `features.*` key, and reload applies the change. ef-themes still loads at startup, because the theme must be applied. nerd-icons loads only with the Doom modeline. |
-| `ui-modeline.el` | `lisp/ui/emacspire-look.el` (health segment), `emacspire-modeline-doom.el` (Doom) | Shipped | Opus | The health segment is cached for a minute. Doom has its own segments, so the health segment shows in the simple mode line only. |
+| `ui-modeline.el` | `lisp/ui/emacspire-look.el` (health segment), `lisp/ui/emacspire-look-packages.el` (Doom) | Shipped | Opus | The health segment is cached for a minute. Doom has its own segments, so the health segment shows in the simple mode line only. |
 | `ui-dashboard.el` | `lisp/ui/emacspire-dashboard.el` | Shipped | Opus | The footer reads the public health summary, not internal variables. |
 | `ui-workspace.el` | `lisp/ui/emacspire-workspace.el` | Shipped | Opus | The state path comes from config. A failed restore falls back to the defaults, and the failure is recorded. Prefix is C-c w (was C-c W). |
 | `completion-core.el` | `lisp/completion/emacspire-completion.el` | Shipped | Opus Magnum | Same stack. Vertico and Corfu start at once, because the minibuffer and the popup need them. Consult, Embark and Cape load on first use. Fuzzy matching follows the config. |
@@ -159,3 +159,29 @@ reads live state and reports it as information. Tested. |
 | `C-c W` workspace prefix, `C-c S s` spelling, `C-c y e` snippets | Now `C-c w`, `C-c s s`, and `M-+` (tempel). The old keys are not kept, to avoid two sets of bindings. |
 | Each of the 17 language files (about 5,500 lines) re-implemented its own run, REPL, test and formatter commands | Each language is a short declaration. The run, REPL, test and debug commands are shared. |
 | Tree-sitter support depended on a package (`treesit-auto`) | Emacs 29 ships the tree-sitter modes. A mode is used only when its grammar is installed; health names the grammars that are missing. |
+
+## Hierarchy migration (December 2026)
+
+The modules moved from `lisp/<layer>/` to `emacspire/<layer>/`, with these changes. The old paths in the tables above are kept as history.
+
+| Before | After | Note |
+|---|---|---|
+| `lisp/util/` | `emacspire/core/` | project, text, windows, registers, language table |
+| `lisp/util/emacspire-text.el` (file and buffer commands) | `emacspire/core/emacspire-files.el` | renamed `emacspire-files-*`; recentf and backups move here too |
+| `lisp/editing/emacspire-editing.el` (defaults) | `emacspire/core/emacspire-defaults.el` | built-in, so safe mode keeps the defaults |
+| `lisp/editing/emacspire-editing.el` (packages) | `emacspire/editing/emacspire-editing.el` | packages only |
+| `lisp/tools/emacspire-lsp.el`, `emacspire-format.el`, `emacspire-debug.el` | `emacspire/ide/` | `emacspire-treesit.el` is new, split from the registry |
+| `lisp/tools/emacspire-org.el` | `emacspire/workflows/emacspire-org.el` | |
+| `lisp/tools/emacspire-search.el` and `emacspire-notes.el` | `emacspire/workflows/emacspire-research.el` | merged |
+| `lisp/completion/emacspire-snippets.el` | merged into `emacspire/completion/emacspire-completion.el` | |
+| `lisp/diagnostics/` | `emacspire/inspect/` | the profiler is merged into `emacspire-diagnose.el` |
+| `lisp/tools/emacspire-analytics.el` | removed | a local reimplementation of line counters and git shortlog |
+| `lisp/lang/emacspire-lazy.el` and `emacspire-lazy-index` | removed | routing is `:files` and `:markers` in each declaration |
+| `lisp/lang/` (18 files) | `emacspire/languages/` (13 files plus the registry) | ruby, lua, php, shell into `scripting`; csharp, dart into `apps`; sql into `data`; terraform renamed `infra` |
+| `emacspire-lsp` `lsp.backend` | Eglot only | `lsp.backend`, `lsp.inlay-hints`, `lsp.file-watch-threshold` and `lsp.diagnostics-provider` are removed; `lsp.idle-delay` now sets Eglot's change delay |
+| `performance.native-comp-jobs: 4` | `0`, meaning automatic | half the CPUs, at most four |
+| `analytics.*` settings | removed | |
+| (none) | `emacspire/ide/emacspire-docs.el`, `emacspire/keys/emacspire-palette.el` | helpful, and a command palette built from the key registry |
+
+Moves that did not change behaviour were made with `git mv`, so their history is kept.
+

@@ -2,7 +2,7 @@
 
 ;;; Commentary:
 ;; Loaded first by every test file, and by scripts/check.sh.  It puts every
-;; lisp/ directory on `load-path' and provides helpers that keep tests from
+;; emacspire/ directory on `load-path' and provides helpers that keep tests from
 ;; touching the real configuration or the real environment.
 
 ;;; Code:
@@ -16,8 +16,9 @@
     (file-name-directory (or load-file-name buffer-file-name))))
   "Absolute path of the emacspire repository root.")
 
-(dolist (sub '("kernel" "util" "ui" "editing" "completion" "tools" "lang" "keys" "diagnostics"))
-  (add-to-list 'load-path (expand-file-name (concat "lisp/" sub) emacspire-test-root) t))
+(dolist (sub '("kernel" "core" "ui" "editing" "completion" "ide" "tools" "workflows"
+               "languages" "keys" "inspect"))
+  (add-to-list 'load-path (expand-file-name (concat "emacspire/" sub) emacspire-test-root) t))
 
 (load (expand-file-name "test/emacspire-test-stubs.el" emacspire-test-root) nil t)
 
@@ -38,6 +39,14 @@ does not depend on the machine running the tests."
 (defun emacspire-test-temp-dir ()
   "Create a fresh temporary directory and return its path."
   (make-temp-file "emacspire-test-dir" t))
+
+(defun emacspire-test-load-languages ()
+  "Load every language declaration, so the routing table holds all of them.
+The registry itself is skipped: it is loaded by each language file."
+  (dolist (file (directory-files (expand-file-name "emacspire/languages" emacspire-test-root)
+                                 t "\\`emacspire-.*\\.el\\'"))
+    (unless (string-match-p "registry" file)
+      (load file nil t))))
 
 (provide 'emacspire-test-helper)
 ;;; emacspire-test-helper.el ends here

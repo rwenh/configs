@@ -3,6 +3,7 @@
 ;;; Code:
 
 (require 'emacspire-test-helper)
+(require 'emacspire-defaults)
 (require 'emacspire-config)
 (require 'emacspire-editing)
 (require 'emacspire-lsp)
@@ -31,7 +32,7 @@
   (let ((emacspire-runtime-errors nil))
     (cl-letf (((symbol-function 'emacspire-text-trim-trailing-whitespace)
                (lambda () (error "trim broke"))))
-      (should-not (emacspire-editing--trim-on-save)))
+      (should-not (emacspire-defaults--trim-on-save)))
     (should (member "trim on save" (emacspire-hooks-test--labels)))))
 
 (ert-deftest emacspire-lsp-start-cannot-break-opening-a-buffer ()

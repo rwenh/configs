@@ -17,14 +17,14 @@ emacs=${EMACS:-emacs}
   --eval '(let ((failed nil))
             (setq byte-compile-error-on-warn t)
             (dolist (file (directory-files-recursively
-                           (expand-file-name "lisp" user-emacs-directory) "\\.el$"))
+                           (expand-file-name "emacspire" user-emacs-directory) "\\.el$"))
               (unless (byte-compile-file file)
                 (push file failed)))
             (dolist (file failed)
               (message "COMPILE-CHECK failed: %s" file))
             (kill-emacs (if failed 1 0)))'
 status=$?
-find lisp -name '*.elc' -delete
+find emacspire -name '*.elc' -delete
 if [ "$status" -ne 0 ]; then
   echo "COMPILE-CHECK found warnings or errors" >&2
   exit 1

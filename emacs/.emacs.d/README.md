@@ -64,7 +64,7 @@ Each start is recorded in a local log, `var/telemetry/boot.log`, with the time, 
 
 ## Two choices you may want to change
 
-The language client is Eglot by default, because it is built into Emacs 29 and light. Set `lsp.backend: lsp-mode` for the heavier client, with its extra features. Both share the `C-c e` keys.
+The language client is Eglot, which is built into Emacs 29 and light. The `C-c e` keys call its rename, code-action and diagnostics commands. lsp-mode is not supported: its backend and settings were removed in the hierarchy migration.
 
 Formatters come from one table, the `formatting` section of `config.yml`. Set the formatter for a language there, and nowhere else.
 

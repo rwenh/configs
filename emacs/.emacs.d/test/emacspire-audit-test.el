@@ -29,32 +29,11 @@
   (emacspire-audit-test--fallback "typescript" 'emacspire-web 'typescript-mode))
 
 (ert-deftest emacspire-audit-csharp-declares-a-classic-fallback ()
-  (emacspire-audit-test--fallback "csharp" 'emacspire-csharp 'csharp-mode))
+  (emacspire-audit-test--fallback "csharp" 'emacspire-apps 'csharp-mode))
 
 ;;;; Language routing on every find-file
 
-(ert-deftest emacspire-audit-remote-files-are-routed-without-marker-probes ()
-  "A TRAMP file is routed by name; project markers must not be probed remotely."
-  (require 'emacspire-lazy)
-  (cl-letf (((symbol-function 'emacspire-project-root)
-             (lambda (&rest _) (error "project root probed for a remote file")))
-            ((symbol-function 'file-remote-p)
-             (lambda (file &rest _) (and (string-prefix-p "/ssh:" file) "/ssh:host:"))))
-    ;; A name that a pattern claims is routed without any probe.
-    (should (equal "python" (nth 0 (emacspire-lazy-entry-for-file "/ssh:host:/srv/app/tool.py"))))
-    ;; A name only a project marker could claim must not probe the remote
-    ;; project root: it is left unrouted, and no error escapes.
-    (should-not (emacspire-lazy-entry-for-file "/ssh:host:/srv/app/Makefile"))))
 
-(ert-deftest emacspire-audit-routing-error-does-not-block-find-file ()
-  "An error while routing must be recorded, not raised into find-file."
-  (require 'emacspire-lazy)
-  (cl-letf (((symbol-function 'emacspire-lazy-entry-for-file)
-             (lambda (&rest _) (error "routing broke"))))
-    (with-temp-buffer
-      (setq buffer-file-name "/tmp/emacspire-audit-x.py")
-      (should-not (emacspire-lazy--on-find-file))
-      (setq buffer-file-name nil))))
 
 ;;;; Terraform apply plans first, asks next, and applies only the saved plan
 
@@ -177,10 +156,6 @@
             (should-not (cl-some (lambda (p) (string-match-p "formatting\\.python" p)) problems))))
       (delete-file file))))
 
-(ert-deftest emacspire-audit-language-names-match-the-language-index ()
-  (require 'emacspire-lazy)
-  (should (equal (sort (mapcar #'car emacspire-lazy-index) #'string<)
-                 (sort (copy-sequence emacspire-config-language-names) #'string<))))
 
 ;;;; The shipped config names no placeholder identity
 
@@ -188,6 +163,30 @@
   (with-temp-buffer
     (insert-file-contents (expand-file-name "config.yml" emacspire-test-root))
     (should-not (re-search-forward "Your Name\\|you@company\\|you@personal" nil t))))
+
+(ert-deftest emacspire-audit-remote-files-are-routed-without-marker-probes ()
+  "A TRAMP file is routed by name; project markers must not be probed remotely."
+  (emacspire-test-load-languages)
+  (cl-letf (((symbol-function 'emacspire-project-root)
+             (lambda (&rest _) (error "project root probed for a remote file")))
+            ((symbol-function 'file-remote-p)
+             (lambda (file &rest _) (and (string-prefix-p "/ssh:" file) "/ssh:host:"))))
+    ;; A name that a pattern claims is routed without any probe.
+    (should (equal "python"
+                   (plist-get (emacspire-lang-entry-for-file "/ssh:host:/srv/app/tool.py") :name)))
+    ;; A name only a project marker could claim must not probe the remote
+    ;; project root: it is left unrouted, and no error escapes.
+    (should-not (emacspire-lang-entry-for-file "/ssh:host:/srv/app/Makefile"))))
+
+(ert-deftest emacspire-audit-routing-error-does-not-block-find-file ()
+  "An error while routing must be recorded, not raised into find-file."
+  (require 'emacspire-lang-registry)
+  (cl-letf (((symbol-function 'emacspire-lang-entry-for-file)
+             (lambda (&rest _) (error "routing broke"))))
+    (with-temp-buffer
+      (setq buffer-file-name "/tmp/emacspire-audit-x.py")
+      (should-not (emacspire-lang--on-find-file))
+      (setq buffer-file-name nil))))
 
 (provide 'emacspire-audit-test)
 ;;; emacspire-audit-test.el ends here

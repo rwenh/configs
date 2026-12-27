@@ -9,6 +9,6 @@ EMACSPIRE_SAFE=1 "${EMACS:-emacs}" -Q --batch \
   -l early-init.el -l init.el \
   --eval "(with-temp-file \"$1\"
             (insert \"# Key map\\n\\n\"
-                    \"Generated from the registry in lisp/keys/emacspire-keys.el by\\n\"
+                    \"Generated from the registry in emacspire/keys/emacspire-keys.el by\\n\"
                     \"scripts/gen-keys.sh.  Do not edit by hand.\\n\\n\"
                     (emacspire-keys-markdown)))"

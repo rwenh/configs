@@ -13,7 +13,7 @@ emacs=${EMACS:-emacs}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-"$emacs" -Q --batch -L lisp/kernel \
+"$emacs" -Q --batch -L emacspire/kernel \
   --eval "(setq user-emacs-directory \"$work/\")" \
   -l emacspire-kernel -l emacspire-bootstrap \
   --eval '(progn

@@ -14,7 +14,7 @@
        (insert-file-contents file)
        (buffer-string)))
    (append (directory-files-recursively
-            (expand-file-name "lisp" emacspire-test-root) "\\.el\\'")
+            (expand-file-name "emacspire" emacspire-test-root) "\\.el\\'")
            (list (expand-file-name "init.el" emacspire-test-root)
                  (expand-file-name "early-init.el" emacspire-test-root)))
    "\n"))

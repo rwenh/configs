@@ -3,7 +3,7 @@
 # ----------------------------------------------------------------------------
 # Check your edits:   M-x emacspire-config-show      (or C-c i c)
 # Apply your edits:   M-x emacspire-config-reload    (or C-c R)
-# Every key is listed in lisp/kernel/emacspire-config.el (emacspire-config-schema).
+# Every key is listed in emacspire/kernel/emacspire-config.el (emacspire-config-schema).
 # Use two-space indentation.  Tabs are rejected.
 # ============================================================================
 
@@ -34,13 +34,8 @@ completion:
 
 lsp:
   enable: true
-  backend: eglot
   large-file-threshold: 100000
-  idle-delay: 0.3
-  inlay-hints: true
-  file-watch-threshold: 1000
-  # diagnostics-provider (flycheck or flymake) applies only to lsp-mode. Eglot
-  # always reports diagnostics through Flymake, so the setting has no effect there.
+  idle-delay: 0.5
 
 formatting:
   on-save: true
@@ -58,7 +53,8 @@ formatting:
 
 performance:
   read-process-output-max: 4194304
-  native-comp-jobs: 4
+  # 0 means automatic: half the CPUs, at most four.
+  native-comp-jobs: 0
 
 features:
   dashboard: true
@@ -193,18 +189,6 @@ devops:
   kubernetes-enable: false
   terraform-enable: true
 
-analytics:
-  loc-tool: auto
-  exclude-dirs:
-    - .git
-    - node_modules
-    - vendor
-    - __pycache__
-    - target
-    - build
-    - dist
-    - .venv
-    - venv
 
 security:
   tls-verify: true

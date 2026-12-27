@@ -5,14 +5,13 @@
 (require 'emacspire-test-helper)
 (require 'emacspire-config)
 (require 'emacspire-lang-registry)
-(require 'emacspire-lazy)
 (require 'emacspire-repl)
 (require 'emacspire-test-runner)
 (require 'emacspire-debug)
 (require 'emacspire-database)
 (require 'emacspire-devops)
 (require 'emacspire-terminal)
-(require 'emacspire-notes)
+(require 'emacspire-research)
 (require 'emacspire-org)
 (require 'emacspire-keys)
 
@@ -24,31 +23,9 @@
           (emacspire-config-load file))
       (delete-file file))))
 
-;;;; Index and language files agree
 
-(ert-deftest emacspire-lang-every-index-entry-defines-its-language ()
-  (dolist (entry emacspire-lazy-index)
-    (require (nth 1 entry))
-    (should (assoc (nth 0 entry) emacspire-lang--table))))
 
-(ert-deftest emacspire-lang-every-index-feature-has-a-file ()
-  (dolist (entry emacspire-lazy-index)
-    (should (locate-library (symbol-name (nth 1 entry))))))
 
-;;;; Routing
-
-(ert-deftest emacspire-lazy-routes-files-by-extension ()
-  (emacspire-lang-test--config "")
-  (should (equal "rust" (nth 0 (emacspire-lazy-entry-for-file "/tmp/x.rs"))))
-  (should (equal "c" (nth 0 (emacspire-lazy-entry-for-file "/tmp/x.c"))))
-  (should (equal "cpp" (nth 0 (emacspire-lazy-entry-for-file "/tmp/x.cpp"))))
-  (should (equal "emacspire-c" (symbol-name (nth 1 (emacspire-lazy-entry-for-file "/tmp/x.h")))))
-  (should-not (emacspire-lazy-entry-for-file "/tmp/no-extension-here-xyz")))
-
-(ert-deftest emacspire-lazy-skips-a-language-turned-off-in-config ()
-  (emacspire-lang-test--config "languages:\n  ruby: false\n")
-  (should-not (emacspire-lazy-entry-for-file "/tmp/x.rb"))
-  (emacspire-lang-test--config ""))
 
 ;;;; Templates and quoting
 
@@ -72,12 +49,12 @@
   (should-not (emacspire-lang-grammar-ready-p 'no-such-grammar-xyz))
   (should-not (emacspire-lang-grammar-ready-p nil)))
 
-(ert-deftest emacspire-lang-ts-pairs-pair-classic-and-tree-sitter-modes ()
+(ert-deftest emacspire-lang-remap-pairs-pair-classic-and-tree-sitter-modes ()
   (should (equal '((python-mode . python-ts-mode))
-                 (emacspire-lang--ts-pairs '(python-mode python-ts-mode))))
+                 (emacspire-lang--remap-pairs '(python-mode python-ts-mode) t)))
   (should (member '(c++-mode . c++-ts-mode)
-                  (emacspire-lang--ts-pairs '(c-mode c++-mode c-ts-mode c++-ts-mode))))
-  (should-not (emacspire-lang--ts-pairs '(typescript-ts-mode))))
+                  (emacspire-lang--remap-pairs '(c-mode c++-mode c-ts-mode c++-ts-mode) t)))
+  (should-not (emacspire-lang--remap-pairs '(typescript-ts-mode) t)))
 
 ;;;; Packages install on first use, not at declaration
 
@@ -190,6 +167,34 @@
     (with-temp-buffer
       (fundamental-mode)
       (should-not (emacspire-lang-spec-for-mode)))))
+
+;;;; Routing: each declaration owns its file names, and one name has one owner
+
+(ert-deftest emacspire-lang-routes-files-by-pattern-and-marker ()
+  (emacspire-lang-test--config "")
+  (emacspire-test-load-languages)
+  (should (equal "rust" (plist-get (emacspire-lang-entry-for-file "/tmp/x.rs") :name)))
+  (should (equal "c" (plist-get (emacspire-lang-entry-for-file "/tmp/x.c") :name)))
+  (should (equal "cpp" (plist-get (emacspire-lang-entry-for-file "/tmp/x.cpp") :name)))
+  (should (equal "c" (plist-get (emacspire-lang-entry-for-file "/tmp/x.h") :name)))
+  (should-not (emacspire-lang-entry-for-file "/tmp/no-extension-here-xyz")))
+
+(ert-deftest emacspire-lang-routing-skips-a-language-turned-off-in-config ()
+  (emacspire-test-load-languages)
+  (emacspire-lang-test--config "languages:\n  ruby: false\n")
+  (should-not (emacspire-lang-entry-for-file "/tmp/x.rb"))
+  (emacspire-lang-test--config ""))
+
+(ert-deftest emacspire-lang-no-file-pattern-belongs-to_two-languages ()
+  (emacspire-test-load-languages)
+  (let ((owners (make-hash-table :test 'equal)) (clashes nil))
+    (dolist (entry emacspire-lang--table)
+      (dolist (pattern (plist-get (cdr entry) :files))
+        (let ((other (gethash pattern owners)))
+          (if (and other (not (equal other (car entry))))
+              (push (list pattern other (car entry)) clashes)
+            (puthash pattern (car entry) owners)))))
+    (should (equal nil clashes))))
 
 (provide 'emacspire-lang-test)
 ;;; emacspire-lang-test.el ends here

@@ -8,8 +8,6 @@
 (require 'emacspire-telemetry)
 (require 'emacspire-spot-check)
 (require 'emacspire-diagnose)
-(require 'emacspire-profiler)
-(require 'emacspire-analytics)
 (require 'emacspire-keys)
 
 (defun emacspire-diagnostics-test--config (text)
@@ -137,45 +135,16 @@
 
 ;;;; Analytics: argument lists, never shell strings
 
-(ert-deftest emacspire-analytics-tokei-arguments-skip-each-folder ()
-  (should (equal '("tokei" "--exclude" "node_modules" "--exclude" "target" "/r")
-                 (emacspire-analytics--tool-arguments
-                  'tokei "/r" '("node_modules" "target")))))
 
-(ert-deftest emacspire-analytics-cloc-arguments-join-the-folders ()
-  (should (equal '("cloc" "--quiet" "--exclude-dir=node_modules,target" "/r")
-                 (emacspire-analytics--tool-arguments
-                  'cloc "/r" '("node_modules" "target")))))
 
-(ert-deftest emacspire-analytics-counts-lines-by-extension-and-skips-folders ()
-  (let* ((root (file-name-as-directory (emacspire-test-temp-dir))))
-    (with-temp-file (expand-file-name "a.el" root) (insert "one\ntwo\nthree\n"))
-    (make-directory (expand-file-name "sub" root))
-    (with-temp-file (expand-file-name "sub/b.py" root) (insert "x = 1\ny = 2\n"))
-    (make-directory (expand-file-name "node_modules" root))
-    (with-temp-file (expand-file-name "node_modules/c.js" root) (insert "skipped\n"))
-    (let ((rows (emacspire-analytics-count-lines root '("node_modules"))))
-      (should (equal '("el" 1 3) (assoc "el" rows)))
-      (should (equal '("py" 1 2) (assoc "py" rows)))
-      (should-not (assoc "js" rows)))))
 
-(ert-deftest emacspire-analytics-author-counts-are-sorted ()
-  (should (equal '(("ana" . 3) ("ben" . 1))
-                 (emacspire-analytics-author-counts "ben\nana\nana\nana\n"))))
 
-(ert-deftest emacspire-analytics-git-arguments-use-a-thirty-day-window ()
-  (should (equal '("log" "--since=30.days.ago" "--format=%an")
-                 (emacspire-analytics--git-arguments "30.days.ago"))))
 
-(ert-deftest emacspire-analytics-uses-the-built-in-counter-when-asked ()
-  (emacspire-diagnostics-test--config "analytics:\n  loc-tool: elisp\n")
-  (should (eq 'elisp (emacspire-analytics-tool)))
-  (emacspire-diagnostics-test--config ""))
 
-(ert-deftest emacspire-keys-declares-the-diagnostic-and-metric-keys ()
+(ert-deftest emacspire-keys-declares-the-diagnostic-keys ()
   (emacspire-keys-declare-defaults)
   (should (eq 'emacspire-diagnose (lookup-key global-map (kbd "C-c i d"))))
-  (should (eq 'emacspire-analytics-loc (lookup-key global-map (kbd "C-c m l")))))
+  (should (eq 'emacspire-profiler-toggle (lookup-key global-map (kbd "C-c i p")))))
 
 (provide 'emacspire-diagnostics-test)
 ;;; emacspire-diagnostics-test.el ends here

@@ -33,8 +33,8 @@
 (defun emacspire-state-test--copy-tree ()
   "Copy what a start needs into a fresh folder, and return its path."
   (let ((root (file-name-as-directory (emacspire-test-temp-dir))))
-    (copy-directory (expand-file-name "lisp" emacspire-test-root)
-                    (expand-file-name "lisp" root) t t t)
+    (copy-directory (expand-file-name "emacspire" emacspire-test-root)
+                    (expand-file-name "emacspire" root) t t t)
     (copy-directory (expand-file-name "templates" emacspire-test-root)
                     (expand-file-name "templates" root) t t t)
     (dolist (file '("init.el" "early-init.el" "config.yml"))

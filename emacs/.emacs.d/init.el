@@ -16,7 +16,7 @@
 
 ;;; Code:
 
-(add-to-list 'load-path (expand-file-name "lisp/kernel" user-emacs-directory))
+(add-to-list 'load-path (expand-file-name "emacspire/kernel" user-emacs-directory))
 (require 'emacspire-kernel)
 (emacspire-extend-load-path user-emacs-directory)
 
@@ -71,25 +71,38 @@
 ;;;; Built-in modules
 
 (defconst emacspire-builtin-modules
-  '(emacspire-project emacspire-text emacspire-windows emacspire-registers
-    emacspire-pairs emacspire-search emacspire-spelling emacspire-look
-    emacspire-font emacspire-theme emacspire-org emacspire-notes
-    emacspire-menus
-    emacspire-lang-core emacspire-lang-registry emacspire-lazy emacspire-repl
-    emacspire-test-runner emacspire-debug emacspire-rest emacspire-database
-    emacspire-devops emacspire-terminal)
+  '(emacspire-defaults emacspire-files emacspire-project emacspire-text emacspire-windows
+    emacspire-registers emacspire-lang-core
+    emacspire-pairs emacspire-spelling emacspire-look emacspire-font emacspire-theme
+    emacspire-research emacspire-org emacspire-menus
+    emacspire-lang-registry emacspire-repl emacspire-test-runner emacspire-debug
+    emacspire-database emacspire-devops emacspire-terminal)
   "Modules that need nothing beyond Emacs.  They load in every mode.
-Languages are not here: emacspire-lazy loads each one when its files open.")
+Languages are not here: their declarations load through `emacspire-lang-registry',
+and their packages install on first open.  The REST scratch buffer is not here
+either: its command is autoloaded from the key registry.")
 
 (dolist (feature emacspire-builtin-modules)
+  (emacspire-require feature))
+
+;; Language declarations are small, and their routing has to exist before a file
+;; opens, so they load here.  Each one only declares its language: packages wait
+;; for the first file of that language (see emacspire-lang-registry).
+(defconst emacspire-language-modules
+  '(emacspire-c emacspire-python emacspire-rust emacspire-go emacspire-web emacspire-jvm
+    emacspire-data emacspire-scripting emacspire-functional emacspire-systems emacspire-apps
+    emacspire-infra emacspire-prose)
+  "Language declarations, loaded at startup in every mode.")
+
+(dolist (feature emacspire-language-modules)
   (emacspire-require feature))
 
 ;;;; Package modules
 
 (defconst emacspire-package-modules
-  '(emacspire-editing emacspire-completion emacspire-snippets emacspire-lsp
-    emacspire-git emacspire-format emacspire-look-packages emacspire-modeline-doom
-    emacspire-dashboard emacspire-workspace)
+  '(emacspire-editing emacspire-completion emacspire-lsp
+    emacspire-git emacspire-format emacspire-look-packages
+    emacspire-docs emacspire-dashboard emacspire-workspace)
   "Modules that need straight.el.  They are skipped in safe and degraded mode.")
 
 (when emacspire-packages-ready
@@ -103,27 +116,14 @@ Languages are not here: emacspire-lazy loads each one when its files open.")
 
 ;;;; Runtime settings from config.yml and Emacs defaults
 
-(setq make-backup-files t
-      backup-by-copying t
-      version-control t
-      delete-old-versions t
-      kept-new-versions 6
-      kept-old-versions 2
-      vc-make-backup-files t
-      backup-directory-alist
-      `(("." . ,(expand-file-name "backups/" emacspire-var-directory)))
-      auto-save-default t
-      auto-save-timeout 30
-      auto-save-interval 300
-      auto-save-list-file-prefix
-      (expand-file-name "auto-save-list/.saves-" emacspire-var-directory))
-
 (setq read-process-output-max
       (emacspire-config-get "performance.read-process-output-max" (* 4 1024 1024)))
 
 (when (boundp 'native-comp-async-jobs-number)
   (setq native-comp-async-jobs-number
-        (emacspire-config-get "performance.native-comp-jobs" 4)))
+        (emacspire-kernel-native-comp-jobs
+         (emacspire-config-get "performance.native-comp-jobs" 0)
+         (num-processors))))
 
 (when (file-exists-p custom-file)
   (load custom-file 'noerror 'nomessage))

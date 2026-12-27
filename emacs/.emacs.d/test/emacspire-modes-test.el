@@ -12,7 +12,7 @@
 
 (require 'emacspire-test-helper)
 (require 'emacspire-lang-registry)
-(require 'emacspire-lazy)
+(require 'emacspire-lang-registry)
 (require 'emacspire-workspace)
 
 ;; A defvar without a value only applies inside its own file, so the variables
@@ -23,8 +23,8 @@
 (defun emacspire-modes-test--copy-tree ()
   "Copy what a start needs into a fresh folder, and return its path."
   (let ((root (file-name-as-directory (emacspire-test-temp-dir))))
-    (copy-directory (expand-file-name "lisp" emacspire-test-root)
-                    (expand-file-name "lisp" root) t t t)
+    (copy-directory (expand-file-name "emacspire" emacspire-test-root)
+                    (expand-file-name "emacspire" root) t t t)
     (copy-directory (expand-file-name "templates" emacspire-test-root)
                     (expand-file-name "templates" root) t t t)
     (dolist (file '("init.el" "early-init.el" "config.yml"))
@@ -212,6 +212,14 @@ loaded, so its helpers were never switched on for that buffer."
     (emacspire-workspace--start)
     (should-not (assoc "workspace-restore" emacspire-runtime-errors))
     (should (assoc "workspace-defaults" emacspire-runtime-errors))))
+
+(ert-deftest emacspire-modes-safe-mode-keeps-the-built-in-editing-defaults ()
+  "Safe mode has no packages, but the built-in defaults must still be in effect."
+  (let* ((root (emacspire-modes-test--copy-tree))
+         (report (emacspire-modes-test--child
+                  root t
+                  "(message \"REPORT %S\" (list save-place-mode (and (memq 'emacspire-defaults--trim-on-save before-save-hook) t)))")))
+    (should (equal '(t t) report))))
 
 (provide 'emacspire-modes-test)
 ;;; emacspire-modes-test.el ends here
