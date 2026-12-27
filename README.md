@@ -4,20 +4,20 @@ Editor configurations for three editors in one repository: Vim, Neovim and Emacs
 
 | | Vim | Neovim | Emacs |
 |---|---|---|---|
-| Folder | [`vim/`](vim/) | [`nvim/`](nvim/) | [`emacs/.emacs.d/`](emacs/.emacs.d/) |
+| Folder | [`vimspire/`](vimspire/) | [`nvim/`](nvim/) | [`emacs/.emacs.d/`](emacs/.emacs.d/) |
 | Version | Vim 8.2+ (9.0+ recommended; tested on 9.1) | Neovim 0.11+ | Emacs 29.1+ |
 | Config | `.vimrc`, plus hook files in `~/.vim/local/` | `init.lua` and `lua/` | `init.el`, `config.yml` and `modules/` |
 | Language intelligence | coc.nvim (needs Node.js) | Built-in LSP client |
 Eglot (built in), or lsp-mode with `lsp.backend` |
 | Plugin manager | vim-plug | lazy.nvim | straight.el |
 | Platforms | Linux (tested headless); WSL and macOS untested | Linux, macOS | See the Emacs README |
-| Guide | [vim/README.md](vim/README.md) | [nvim/README.md](nvim/README.md) | [emacs/.emacs.d/README.md](emacs/.emacs.d/README.md) |
+| Guide | [vimspire/README.md](vimspire/README.md) | [nvim/README.md](nvim/README.md) | [emacs/.emacs.d/README.md](emacs/.emacs.d/README.md) |
 
 ## Layout
 
 ```
 configs/
-├── vim/                      Vimspire: one generic .vimrc, plus hook files
+├── vimspire/                 Vimspire: one generic .vimrc, plus hook files
 │   ├── .vimrc
 │   ├── before.vim            hook 1: your flags and per-platform settings
 │   ├── after.vim             hook 2: your mappings and autocommands
@@ -53,15 +53,15 @@ Back up any existing file or folder before you replace it. The commands below ov
 ### Vim
 
 ```bash
-cp vim/.vimrc ~/.vimrc
+cp vimspire/.vimrc ~/.vimrc
 mkdir -p ~/.vim/local
-cp vim/before.vim vim/after.vim ~/.vim/local/
+cp vimspire/before.vim vimspire/after.vim ~/.vim/local/
 vim      # then run :PlugInstall, and restart Vim
 ```
 
-Optional check: `cd vim && ./smoke.sh` runs a headless test of the fresh install. It needs git, curl and network access.
+Optional check: `cd vimspire && ./smoke.sh` runs a headless test of the fresh install. It needs git, curl and network access.
 
-Put platform-specific settings in `before.vim`. Vim no longer reads per-OS files from `~/.vim/local/os/`. If you installed an earlier version, move their settings into `before.vim` and delete that folder. Full steps, the list of settings and the tests are in [vim/README.md](vim/README.md).
+Put platform-specific settings in `before.vim`. Vim no longer reads per-OS files from `~/.vim/local/os/`. If you installed an earlier version, move their settings into `before.vim` and delete that folder. Full steps, the list of settings and the tests are in [vimspire/README.md](vimspire/README.md).
 
 ### Neovim
 
@@ -93,6 +93,6 @@ These rules hold in all three editors:
 
 ## Documentation
 
-- Vim: [vim/README.md](vim/README.md) covers files, load order, every flag, clipboard modes, commands, keys, tests and known limits.
+- Vim: [vimspire/README.md](vimspire/README.md) covers files, load order, every flag, clipboard modes, commands, keys, tests and known limits.
 - Neovim: [nvim/README.md](nvim/README.md) covers install and languages. [nvim/MANIFEST.md](nvim/MANIFEST.md) lists requirements, flags and plugins. [nvim/KEYMAPS.md](nvim/KEYMAPS.md) lists every key.
 - Emacs: [emacs/.emacs.d/README.md](emacs/.emacs.d/README.md) covers modules, load order and commands.
