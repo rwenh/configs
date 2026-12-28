@@ -246,7 +246,13 @@ setup:
 ui:
   popups: true
   tree: true
+  breadcrumbs: true
 
 writing:
   # Lines wrap at this width in writing mode (C-c W w).
   width: 72
+
+docs:
+  # Search these offline docsets (install one with C-c H i; the names are Dash docset names).
+  offline: true
+  docsets: "Python_3, TypeScript, Go, C"

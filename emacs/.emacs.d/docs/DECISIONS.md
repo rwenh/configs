@@ -14,6 +14,14 @@ left to a choice. A decision here is the default that stands until someone chang
 - **Language servers in CI** (`scripts/language-check.sh`): Python, TypeScript, C and Go
   are checked live. Rust and Java have no server in the CI image and are skipped.
 
+## Decided by you
+
+- **Evil mode (Vim keys): no.** Not built, and it stays out unless that changes.
+- **AI assistant: off.** Not built.
+- **Offline documentation: on.** Built: dash-docs, with the docsets in `docs.docsets` (default: Python_3, TypeScript, Go, C). Search is `C-c H s`; installing a docset is `C-c H i`, which needs the network once. Here the docset host is not reachable, so the download is not verified in this environment.
+- **Ligatures: off.** Not built.
+- **Breadcrumbs: on.** Built: the breadcrumb package in the header line, switched by `ui.breadcrumbs`.
+
 ## Open: needs your decision
 
 - **Evil mode (Vim keys).** Not built. Default: no. If your audience expects Vim keys,
@@ -24,12 +32,6 @@ left to a choice. A decision here is the default that stands until someone chang
   API key comes only from an environment variable, never from `config.yml`; no buffer
   content is sent without a command the user runs; one command shows exactly what would
   be sent.
-- **Offline documentation (dash-docs, devdocs).** Not built. The docsets are large and
-  need a choice of which ones to download.
-- **Ligatures.** Not built. They work only in a graphical frame, which this environment
-  cannot test, so they would be unverified.
-- **Breadcrumbs (a header line showing the current function).** Not built. `which-function`
-  exists; the header-line integration is the missing part.
 
 ## Decided not to add (for now)
 

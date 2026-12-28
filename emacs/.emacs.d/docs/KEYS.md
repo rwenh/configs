@@ -16,6 +16,8 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-c F d` | `emacspire-files-delete-file-and-buffer` | Delete the file of this buffer |
 | `C-c F r` | `emacspire-files-rename-file-and-buffer` | Rename the file of this buffer |
 | `C-c F s` | `emacspire-files-scratch-buffer-for-mode` | Scratch buffer for a major mode |
+| `C-c H i` | `dash-docs-install-docset` | Install an offline docset (one network download) |
+| `C-c H s` | `dash-docs-search` | Search the offline docsets |
 | `C-c O` | `emacspire-text-open-line-above` | Open a line above |
 | `C-c R` | `emacspire-config-reload` | Reload config.yml |
 | `C-c T t` | `treemacs` | Show or hide the project file tree |

@@ -63,6 +63,14 @@
   :config
   (popper-mode 1))
 
+;; Breadcrumbs: the path to the symbol at point, in the header line.
+(emacspire-config-watch-for-restart "ui.breadcrumbs")
+(use-package breadcrumb
+  :if (emacspire-config-get "ui.breadcrumbs" t)
+  :demand t
+  :config
+  (breadcrumb-mode 1))
+
 ;; The project file tree, opened from the key registry (C-c T t) on first use.
 (emacspire-config-watch-for-restart "ui.tree")
 (use-package treemacs

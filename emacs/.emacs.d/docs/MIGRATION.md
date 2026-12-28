@@ -208,3 +208,9 @@ Moves that did not change behaviour were made with `git mv`, so their history is
 - **Decisions.** `docs/DECISIONS.md` records what was built, what is open (evil, AI, offline docs, ligatures, breadcrumbs), and what was deliberately not added (forge, optional apps).
 - **Quality.** The rows for the language server, the formatter and the config are recalibrated against the live checks and the tests.
 
+## Fifth pass (December 2026): the decisions applied
+
+- **Decided by you:** evil mode, the AI assistant and ligatures are not built. Breadcrumbs and offline documentation are built.
+- **Breadcrumbs.** The breadcrumb package shows the path to the symbol at point in the header line (`ui.breadcrumbs`). Verified on a Python file: the header reads the class and the method.
+- **Offline documentation.** dash-docs searches the docsets named in `docs.docsets` (`C-c H s`); `C-c H i` installs one, which needs the network once. The docset host is not reachable from the build environment, so the download itself is unverified here.
+

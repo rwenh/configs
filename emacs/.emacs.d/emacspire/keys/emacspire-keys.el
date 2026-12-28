@@ -231,6 +231,9 @@ the language-server module is not loaded.  A test keeps them equal.")
   (emacspire-keys-define "C-c T t" 'treemacs "Show or hide the project file tree")
   (emacspire-keys-define "C-c W w" 'emacspire-writing-toggle "Writing mode: wrapped prose, spell check")
   (emacspire-keys-define "C-c W c" 'emacspire-writing-count "Word and character count")
+  ;; Offline documentation (dash-docs), searched without a network once a docset is installed
+  (emacspire-keys-define "C-c H s" 'dash-docs-search "Search the offline docsets")
+  (emacspire-keys-define "C-c H i" 'dash-docs-install-docset "Install an offline docset (one network download)")
   ;; Help: helpful replaces the built-in commands when the package is installed
   (emacspire-keys-define "C-h f" 'helpful-callable "Describe a function")
   (emacspire-keys-define "C-h v" 'helpful-variable "Describe a variable")
