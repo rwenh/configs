@@ -74,3 +74,17 @@ Formatters come from one table, the `formatting` section of `config.yml`. Set th
 - [docs/QUALITY.md](docs/QUALITY.md): the grading ladder, from Cockpit to Opus Magnum, and each module's grade.
 - [docs/MIGRATION.md](docs/MIGRATION.md): every file of the previous configuration, where it goes, and when.
 - [docs/KEYS.md](docs/KEYS.md): the key map, generated from the registry.
+
+## Command line
+
+`bin/emacspire` runs the common tasks from a shell:
+
+- `bin/emacspire sync` installs the packages (it boots once).
+- `bin/emacspire doctor` prints every check, with a fix for each problem. It exits 1 when a check fails.
+- `bin/emacspire check` runs the repository gate.
+- `bin/emacspire lock` records the installed package commits in `emacspire.lock.el`.
+- `bin/emacspire thaw` installs exactly the recorded commits.
+- `bin/emacspire upgrade` moves every package to its latest commit and records them. Review the lock diff before committing it.
+
+Inside Emacs, `C-c i D` opens the same doctor report, where RET runs a fix or copies an install line.
+

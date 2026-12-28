@@ -13,6 +13,7 @@
 (require 'emacspire-config)
 
 (defvar sql-connection-alist)
+(defvar sql-buffer)
 (declare-function sql-connect "sql")
 (declare-function auth-source-search "auth-source")
 
@@ -72,9 +73,16 @@ them.  SETTINGS is an alist keyed by setting name, such as host or product."
     (sql-connect name name)))
 
 (defun emacspire-database-repl ()
-  "Open the default connection as the SQL REPL, and return its buffer."
-  (call-interactively #'emacspire-database-connect)
-  (get-buffer "*SQL*"))
+  "Start the SQL REPL on a connection, or show the one already running.
+sql.el names the buffer after the connection (\"*SQL: name*\") and keeps that
+name in `sql-buffer', so the buffer is found there, not by a fixed name.  A
+running session is reused; only when there is none does this ask for a
+connection."
+  (let ((running (and (boundp 'sql-buffer) sql-buffer (get-buffer sql-buffer))))
+    (if (and running (get-buffer-process running))
+        running
+      (call-interactively #'emacspire-database-connect)
+      (and (boundp 'sql-buffer) sql-buffer (get-buffer sql-buffer)))))
 
 (provide 'emacspire-database)
 ;;; emacspire-database.el ends here

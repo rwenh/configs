@@ -35,8 +35,7 @@
   :files '("\\.sql\\'")
   :modes '(sql-mode)
   :servers '(("sqls"))
-  :repl-function 'emacspire-database-repl
-  :repl-buffer "*SQL*")
+  :repl-function 'emacspire-database-repl)
 
 (provide 'emacspire-data)
 ;;; emacspire-data.el ends here

@@ -193,3 +193,10 @@ Moves that did not change behaviour were made with `git mv`, so their history is
 - The side-window helper planned in the first pass was dropped. Only the REPL places a side window, so there was nothing to share.
 - The test suites are reorganised by subject. `batch2` and `audit` are gone: their tests moved to the suite for their subject, the GC tests joined the kernel suite, and the terraform tests joined the language suite. `calibration` is now `config-readers`, because it checks that each setting has a reader. The total is unchanged.
 
+## Third pass (December 2026)
+
+- **Doctor.** `inspect/emacspire-doctor.el` adds checks for outside tools, language servers, tree-sitter grammars, key conflicts and crashes to the health report. Every problem has a fix: a command to run, or an install line to copy. Install lines are never run.
+- **Command line.** `bin/emacspire` with `sync`, `doctor`, `check`, `lock`, `thaw` and `upgrade`.
+- **CI.** The workflow now runs the package boot and the full-warning compile, and a lock job that fails when the committed `emacspire.lock.el` differs from the installed packages. The workflow must sit at the repository root's `.github/workflows/`, with `emacs/.emacs.d` as its working directory; it was previously inside the configuration folder, where GitHub never reads it.
+- **Fixed.** The SQL REPL looked for a fixed buffer name that sql.el does not use, and it reconnected on every call.
+

@@ -20,7 +20,8 @@
 │   ├── workflows/         Org, and research (project search and notes)
 │   ├── languages/         one declaration per language family, loaded at startup; packages on first open
 │   ├── keys/              the key registry, the command palette, the menus; loaded last
-│   └── inspect/           self-inspection: report, spot checks, profiler, boot log. Never on the boot path.
+│   └── inspect/           self-inspection: doctor (every check, with a fix), report, spot checks, profiler, boot log. Never on the boot path.
+├── bin/emacspire          the command line: sync, doctor, check, lock, thaw, upgrade
 ├── templates/             tempel templates (tempel.eld)
 ├── test/                  ERT suites. Never loaded at runtime.
 ├── scripts/check.sh       the one gate for local work and CI

@@ -56,9 +56,9 @@ in the opt-in tier. |
 | `emacspire/editing/emacspire-editing.el` | Opus | Booted with undo-tree, smartparens, expand-region, avy, move-text, multiple-cursors and surround. |
 | `emacspire/workflows/emacspire-research.el` | Opus | Ripgrep argument list and the TODO pattern tested. Project search and notes share this module, merged from their former files. |
 | `emacspire/completion/emacspire-completion.el` | Opus | Booted: Vertico, Orderless, Marginalia, Corfu, Cape, Consult and Embark bound and active. |
-| `emacspire/ide/emacspire-lsp.el` | Opus | Eglot is the only client: the lsp-mode backend, its keys and its settings were removed. Commands resolve correctly. Server startup not tested: no language server is installed here. |
+| `emacspire/ide/emacspire-lsp.el` | Opus | Eglot is the only client. Verified on Emacs 29.3 with pylsp installed: a Python file attaches the server after the first command. Eglot defers the connection until a command runs, as it does in an interactive session, so a check must run one. The lsp-mode backend was removed with its keys and settings. |
 | `emacspire/tools/emacspire-git.el` | Opus | Booted with Magit, diff-hl, git-timemachine, git-link and magit-todos. Magit stays unloaded until used. |
-| `emacspire/ide/emacspire-format.el` | Opus | Plan tested. Booted: Python maps to Black. Formatting a real file not tested here. |
+| `emacspire/ide/emacspire-format.el` | Opus | Verified with black on a real file: saving a modified buffer reformats it on disk (formatting.on-save). An unmodified save does nothing, as in any editor. |
 | `emacspire/ui/emacspire-look.el` | Opus | Health segment and glyph tested. Booted. |
 | `emacspire/ui/emacspire-look-packages.el` | Opus | Booted: pulsar, beacon, which-key and the Doom modeline with nerd-icons active. |
 | `emacspire/ui/emacspire-dashboard.el` | Opus | Footer tested. Booted. |
@@ -73,17 +73,18 @@ are tested directly. The layer rule is checked by
 | `emacspire/core/emacspire-defaults.el` | Opus | Safe mode keeps save-place and trim-on-save (fresh-process test). The final-newline rule is set as a default, so new buffers get it (tested). Electric pairs follow editing.smartparens (reload tests). |
 | `emacspire/core/emacspire-files.el` | Opus | Backups, auto-save and recent files are inside `var/` (tested). The file and buffer commands are bound under `C-c F`, which the spot check verifies. |
 | `emacspire/ide/emacspire-treesit.el` | Opus | Grammar readiness and remap rules tested: remap pairs follow grammar availability. |
-| `emacspire/ide/emacspire-docs.el` | Cockpit | With helpful installed, `C-h f`, `C-h v`, `C-h k`, `C-h o` and `C-h .` are bound in the boot. The commands were not used interactively. |
-| `emacspire/keys/emacspire-palette.el` | Opus | Entries are read from the registry and tested. Booted: 99 commands listed and `C-c j` opens the palette. Choosing a command in the palette was not tested interactively. |
+| `emacspire/ide/emacspire-docs.el` | Cockpit | Verified by hand in a live session: `helpful-callable` opens a help buffer, and the C-h keys are bound when the package is installed. No test yet, so it stays Cockpit. |
+| `emacspire/keys/emacspire-palette.el` | Opus | Entries are read from the registry and tested. A test chooses an entry and checks that exactly that command runs. Booted: 99 commands listed, and `C-c j` opens the palette. |
+| `emacspire/inspect/emacspire-doctor.el` | Opus | Every problem carries a fix: a command (RET runs it) or an install line (RET copies it; never run). Tests cover: a fix for every non-ok check, copy and command fixes, a missing tool as a copyable warning, the report's shape. Verified live: 31 checks on this machine, each warning with its fix. |
 | `emacspire/languages/emacspire-*.el` (13 language files) | Opus | Each loads and
 compiles. Five of them (Python, C, Rust, Go, Markdown) were opened in a real
 boot. The rest are data, checked by the index test; their packages were not all
 installed here. |
 | `emacspire/tools/emacspire-repl.el`, `emacspire-test-runner.el` | Opus | Starter selection and command expansion tested. Test commands refuse cleanly when a language has none. Autoloaded from the key registry, so they load on first use. |
 | `emacspire/ide/emacspire-debug.el` | Opus | Off switch tested. dap-mode not installed in this sandbox, so the adapter path is not exercised. |
-| `emacspire/tools/emacspire-database.el` | Opus | Connection grouping and the password path (never stored in config) tested. sql.el not exercised against a real database. |
+| `emacspire/tools/emacspire-database.el` | Opus | Verified against a real SQLite file: a configured connection starts a session, and a query returns its result (`select x + 1` gives 42). Fixed in this pass: the REPL looked for a fixed buffer name that sql.el does not use, and it reconnected on every call. Tests cover reuse of a running session and the buffer sql.el creates. |
 | `emacspire/tools/emacspire-devops.el`, `emacspire-terminal.el` | Opus | Guards and locations tested. Their packages install on first use, so they were not installed in the boot check. |
-| `emacspire/tools/emacspire-rest.el` | Cockpit | Loads and compiles. No test
+| `emacspire/tools/emacspire-rest.el` | Cockpit | Autoloaded: the command exists before the module loads. Opening the scratch buffer was not checked by hand, and no test references the module. |
 references it, so the earlier claim of tested guards and locations was not
 backed. |
 | `emacspire/keys/emacspire-menus.el` | Opus | Compile-checked with full warnings against the installed packages. The keys that open the menus are bound in the live boot. The menus were not opened interactively. |
@@ -130,3 +131,5 @@ took 0.43 seconds.
 - Workspace: a missing state-file setting no longer stops the start; it falls through to the defaults.
 - Clean-folder bootstrap in the network job (`scripts/bootstrap-check.sh`).
 
+- **Pass 3 (verification).** Gate green on Emacs 29.3, 29.4 and 30.1. Install boot and full-warning compile run with git URL rewrites for the two blocked packages (environment only, no recipe change). Hands-on checks of the LSP, formatter, documentation, palette and SQL rows. The SQL REPL bug and the palette test were added in this pass. Still unverified: the debug adapter, devops apply with a real Terraform, terminal (vterm), and the REST scratch buffer.
+- **Pass 3 (features).** Doctor with fixes (`C-c i D`), the `bin/emacspire` command line, a package boot and a full-warning compile in CI, and a lock job that fails when the committed lock differs from the installed packages. The SQL REPL bug was found and fixed in this pass.

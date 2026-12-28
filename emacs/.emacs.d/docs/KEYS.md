@@ -37,6 +37,7 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-c h i` | `emacspire-menu-inspect` | Inspection menu |
 | `C-c h s` | `emacspire-menu-text-scale` | Text size menu |
 | `C-c h w` | `emacspire-menu-window` | Window menu |
+| `C-c i D` | `emacspire-doctor` | Doctor: every check, with a fix for each problem |
 | `C-c i R` | `emacspire-recovery-restore-last-good` | Restore the last good config |
 | `C-c i T` | `emacspire-theme-select` | Pick a theme |
 | `C-c i c` | `emacspire-config-show` | Show the active configuration |

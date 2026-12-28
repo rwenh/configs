@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# emacspire: the command line for this configuration.
+# Run it from anywhere; the configuration is the folder above bin/.
+set -eu
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+emacs_bin="${EMACS:-emacs}"
+
+usage() {
+  cat <<'USAGE'
+Usage: emacspire <command>
+
+  sync      install the packages the configuration needs (boots once)
+  doctor    print the health report, a fix for each problem; exit 1 on failures
+  check     run the repository gate: tests, config validation, safe-mode boot
+  lock      record the installed package commits in emacspire.lock.el
+  thaw      install exactly the commits recorded in emacspire.lock.el
+  upgrade   move every package to its latest commit, then record them
+            (review the lock diff before committing it)
+  help      show this text
+USAGE
+}
+
+# Start Emacs the way the configuration starts itself, then run one form.
+boot() {
+  "$emacs_bin" -Q --batch \
+    --eval "(setq user-emacs-directory \"$root/\")" \
+    -l "$root/early-init.el" -l "$root/init.el" \
+    --eval "$1"
+}
+
+case "${1:-help}" in
+  sync)
+    boot '(message "emacspire: packages ready")' ;;
+  doctor)
+    boot '(progn (require (quote emacspire-doctor))
+                 (let ((checks (emacspire-doctor-checks)))
+                   (princ (emacspire-doctor-report-string))
+                   (kill-emacs (if (cl-some (lambda (c) (eq (car c) (quote fail))) checks) 1 0))))' ;;
+  check)
+  exec "$root/scripts/check.sh" ;;
+  lock)
+    boot '(emacspire-lock-freeze)' ;;
+  thaw)
+    boot '(emacspire-lock-thaw)' ;;
+  upgrade)
+    boot '(progn (straight-pull-all) (emacspire-lock-freeze))' ;;
+  help|-h|--help)
+    usage ;;
+  *)
+    echo "emacspire: unknown command '$1'" >&2
+    usage >&2
+    exit 2 ;;
+esac

@@ -15,6 +15,8 @@
 (require 'emacspire-org)
 (require 'emacspire-keys)
 
+(defvar sql-buffer)
+
 (defun emacspire-lang-test--config (text &optional env)
   "Load config TEXT as a temporary file, forcing ENV when given."
   (let ((file (emacspire-test-write-file text)))
@@ -284,6 +286,32 @@
     (insert-file-contents
      (expand-file-name "emacspire/languages/emacspire-prose.el" emacspire-test-root))
     (should-not (search-forward "terraform" nil t))))
+
+(ert-deftest emacspire-database-repl-reuses-a-running-session ()
+  "A running SQL session is shown, not reconnected."
+  (require 'emacspire-database)
+  (let* ((buffer (generate-new-buffer "*SQL: reuse-test*"))
+         (process (start-process "emacspire-sql-test" buffer "sleep" "30"))
+         (connected nil))
+    (unwind-protect
+        (let ((sql-buffer buffer))
+          (cl-letf (((symbol-function 'emacspire-database-connect)
+                     (lambda () (interactive) (setq connected t))))
+            (should (eq buffer (emacspire-database-repl))))
+          (should-not connected))
+      (delete-process process)
+      (kill-buffer buffer))))
+
+(ert-deftest emacspire-database-repl-returns-the-buffer-sql-made ()
+  "With no running session, connect, then return the buffer sql.el named."
+  (require 'emacspire-database)
+  (let* ((made (generate-new-buffer "*SQL: fresh-test*"))
+         (sql-buffer nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'emacspire-database-connect)
+                   (lambda () (interactive) (setq sql-buffer made))))
+          (should (eq made (emacspire-database-repl))))
+      (kill-buffer made))))
 
 (provide 'emacspire-lang-test)
 ;;; emacspire-lang-test.el ends here

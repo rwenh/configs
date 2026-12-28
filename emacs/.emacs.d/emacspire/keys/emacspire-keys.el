@@ -192,6 +192,7 @@ the language-server module is not loaded.  A test keeps them equal.")
 (autoload 'emacspire-telemetry-show "emacspire-telemetry" nil t)
 (autoload 'emacspire-rest-scratch "emacspire-rest" nil t)
 (autoload 'emacspire-palette "emacspire-palette" nil t)
+(autoload 'emacspire-doctor "emacspire-doctor" nil t)
 
 ;; Tools that load on first use: their public functions are autoloaded here, so a key
 ;; can name them before the module is loaded.  None of these four modules does any
@@ -345,6 +346,7 @@ the language-server module is not loaded.  A test keeps them equal.")
   ;; Diagnostics
   (emacspire-keys-define "C-c i x" 'emacspire-spot-check "Spot-check the key map and modules")
   (emacspire-keys-define "C-c i d" 'emacspire-diagnose "Diagnostic report")
+  (emacspire-keys-define "C-c i D" 'emacspire-doctor "Doctor: every check, with a fix for each problem")
   (emacspire-keys-define "C-c i p" 'emacspire-profiler-toggle "Start or stop the profiler")
   (emacspire-keys-define "C-c i r" 'emacspire-profiler-report "Last profiler report")
   (emacspire-keys-define "C-c i l" 'emacspire-telemetry-show "Local boot log")

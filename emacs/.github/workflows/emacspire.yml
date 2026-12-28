@@ -1,0 +1,83 @@
+# GitHub reads workflows from the repository root (<repo>/.github/workflows/).  This
+# file is written for that place, with the configuration folder as the working
+# directory: copy it there, and keep `emacs/.emacs.d` as the path below.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: emacs/.emacs.d
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        emacs: ["29.4", "30.1"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Install Emacs ${{ matrix.emacs }}
+        uses: purcell/setup-emacs@34c6ded44899fd1bf74d2889558befd1750e61a7  # master, 2026-12-23
+        with:
+          version: ${{ matrix.emacs }}
+
+      # The network tests clone straight.el at the pinned commit, and the gate boots
+      # the configuration with its packages installed.
+      - name: Byte-compile, test, validate config, safe-mode boot
+        env:
+          EMACSPIRE_NETWORK_TESTS: "1"
+        run: ./scripts/check.sh
+
+      # The package boot, with the time budget, and the full-warning compile.  Both
+      # need the packages, so they run with the network.
+      - name: Package boot within budget
+        env:
+          EMACSPIRE_NETWORK_TESTS: "1"
+        run: ./scripts/boot-check.sh
+
+      - name: Full-warning compile
+        run: ./scripts/compile-check.sh
+
+  lock:
+    runs-on: ubuntu-24.04
+    needs: check
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Install Emacs 30.1
+        uses: purcell/setup-emacs@34c6ded44899fd1bf74d2889558befd1750e61a7  # master, 2026-12-23
+        with:
+          version: "30.1"
+
+      # Record the commits the configuration actually installed, and fail when the
+      # committed lock differs or is missing.  The new lock is uploaded either way, so
+      # a missing or stale lock can be committed from the artifact.
+      - name: Record the lock and compare it with the committed one
+        run: |
+          set -eu
+          if [ -f emacspire.lock.el ]; then cp emacspire.lock.el "$RUNNER_TEMP/committed.lock.el"; fi
+          EMACS=emacs ./bin/emacspire lock
+          if [ ! -f "$RUNNER_TEMP/committed.lock.el" ]; then
+            echo "emacspire.lock.el is not committed: commit the artifact emacspire-lock."
+            exit 1
+          fi
+          if ! diff -u "$RUNNER_TEMP/committed.lock.el" emacspire.lock.el; then
+            echo "The committed lock differs from the installed packages: review the diff, then commit the artifact."
+            exit 1
+          fi
+
+      - name: Upload the recorded lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emacspire-lock
+          path: emacs/.emacs.d/emacspire.lock.el
+          if-no-files-found: ignore
