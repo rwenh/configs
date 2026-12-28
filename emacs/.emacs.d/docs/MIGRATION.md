@@ -200,3 +200,11 @@ Moves that did not change behaviour were made with `git mv`, so their history is
 - **CI.** The workflow now runs the package boot and the full-warning compile, and a lock job that fails when the committed `emacspire.lock.el` differs from the installed packages. The workflow must sit at the repository root's `.github/workflows/`, with `emacs/.emacs.d` as its working directory; it was previously inside the configuration folder, where GitHub never reads it.
 - **Fixed.** The SQL REPL looked for a fixed buffer name that sql.el does not use, and it reconnected on every call.
 
+## Fourth pass (December 2026)
+
+- **Language check, live.** `scripts/language-check.sh` starts the Python, TypeScript, C and Go servers, checks that they attach, runs the formatter, and saves. CI installs the servers and runs it. Rust and Java are skipped: no server is in the CI image.
+- **Found and fixed on the way.** The doctor's TypeScript install line installed TypeScript 7, which has no `tsserver.js`; it now pins `typescript@5`. The tree-sitter question blocks a non-interactive session, so it is asked only when a language file opens with its grammar missing.
+- **Writing mode.** `C-c W w` wraps at `writing.width` and restores the buffer's settings; `C-c W c` counts words and characters.
+- **Decisions.** `docs/DECISIONS.md` records what was built, what is open (evil, AI, offline docs, ligatures, breadcrumbs), and what was deliberately not added (forge, optional apps).
+- **Quality.** The rows for the language server, the formatter and the config are recalibrated against the live checks and the tests.
+

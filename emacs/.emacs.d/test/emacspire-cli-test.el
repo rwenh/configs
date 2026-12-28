@@ -14,7 +14,7 @@
 (ert-deftest emacspire-cli-help-lists-every-command ()
   (let ((result (emacspire-cli-test--run "help")))
     (should (= 0 (car result)))
-    (dolist (command '("sync" "doctor" "check" "lock" "thaw" "upgrade"))
+    (dolist (command '("env" "sync" "doctor" "check" "lock" "thaw" "upgrade"))
       (should (string-match-p (concat "^  " command "\\b") (cdr result))))))
 
 (ert-deftest emacspire-cli-unknown-command-exits-with-usage-error ()

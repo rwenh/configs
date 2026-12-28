@@ -13,6 +13,32 @@
 (require 'cl-lib)
 
 (defvar major-mode-remap-alist)
+(defvar treesit-language-source-alist nil
+  "Tree-sitter grammar sources, as treesit.el defines them.")
+
+;; Where each grammar comes from, for `treesit-install-language-grammar'.  The
+;; default branch of each repository is used, so no grammar is pinned here.
+(dolist (source '((python "https://github.com/tree-sitter/tree-sitter-python")
+                  (javascript "https://github.com/tree-sitter/tree-sitter-javascript")
+                  (typescript "https://github.com/tree-sitter/tree-sitter-typescript"
+                              "master" "typescript/src")
+                  (tsx "https://github.com/tree-sitter/tree-sitter-typescript"
+                       "master" "tsx/src")
+                  (c "https://github.com/tree-sitter/tree-sitter-c")
+                  (cpp "https://github.com/tree-sitter/tree-sitter-cpp")
+                  (rust "https://github.com/tree-sitter/tree-sitter-rust")
+                  (go "https://github.com/tree-sitter/tree-sitter-go")
+                  (json "https://github.com/tree-sitter/tree-sitter-json")
+                  (bash "https://github.com/tree-sitter/tree-sitter-bash")
+                  (html "https://github.com/tree-sitter/tree-sitter-html")
+                  (css "https://github.com/tree-sitter/tree-sitter-css")
+                  (java "https://github.com/tree-sitter/tree-sitter-java")
+                  (ruby "https://github.com/tree-sitter/tree-sitter-ruby")
+                  (lua "https://github.com/tree-sitter-grammars/tree-sitter-lua")
+                  (yaml "https://github.com/ikatyang/tree-sitter-yaml")
+                  (toml "https://github.com/ikatyang/tree-sitter-toml")))
+  (add-to-list 'treesit-language-source-alist source))
+
 
 (defun emacspire-lang-grammar-ready-p (grammar)
   "Return non-nil when the tree-sitter GRAMMAR is installed."

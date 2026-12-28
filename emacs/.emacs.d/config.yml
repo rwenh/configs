@@ -33,6 +33,7 @@ completion:
   popup-height: 16
 
 lsp:
+  inlay-hints: true
   enable: true
   large-file-threshold: 100000
   idle-delay: 0.5
@@ -69,6 +70,7 @@ features:
   modeline-height: 32
 
 editing:
+  editorconfig: true
   surround: true
   smartparens: true
   trim-on-save: true
@@ -84,6 +86,7 @@ workspace:
     - scratch
 
 project:
+  direnv: true
   enable: true
   search-paths:
     - ~/projects
@@ -231,3 +234,19 @@ environments:
       - ~/personal/org/projects.org
     git-user-name: ~   # ~ leaves Git\'s own setting alone
     git-user-email: ~   # ~ leaves Git\'s own setting alone
+
+treesit:
+  # Offer once per session to install a missing tree-sitter grammar.
+  prompt: true
+
+setup:
+  # Show the doctor once, on the first start, and never again.
+  first-run: true
+
+ui:
+  popups: true
+  tree: true
+
+writing:
+  # Lines wrap at this width in writing mode (C-c W w).
+  width: 72

@@ -57,6 +57,8 @@
      "Shows the command a key runs, with its source.")
     ("C-h o" describe-symbol helpful-symbol
      "Describes any symbol, whatever it is bound to.")
+    ("M-`" tmm-menubar popper-cycle
+     "Cycles the popup windows.  The menu bar stays on F10.")
     ("C-h ." display-local-help helpful-at-point
      "Describes whatever is at point, with its source."))
   "Global keys whose stock Emacs command this configuration replaces.
@@ -193,6 +195,8 @@ the language-server module is not loaded.  A test keeps them equal.")
 (autoload 'emacspire-rest-scratch "emacspire-rest" nil t)
 (autoload 'emacspire-palette "emacspire-palette" nil t)
 (autoload 'emacspire-doctor "emacspire-doctor" nil t)
+(autoload 'emacspire-writing-toggle "emacspire-writing" nil t)
+(autoload 'emacspire-writing-count "emacspire-writing" nil t)
 
 ;; Tools that load on first use: their public functions are autoloaded here, so a key
 ;; can name them before the module is loaded.  None of these four modules does any
@@ -221,6 +225,12 @@ the language-server module is not loaded.  A test keeps them equal.")
   (emacspire-keys-label-prefix "C-c F" "files")
   (emacspire-keys-define "C-c O" 'emacspire-text-open-line-above "Open a line above")
   (emacspire-keys-define "C-c j" 'emacspire-palette "Command palette: every emacspire command")
+  ;; Popups and the project tree
+  (emacspire-keys-define "C-`" 'popper-toggle "Show or hide the last popup window")
+  (emacspire-keys-define "M-`" 'popper-cycle "Cycle through the popup windows")
+  (emacspire-keys-define "C-c T t" 'treemacs "Show or hide the project file tree")
+  (emacspire-keys-define "C-c W w" 'emacspire-writing-toggle "Writing mode: wrapped prose, spell check")
+  (emacspire-keys-define "C-c W c" 'emacspire-writing-count "Word and character count")
   ;; Help: helpful replaces the built-in commands when the package is installed
   (emacspire-keys-define "C-h f" 'helpful-callable "Describe a function")
   (emacspire-keys-define "C-h v" 'helpful-variable "Describe a variable")

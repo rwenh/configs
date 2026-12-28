@@ -313,5 +313,38 @@
           (should (eq made (emacspire-database-repl))))
       (kill-buffer made))))
 
+(ert-deftest emacspire-lang-grammar-offer-respects-the-setting ()
+  (let ((asked nil) (emacspire-lang--grammar-asked nil))
+    (emacspire-lang-test--config "treesit:\n  prompt: false\n")
+    (cl-letf (((symbol-function 'emacspire-lang-grammar-ready-p) (lambda (_) nil))
+              ((symbol-function 'y-or-n-p) (lambda (&rest _) (setq asked t) nil)))
+      (emacspire-lang--offer-grammar '(:name "python" :grammar python)))
+    (emacspire-lang-test--config "")
+    (should-not asked)))
+
+(ert-deftest emacspire-lang-grammar-offer-is-asked-once-per-session ()
+  (let ((asked 0) (emacspire-lang--grammar-asked nil))
+    (emacspire-lang-test--config "")
+    (cl-letf (((symbol-function 'emacspire-lang-grammar-ready-p) (lambda (_) nil))
+              ((symbol-function 'y-or-n-p) (lambda (&rest _) (cl-incf asked) nil)))
+      (emacspire-lang--offer-grammar '(:name "python" :grammar python))
+      (emacspire-lang--offer-grammar '(:name "python" :grammar python)))
+    (should (= 1 asked))))
+
+(ert-deftest emacspire-lang-grammar-yes-installs-the-grammar ()
+  (let ((installed nil) (emacspire-lang--grammar-asked nil))
+    (emacspire-lang-test--config "")
+    (cl-letf (((symbol-function 'emacspire-lang-grammar-ready-p) (lambda (_) nil))
+              ((symbol-function 'y-or-n-p) (lambda (&rest _) t))
+              ((symbol-function 'treesit-install-language-grammar)
+               (lambda (grammar &rest _) (setq installed grammar))))
+      (emacspire-lang--offer-grammar '(:name "python" :grammar python)))
+    (should (eq 'python installed))))
+
+(ert-deftest emacspire-treesit-knows-where-the-common-grammars-come-from ()
+  (require 'emacspire-treesit)
+  (dolist (grammar '(python typescript rust go c))
+    (should (assq grammar treesit-language-source-alist))))
+
 (provide 'emacspire-lang-test)
 ;;; emacspire-lang-test.el ends here

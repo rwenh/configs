@@ -50,6 +50,25 @@
   :config
   (which-key-mode 1))
 
+;; Popups: help, output and REPL windows stay out of the way and can be toggled.
+(emacspire-config-watch-for-restart "ui.popups")
+(use-package popper
+  :if (emacspire-config-get "ui.popups" t)
+  :demand t
+  :commands (popper-toggle popper-cycle)
+  :init
+  (setq popper-reference-buffers
+        '("\\*Messages\\*" "Output\\*$" "\\*Help\\*" "\\*helpful " "\\*compilation\\*"
+          "\\*Warnings\\*" "\\*SQL" "\\*Python\\*" "\\*eshell\\*" "\\*vterm"))
+  :config
+  (popper-mode 1))
+
+;; The project file tree, opened from the key registry (C-c T t) on first use.
+(emacspire-config-watch-for-restart "ui.tree")
+(use-package treemacs
+  :if (emacspire-config-get "ui.tree" t)
+  :commands (treemacs treemacs-select-window))
+
 (defvar doom-modeline-height)
 (defvar doom-modeline-buffer-file-name-style)
 (declare-function doom-modeline-mode "doom-modeline")

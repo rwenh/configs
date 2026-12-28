@@ -141,5 +141,34 @@
     (insert-file-contents (expand-file-name "config.yml" emacspire-test-root))
     (should-not (re-search-forward "Your Name\\|you@company\\|you@personal" nil t))))
 
+(defun emacspire-config-project-test--tree (yaml)
+  "Make a temporary project with a .emacspire.yml holding YAML; return its folder."
+  (let ((dir (make-temp-file "emacspire-project" t)))
+    (with-temp-file (expand-file-name ".emacspire.yml" dir) (insert yaml))
+    (with-temp-file (expand-file-name "notes.txt" dir) (insert "x\n"))
+    dir))
+
+(ert-deftest emacspire-config-project-file-overrides-an-allowed-setting-in-its-buffer ()
+  (let* ((dir (emacspire-config-project-test--tree "editing:\n  trim-on-save: false\n"))
+         (file (expand-file-name "notes.txt" dir)))
+    (unwind-protect
+        (progn
+          (with-temp-buffer
+            (setq buffer-file-name file)
+            (emacspire-config--project-on-find-file)
+            (should-not (emacspire-config-get "editing.trim-on-save" t)))
+          (with-temp-buffer
+            (should (emacspire-config-get "editing.trim-on-save" t))))
+      (delete-directory dir t))))
+
+(ert-deftest emacspire-config-project-file-refuses-a-startup-setting ()
+  (let* ((dir (emacspire-config-project-test--tree "lsp:\n  enable: false\n"))
+         (problems (cdr (emacspire-config-project-settings
+                         (expand-file-name ".emacspire.yml" dir)))))
+    (unwind-protect
+        (should (cl-some (lambda (p) (string-match-p "lsp.enable: not a project setting" p))
+                         problems))
+      (delete-directory dir t))))
+
 (provide 'emacspire-config-test)
 ;;; emacspire-config-test.el ends here

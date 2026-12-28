@@ -76,7 +76,6 @@ decided at startup and needs a restart."
   ;; perspective's own prefix map is not needed.  Without this flag, perspective
   ;; warns on every start under Emacs 28 and later.
   (setq persp-suppress-no-prefix-key-warning t)
-  (emacspire-workspace--apply)
   :config
   (persp-mode 1)
   (emacspire-workspace--start)

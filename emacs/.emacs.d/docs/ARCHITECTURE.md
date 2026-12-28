@@ -15,9 +15,9 @@
 │   ├── ui/                look and feel: font, theme, modeline, dashboard, workspace
 │   ├── editing/           editing packages (undo-tree, smartparens, avy and the rest), pairs, spelling
 │   ├── completion/        minibuffer and in-buffer completion, snippets (tempel)
-│   ├── ide/               language intelligence: Eglot, tree-sitter, formatting, debugging, documentation
+│   ├── ide/               language intelligence: Eglot, tree-sitter, formatting, debugging, documentation, per-project environments (direnv)
 │   ├── tools/             Git, terminal, REPL, tests, databases, DevOps, REST (the last four load on first use)
-│   ├── workflows/         Org, and research (project search and notes)
+│   ├── workflows/         Org, research (project search and notes), writing (wrapped prose, word count)
 │   ├── languages/         one declaration per language family, loaded at startup; packages on first open
 │   ├── keys/              the key registry, the command palette, the menus; loaded last
 │   └── inspect/           self-inspection: doctor (every check, with a fix), report, spot checks, profiler, boot log. Never on the boot path.
@@ -25,6 +25,7 @@
 ├── templates/             tempel templates (tempel.eld)
 ├── test/                  ERT suites. Never loaded at runtime.
 ├── scripts/check.sh       the one gate for local work and CI
+├── scripts/language-check.sh  live language servers and formatters (Python, TypeScript, C, Go)
 ├── docs/                  this directory
 ├── .github/workflows/     CI
 ├── emacspire.lock.el      record of package commits (not yet committed)

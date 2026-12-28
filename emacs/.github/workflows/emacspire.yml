@@ -29,6 +29,15 @@ jobs:
         with:
           version: ${{ matrix.emacs }}
 
+      # The language servers and formatters, so the language check can run them.
+      - name: Install language servers and formatters
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clangd clang-format golang-go gopls
+          sudo npm install -g typescript-language-server typescript@5 prettier
+          python3 -m pip install --user --break-system-packages python-lsp-server black
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       # The network tests clone straight.el at the pinned commit, and the gate boots
       # the configuration with its packages installed.
       - name: Byte-compile, test, validate config, safe-mode boot
@@ -45,6 +54,12 @@ jobs:
 
       - name: Full-warning compile
         run: ./scripts/compile-check.sh
+
+      # Start each language server for real, open a sample file, and check that the
+      # server attaches and the formatter rewrites the file.  A missing server is a
+      # skip, not a failure, so the list can grow without changing the check.
+      - name: Language servers, live
+        run: ./scripts/language-check.sh
 
   lock:
     runs-on: ubuntu-24.04

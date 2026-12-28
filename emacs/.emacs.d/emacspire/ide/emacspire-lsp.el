@@ -91,5 +91,17 @@ A failure is recorded and never stops the buffer from opening."
 (emacspire-lsp--apply)
 (add-hook 'emacspire-config-reload-hook #'emacspire-lsp--apply)
 
+(defvar eglot-managed-mode-hook)
+(declare-function eglot-inlay-hints-mode "eglot")
+
+(defun emacspire-lsp--inlay-hints ()
+  "Show the server's inlay hints in an Eglot buffer, when lsp.inlay-hints is on.
+Emacs versions without Eglot inlay hints simply skip this."
+  (when (and (emacspire-config-get "lsp.inlay-hints" t)
+             (fboundp 'eglot-inlay-hints-mode))
+    (eglot-inlay-hints-mode 1)))
+
+(add-hook 'eglot-managed-mode-hook #'emacspire-lsp--inlay-hints)
+
 (provide 'emacspire-lsp)
 ;;; emacspire-lsp.el ends here

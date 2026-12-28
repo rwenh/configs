@@ -160,5 +160,22 @@
     (should-not (string-match-p "otheruser" text))
     (should (string-match-p "https://REDACTED@github.com/x/y" text))))
 
+(ert-deftest emacspire-spot-check-finds-every-layer-on-load-path ()
+  "The folder check must look where the layers are: emacspire/<layer>/."
+  (let ((user-emacs-directory (file-name-as-directory emacspire-test-root)))
+    (dolist (result (emacspire-spot-check--load-path))
+      (should (eq 'ok (car result))))))
+
+(ert-deftest emacspire-setup-first-run-shows-the-doctor-once ()
+  (let* ((emacspire-var-directory (make-temp-file "emacspire-var" t))
+         (shown 0))
+    (unwind-protect
+        (cl-letf (((symbol-function 'emacspire-doctor) (lambda () (cl-incf shown))))
+          (emacspire-setup-first-run)
+          (emacspire-setup-first-run)
+          (should (= 1 shown))
+          (should (file-exists-p (emacspire-setup-marker))))
+      (delete-directory emacspire-var-directory t))))
+
 (provide 'emacspire-diagnostics-test)
 ;;; emacspire-diagnostics-test.el ends here

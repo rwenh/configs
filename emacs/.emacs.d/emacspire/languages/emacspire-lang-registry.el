@@ -31,11 +31,13 @@
 
 (defvar emacspire-packages-ready)
 (defvar major-mode-remap-alist)
+(defvar treesit-language-source-alist)
+(declare-function treesit-install-language-grammar "treesit")
 (defvar eglot-server-programs)
 (declare-function straight-use-package "straight")
 
 (defvar emacspire-lang-mode-map (make-sparse-keymap)
-  "Keymap of `emacspire-lang-mode'.  Its keys are declared in lisp/keys.")
+  "Keymap of `emacspire-lang-mode'.  Its keys are declared in keys/.")
 
 (define-minor-mode emacspire-lang-mode
   "Run, REPL, test and debug commands for the current language, on C-c x."
@@ -215,6 +217,26 @@ off in config.yml is never returned."
                                      (plist-get (cdr entry) :markers)))
                           live))))))))
 
+(defvar emacspire-lang--grammar-asked nil
+  "Grammars the user has already been asked about in this session.")
+
+(defun emacspire-lang--offer-grammar (spec)
+  "Offer once per session to install the tree-sitter grammar that SPEC needs.
+The offer is made only when treesit.prompt is on, the grammar is missing, Emacs
+can install grammars, and a source for the grammar is known.  Answering no is
+remembered for the rest of the session, so the question is asked only once."
+  (let ((grammar (plist-get spec :grammar)))
+    (when (and grammar
+               (emacspire-config-get "treesit.prompt" t)
+               (fboundp 'treesit-install-language-grammar)
+               (assq grammar treesit-language-source-alist)
+               (not (memq grammar emacspire-lang--grammar-asked))
+               (not (emacspire-lang-grammar-ready-p grammar)))
+      (push grammar emacspire-lang--grammar-asked)
+      (when (y-or-n-p (format "Install the tree-sitter grammar for %s? "
+                              (plist-get spec :name)))
+        (treesit-install-language-grammar grammar)))))
+
 (defun emacspire-lang--on-find-file ()
   "Prepare the language of the file being opened, then select its mode.
 Preparing is idempotent, so this is cheap for a language already in use.
@@ -224,6 +246,7 @@ It runs on every `find-file', so an error here is recorded by
     (when buffer-file-name
       (let ((spec (emacspire-lang-entry-for-file buffer-file-name)))
         (when spec
+          (emacspire-lang--offer-grammar spec)
           (emacspire-lang-prepare (plist-get spec :name))
           ;; Select the mode again when it is blank, or when a remap now applies
           ;; (for example tree-sitter to classic, because the grammar is missing).

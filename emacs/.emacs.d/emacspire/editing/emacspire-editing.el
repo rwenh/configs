@@ -41,6 +41,13 @@ in core/emacspire-defaults.el."
 (emacspire-editing--apply-pairing)
 (add-hook 'emacspire-config-reload-hook #'emacspire-editing--apply-pairing)
 
+(emacspire-config-watch-for-restart "editing.editorconfig")
+(use-package editorconfig
+  :if (emacspire-config-get "editing.editorconfig" t)
+  :demand t
+  :config
+  (editorconfig-mode 1))
+
 (use-package expand-region :commands er/expand-region)
 (use-package avy :commands avy-goto-char-timer)
 (use-package move-text :commands (move-text-up move-text-down))

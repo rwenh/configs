@@ -102,7 +102,7 @@ devops stays here, because its exit hook must run in every session.")
 (defconst emacspire-package-modules
   '(emacspire-editing emacspire-completion emacspire-lsp
     emacspire-git emacspire-format emacspire-look-packages
-    emacspire-docs emacspire-dashboard emacspire-workspace)
+    emacspire-docs emacspire-environment emacspire-dashboard emacspire-workspace)
   "Modules that need straight.el.  They are skipped in safe and degraded mode.")
 
 (when emacspire-packages-ready
@@ -131,6 +131,10 @@ devops stays here, because its exit hook must run in every session.")
 (add-hook 'emacs-startup-hook #'emacspire-report-ready 95)
 
 ;;; init.el ends here
+
+;;;; First start: show the doctor once (setup.first-run), after startup has finished
+(autoload 'emacspire-setup-first-run "emacspire-doctor" nil t)
+(add-hook 'emacs-startup-hook #'emacspire-setup-first-run)
 
 ;;;; Personal settings: local/init.el, git-ignored, loaded last
 (emacspire-kernel-load-local user-emacs-directory)

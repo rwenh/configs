@@ -16,6 +16,7 @@
 (require 'emacspire-text)
 
 (declare-function auto-revert-mode "autorevert")
+(declare-function hs-minor-mode "hideshow")
 
 (setq-default indent-tabs-mode nil
               tab-width 4
@@ -30,6 +31,16 @@
       save-interprogram-paste-before-kill t)
 
 (save-place-mode 1)
+
+;; Folding: hide a block with C-c @ C-c in code (hideshow is built in).
+(add-hook 'prog-mode-hook #'hs-minor-mode)
+
+;; Dired: the extra commands of dired-x, and a listing that groups folders first on
+;; GNU systems.
+(with-eval-after-load 'dired
+  (require 'dired-x)
+  (setq dired-listing-switches
+        (if (eq system-type 'gnu/linux) "-alh --group-directories-first" "-alh")))
 
 (defun emacspire-defaults--git-file-p ()
   "Non-nil when the current buffer visits a file inside a Git work tree."

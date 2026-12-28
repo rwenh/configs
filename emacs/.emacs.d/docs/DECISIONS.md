@@ -1,0 +1,47 @@
+# Decisions for emacspire
+
+This page records what was decided, and what is still open, for the items the audit
+left to a choice. A decision here is the default that stands until someone changes it.
+
+## Built, and why
+
+- **Writing mode** (`workflows/emacspire-writing.el`): wrapped prose, spell checking when
+  available, and a word count. Needs no package. Review mode and templates are optional
+  and not built.
+- **Per-project settings** (`.emacspire.yml`): only for the settings read while editing
+  or saving. Settings read at startup stay global, because a project file cannot yet
+  change them before the mode is set. This is a real limit, and it is stated in the file.
+- **Language servers in CI** (`scripts/language-check.sh`): Python, TypeScript, C and Go
+  are checked live. Rust and Java have no server in the CI image and are skipped.
+
+## Open: needs your decision
+
+- **Evil mode (Vim keys).** Not built. Default: no. If your audience expects Vim keys,
+  it is an opt-in layer (`keys/emacspire-evil.el`, off by default) with its own keymap
+  over the `C-c` registry. It is the largest difference from Doom Emacs, so it should be
+  decided, not added by default.
+- **AI assistant.** Not built. Default: no. If built, the rules are: off by default; the
+  API key comes only from an environment variable, never from `config.yml`; no buffer
+  content is sent without a command the user runs; one command shows exactly what would
+  be sent.
+- **Offline documentation (dash-docs, devdocs).** Not built. The docsets are large and
+  need a choice of which ones to download.
+- **Ligatures.** Not built. They work only in a graphical frame, which this environment
+  cannot test, so they would be unverified.
+- **Breadcrumbs (a header line showing the current function).** Not built. `which-function`
+  exists; the header-line integration is the missing part.
+
+## Decided not to add (for now)
+
+- **Forge (pull requests inside Emacs).** Not reintroduced. It needs a token and a
+  forge service, and it is heavy for a configuration that does not yet have a review
+  workflow. Revisit it after review mode exists.
+- **Optional apps (calendar, RSS, mail, PDF, Jupyter).** Not added. Each one adds packages
+  and start-up time. Add one when you use it.
+
+## Deferred from the code-debt list
+
+- Collapsing the five pair wrappers into one command. Changing it would change key
+  bindings, so it waits for a decision on the key layout.
+- Moving the config schema out of `config.el`. Safe but large; it is the next refactor
+  when the schema grows.

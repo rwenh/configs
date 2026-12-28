@@ -76,13 +76,13 @@ when something else holds it, and warn when the command or map is not loaded."
     (nreverse results)))
 
 (defun emacspire-spot-check--load-path ()
-  "Return a result for each lisp/ folder that is missing from `load-path'."
+  "Return a result for each emacspire/ folder that is missing from `load-path'."
   (mapcar (lambda (sub)
-            (let ((dir (expand-file-name (concat "lisp/" sub)
+            (let ((dir (expand-file-name (concat "emacspire/" sub)
             user-emacs-directory)))
               (if (member dir load-path)
-                  (list 'ok "load-path" (format "lisp/%s" sub))
-                (list 'fail "load-path" (format "lisp/%s is missing from load-path" sub)))))
+                  (list 'ok "load-path" (format "emacspire/%s" sub))
+                (list 'fail "load-path" (format "emacspire/%s is missing from load-path" sub)))))
           emacspire-lisp-subdirs))
 
 (defun emacspire-spot-check--config ()

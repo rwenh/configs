@@ -58,11 +58,7 @@ many registers were stored."
     stored))
 
 
-(defun emacspire-registers--on-startup ()
-  "Store the quick files once startup has finished."
-  (emacspire-registers-store-quick-files))
-
-(add-hook 'emacs-startup-hook #'emacspire-registers--on-startup 80)
+(add-hook 'emacs-startup-hook #'emacspire-registers-store-quick-files 80)
 (add-hook 'emacspire-config-reload-hook #'emacspire-registers-store-quick-files)
 
 (provide 'emacspire-registers)

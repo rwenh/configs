@@ -7,7 +7,7 @@
 ;; modules or runtime errors.  Messages are not recorded, because they can
 ;; contain paths.  Nothing leaves the machine.  Set telemetry.enabled to false
 ;; to stop, and delete the folder to erase the log.  The recorder lives in the
-;; kernel because it must run at startup; the viewer is in lisp/diagnostics.
+;; kernel because it must run at startup; the viewer is in inspect/.
 
 ;;; Code:
 

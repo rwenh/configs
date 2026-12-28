@@ -29,7 +29,7 @@
      :winget "winget install SQLite.SQLite")
     ("pylsp" :pip "pip install python-lsp-server")
     ("black" :pip "pip install black")
-    ("typescript-language-server" :npm "npm install -g typescript-language-server typescript")
+    ("typescript-language-server" :npm "npm install -g typescript-language-server typescript@5")
     ("gopls" :go "go install golang.org/x/tools/gopls@latest")
     ("rust-analyzer" :rustup "rustup component add rust-analyzer")
     ("clangd" :apt "sudo apt install clangd" :brew "brew install llvm")
@@ -191,6 +191,37 @@ A fix line carries its fix as the `emacspire-doctor-fix' text property."
           ((plist-get fix :copy)
            (kill-new (plist-get fix :copy))
            (message "Copied: %s" (plist-get fix :copy))))))
+
+(defun emacspire-doctor-environment ()
+  "Return a plain-text description of this Emacs and its setup, for support.
+It names the versions, the folders, and the outside tools, and never a secret."
+  (concat
+   (format "emacs: %s (%s)\n" emacs-version system-type)
+   (format "config folder: %s\n" (directory-file-name user-emacs-directory))
+   (format "state folder: %s\n" (directory-file-name emacspire-var-directory))
+   (format "packages ready: %s\n" (if (bound-and-true-p emacspire-packages-ready) "yes" "no (safe or degraded mode)"))
+   (format "languages declared: %d\n" (length emacspire-lang--table))
+   (mapconcat (lambda (tool)
+                (format "%s: %s\n" tool (or (executable-find tool) "not found")))
+              '("git" "rg" "sqlite3" "pylsp" "black" "typescript-language-server")
+              "")))
+
+(defun emacspire-setup-marker ()
+  "The file that records the first start has happened."
+  (expand-file-name "setup-done" emacspire-var-directory))
+
+(defun emacspire-setup-needed-p ()
+  "Non-nil on the first start, when setup.first-run is on and no marker exists."
+  (and (emacspire-config-get "setup.first-run" t)
+       (not (file-exists-p (emacspire-setup-marker)))))
+
+;;;###autoload
+(defun emacspire-setup-first-run ()
+  "On the first start, show the doctor once, and record that it was shown."
+  (when (emacspire-setup-needed-p)
+    (make-directory emacspire-var-directory t)
+    (write-region "" nil (emacspire-setup-marker))
+    (emacspire-doctor)))
 
 ;;;###autoload
 (defun emacspire-doctor ()

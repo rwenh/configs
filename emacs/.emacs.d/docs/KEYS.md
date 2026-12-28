@@ -11,12 +11,16 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `C-=` | `er/expand-region` | Expand the region |
 | `C->` | `mc/mark-next-like-this` | Mark the next occurrence |
 | `C-S-<backspace>` | `emacspire-text-kill-line-backward` | Kill back to indentation |
+| `C-`` | `popper-toggle` | Show or hide the last popup window |
 | `C-a` | `emacspire-text-smart-beginning-of-line` | Smart beginning of line |
 | `C-c F d` | `emacspire-files-delete-file-and-buffer` | Delete the file of this buffer |
 | `C-c F r` | `emacspire-files-rename-file-and-buffer` | Rename the file of this buffer |
 | `C-c F s` | `emacspire-files-scratch-buffer-for-mode` | Scratch buffer for a major mode |
 | `C-c O` | `emacspire-text-open-line-above` | Open a line above |
 | `C-c R` | `emacspire-config-reload` | Reload config.yml |
+| `C-c T t` | `treemacs` | Show or hide the project file tree |
+| `C-c W c` | `emacspire-writing-count` | Word and character count |
+| `C-c W w` | `emacspire-writing-toggle` | Writing mode: wrapped prose, spell check |
 | `C-c a` | `org-agenda` | Org agenda |
 | `C-c b c` | `emacspire-database-connect` | Connect to a database |
 | `C-c c` | `org-capture` | Org capture |
@@ -103,6 +107,7 @@ scripts/gen-keys.sh.  Do not edit by hand.
 | `M-+` | `tempel-complete` | Expand a snippet |
 | `M-<down>` | `move-text-down` | Move the line down |
 | `M-<up>` | `move-text-up` | Move the line up |
+| `M-`` | `popper-cycle` | Cycle through the popup windows |
 | `M-g g` | `consult-goto-line` | Go to a line |
 | `M-g i` | `consult-imenu` | Jump to a definition |
 | `M-s l` | `consult-line` | Search this buffer |
@@ -126,4 +131,5 @@ such override is listed here on purpose, with the reason.
 | `C-h v` | `describe-variable` | `helpful-variable` | Shows the value, where it is set, and its documentation together. |
 | `C-h k` | `describe-key` | `helpful-key` | Shows the command a key runs, with its source. |
 | `C-h o` | `describe-symbol` | `helpful-symbol` | Describes any symbol, whatever it is bound to. |
+| `M-`` | `tmm-menubar` | `popper-cycle` | Cycles the popup windows.  The menu bar stays on F10. |
 | `C-h .` | `display-local-help` | `helpful-at-point` | Describes whatever is at point, with its source. |

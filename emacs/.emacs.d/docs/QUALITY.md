@@ -38,7 +38,7 @@ Grades were recalibrated in phase 1 of the calibration.  An Opus Magnum grade ne
 | Module | Grade | Verified by |
 |---|---|---|
 | `init.el`, `early-init.el` | Opus Magnum | Automated in `test/emacspire-modes-test.el`, in child processes: degraded with git missing, degraded with a broken straight.el checkout, safe mode, and a clean-folder bootstrap (`scripts/bootstrap-check.sh`). Full boot and the full-warning compile run in the network job. |
-| `emacspire/kernel/emacspire-config.el` | Opus Magnum | 16 parser and coercion tests. The shipped config is validated in CI. |
+| `emacspire/kernel/emacspire-config.el` | Opus | Typed config with a schema; every key has a reader (a test). Per-project `.emacspire.yml` overrides the settings read while editing or saving (tested, including a stored false). A startup setting in a project file is reported, not applied. |
 | `emacspire/kernel/emacspire-safety.el` | Opus Magnum | Audit reads live state.
 `allow-unsigned` is reported as information, not a warning, because straight.el
 never reads the setting. |
@@ -56,9 +56,9 @@ in the opt-in tier. |
 | `emacspire/editing/emacspire-editing.el` | Opus | Booted with undo-tree, smartparens, expand-region, avy, move-text, multiple-cursors and surround. |
 | `emacspire/workflows/emacspire-research.el` | Opus | Ripgrep argument list and the TODO pattern tested. Project search and notes share this module, merged from their former files. |
 | `emacspire/completion/emacspire-completion.el` | Opus | Booted: Vertico, Orderless, Marginalia, Corfu, Cape, Consult and Embark bound and active. |
-| `emacspire/ide/emacspire-lsp.el` | Opus | Eglot is the only client. Verified on Emacs 29.3 with pylsp installed: a Python file attaches the server after the first command. Eglot defers the connection until a command runs, as it does in an interactive session, so a check must run one. The lsp-mode backend was removed with its keys and settings. |
+| `emacspire/ide/emacspire-lsp.el` | Opus | Eglot is the only client, and the lsp-mode backend was removed. Live in CI (`scripts/language-check.sh`): for Python, TypeScript, C and Go the server attaches. Inlay hints are on by default where Emacs supports them (lsp.inlay-hints). |
 | `emacspire/tools/emacspire-git.el` | Opus | Booted with Magit, diff-hl, git-timemachine, git-link and magit-todos. Magit stays unloaded until used. |
-| `emacspire/ide/emacspire-format.el` | Opus | Verified with black on a real file: saving a modified buffer reformats it on disk (formatting.on-save). An unmodified save does nothing, as in any editor. |
+| `emacspire/ide/emacspire-format.el` | Opus | The formatter for each language comes from config.yml. Live in CI: the formatter rewrites a real file for Python, TypeScript, C and Go. Format on save was checked interactively for Python and TypeScript; batch Emacs does not run apheleia's after-save step, so CI calls the same formatter explicitly. |
 | `emacspire/ui/emacspire-look.el` | Opus | Health segment and glyph tested. Booted. |
 | `emacspire/ui/emacspire-look-packages.el` | Opus | Booted: pulsar, beacon, which-key and the Doom modeline with nerd-icons active. |
 | `emacspire/ui/emacspire-dashboard.el` | Opus | Footer tested. Booted. |
@@ -92,6 +92,8 @@ backed. |
 | `emacspire/inspect/emacspire-diagnose.el` | Opus | Redaction, the section list and saving tested. Report read in the live session. |
 | `emacspire/inspect/emacspire-telemetry.el`, `emacspire/kernel/emacspire-telemetry-record.el` | Opus | Write, read back, rotate, summarise, and the off switch tested. Booted: a start is recorded, and the log holds labels only. |
 | `test/` | Opus Magnum | The full suite runs in `scripts/check.sh`, which prints its count. The clone test needs the network and runs in CI, with the boot check. The real-tool tests run only when `EMACSPIRE_REAL_TOOL_TESTS` is set. The layer rules are checked by `test/emacspire-architecture-test.el`. |
+| `emacspire/ide/emacspire-environment.el` | Cockpit | envrc is loaded when project.direnv is on, with a reload handler (tested through the rules). Not exercised with a real .envrc: that needs the direnv program. |
+| `emacspire/workflows/emacspire-writing.el` | Opus | Toggle wraps at writing.width and restores the buffer's settings; the count reports words and characters. Both tested. Spell checking (flyspell) is not tested here. |
 
 Every module of the previous configuration is mapped in [MIGRATION.md](MIGRATION.md), with its status and target grade.
 
@@ -133,3 +135,4 @@ took 0.43 seconds.
 
 - **Pass 3 (verification).** Gate green on Emacs 29.3, 29.4 and 30.1. Install boot and full-warning compile run with git URL rewrites for the two blocked packages (environment only, no recipe change). Hands-on checks of the LSP, formatter, documentation, palette and SQL rows. The SQL REPL bug and the palette test were added in this pass. Still unverified: the debug adapter, devops apply with a real Terraform, terminal (vterm), and the REST scratch buffer.
 - **Pass 3 (features).** Doctor with fixes (`C-c i D`), the `bin/emacspire` command line, a package boot and a full-warning compile in CI, and a lock job that fails when the committed lock differs from the installed packages. The SQL REPL bug was found and fixed in this pass.
+- **Pass 4 (calibration).** Live language checks in CI for Python, TypeScript, C and Go; the Go check needs a longer attach on a slow machine, which is why the attach wait is 120 seconds. Writing mode and its tests. Decisions for evil, AI, forge, offline docs, ligatures and breadcrumbs are recorded in `docs/DECISIONS.md`.

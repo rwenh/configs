@@ -26,5 +26,26 @@
       (emacspire-palette))
     (should (eq ran 'emacspire-config-show))))
 
+(require 'emacspire-writing)
+
+(ert-deftest emacspire-writing-toggle-wraps-at-the-configured-width-and-restores ()
+  (with-temp-buffer
+    (emacspire-writing-toggle)
+    (should (= 72 fill-column))
+    (should (bound-and-true-p visual-line-mode))
+    (emacspire-writing-toggle)
+    (should-not (bound-and-true-p visual-line-mode))
+    (should-not emacspire-writing--saved)))
+
+(ert-deftest emacspire-writing-count-counts-words-and-characters ()
+  (with-temp-buffer
+    (insert "one two three")
+    (should (string-match-p "3 words, 13 characters" (let (msg)
+                                                       (cl-letf (((symbol-function 'message)
+                                                                  (lambda (fmt &rest args)
+                                                                    (setq msg (apply #'format fmt args)))))
+                                                         (emacspire-writing-count))
+                                                       msg)))))
+
 (provide 'emacspire-palette-test-test)
 ;;; emacspire-palette-test.el ends here

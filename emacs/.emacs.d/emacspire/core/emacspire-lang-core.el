@@ -1,4 +1,5 @@
-;;; emacspire-lang-core.el --- The language table and its queries, for tools -*- lexical-binding: t; -*-
+;;; emacspire-lang-core.el --- The language table and its queries, for tools -*-
+;;; lexical-binding: t; -*-
 
 ;;; Commentary:
 

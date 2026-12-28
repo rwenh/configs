@@ -64,6 +64,14 @@
     ("completion.preview"                   boolean  t                   "Preview the selected candidate")
     ("completion.popup-height"              integer  16                  "Maximum rows in the candidate popup")
     ("lsp.enable"                           boolean  t                   "Start language servers")
+    ("writing.width"                        integer  72                  "Line width for writing mode (writing.width, C-c W w)")
+    ("lsp.inlay-hints"                      boolean  t                   "Show inlay hints from the language server, where Emacs supports them")
+    ("editing.editorconfig"                 boolean  t                   "Apply .editorconfig settings to every file")
+    ("ui.popups"                            boolean  t                   "Manage help, output and REPL windows as popups (popper)")
+    ("ui.tree"                              boolean  t                   "Offer the project file tree (treemacs) on C-c T t")
+    ("project.direnv"                       boolean  t                   "Load per-project environments from .envrc (envrc)")
+    ("setup.first-run"                      boolean  t                   "Show the doctor once, on the first start")
+    ("treesit.prompt"                       boolean  t                   "Offer once per session to install a missing tree-sitter grammar")
     ("lsp.large-file-threshold"             integer  100000              "Bytes above which LSP features are trimmed")
     ("lsp.idle-delay"                       float    0.5                 "Seconds of idle time before Eglot sends edits to the server")
     ("formatting.on-save"                   boolean  t                   "Format buffers when saving")
@@ -565,13 +573,79 @@ Never signals.  Return the plist from `emacspire-config-build'."
                  n (if (= n 1) "" "s"))))
     built))
 
+(defconst emacspire-config-project-file-name ".emacspire.yml"
+  "The per-project settings file, found in a project folder or above it.")
+
+(defconst emacspire-config-project-keys '("editing.trim-on-save" "treesit.prompt")
+  "Settings a project file may set.  Each is read when a buffer is edited or saved,
+so a project value takes effect there.  Settings read at startup stay global.")
+
+(defvar-local emacspire-config--project nil
+  "The project settings that apply to this buffer, as a hash table, or nil.")
+
+(defvar emacspire-config--project-cache nil
+  "Project files already read: a list of (FILE MTIME BUILT).")
+
 (defun emacspire-config-get (key &optional default)
   "Return the active value of KEY, a dotted string or symbol, or DEFAULT.
+A project file's value for this buffer wins over the global one.
 Values are already typed: booleans are t or nil, paths are absolute."
-  (let ((values (plist-get emacspire-config--current :values)))
-    (if values
-        (gethash (emacspire-config--key key) values default)
-      default)))
+  (let* ((normal (emacspire-config--key key))
+         ;; A project may set a boolean to false, which is nil: so ask whether the
+         ;; key is present at all, not whether its value is true.
+         (unset 'emacspire-config--unset)
+         (project (if emacspire-config--project
+                      (gethash normal emacspire-config--project unset)
+                    unset))
+         (values (plist-get emacspire-config--current :values)))
+    (cond ((not (eq project unset)) project)
+          (values (gethash normal values default))
+          (t default))))
+
+(defun emacspire-config-project-file (dir)
+  "Return the project settings file that applies to DIR, or nil."
+  (let ((root (locate-dominating-file dir emacspire-config-project-file-name)))
+    (and root (expand-file-name emacspire-config-project-file-name root))))
+
+(defun emacspire-config--project-built (file)
+  "Return the parsed FILE, reading it again only when it has changed."
+  (let* ((mtime (file-attribute-modification-time (file-attributes file)))
+         (hit (assoc file emacspire-config--project-cache)))
+    (if (and hit (equal (nth 1 hit) mtime))
+        (nth 2 hit)
+      (let ((built (emacspire-config-build file)))
+        (setq emacspire-config--project-cache
+              (cons (list file mtime built)
+                    (assoc-delete-all file emacspire-config--project-cache)))
+        built))))
+
+(defun emacspire-config-project-settings (file)
+  "Return (VALUES . PROBLEMS) for the project file FILE.
+VALUES is a hash of the allowed settings FILE sets.  PROBLEMS names every
+setting that is not allowed, and every problem the file has."
+  (let* ((built (emacspire-config--project-built file))
+         (values (make-hash-table :test 'equal))
+         (problems (copy-sequence (plist-get built :problems))))
+    (maphash (lambda (key _raw)
+               (if (member key emacspire-config-project-keys)
+                   (puthash key (gethash key (plist-get built :values)) values)
+                 (push (format "%s: not a project setting (a project file may set: %s)"
+                               key (mapconcat #'identity emacspire-config-project-keys ", "))
+                       problems)))
+             (plist-get built :raw))
+    (cons values problems)))
+
+(defun emacspire-config--project-on-find-file ()
+  "Give this buffer the settings of its project file, if it has one."
+  (setq emacspire-config--project nil)
+  (when buffer-file-name
+    (let ((file (emacspire-config-project-file (file-name-directory buffer-file-name))))
+      (when file
+        (setq emacspire-config--project (car (emacspire-config-project-settings file)))))))
+
+;; Runs before the language routing, so a project's treesit.prompt is in place when
+;; that routing asks its question.
+(add-hook 'find-file-hook #'emacspire-config--project-on-find-file -95)
 
 (defun emacspire-config-environment ()
   "Return the name of the active environment, such as \"work\" or \"default\"."

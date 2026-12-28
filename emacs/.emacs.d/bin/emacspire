@@ -10,6 +10,7 @@ usage() {
   cat <<'USAGE'
 Usage: emacspire <command>
 
+  env       describe this Emacs, its folders and its tools, for support
   sync      install the packages the configuration needs (boots once)
   doctor    print the health report, a fix for each problem; exit 1 on failures
   check     run the repository gate: tests, config validation, safe-mode boot
@@ -30,6 +31,8 @@ boot() {
 }
 
 case "${1:-help}" in
+  env)
+    boot '(progn (require (quote emacspire-doctor)) (princ (emacspire-doctor-environment)))' ;;
   sync)
     boot '(message "emacspire: packages ready")' ;;
   doctor)
