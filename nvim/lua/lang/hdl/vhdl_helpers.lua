@@ -1,5 +1,4 @@
 -- lua/lang/hdl/vhdl_helpers.lua — VHDL entity parsing, testbench generation, ghdl command construction
---
 
 local M = {}
 
@@ -25,7 +24,7 @@ local PLACEHOLDER = {
   signed = "(others => '0')",
 }
 
----@param c string  one character, or ""
+---@param c string one character, or ""
 ---@return boolean
 local function is_ident(c)
   return c ~= "" and c:match("[%w_]") ~= nil
@@ -84,11 +83,11 @@ local function group(text, low, keyword)
 end
 
 ---@param body string
----@return string[]  declarations, each split at ';' and whitespace-normalised
+---@return string[] declarations, each split at ';' and whitespace-normalised
 local function split_decls(body)
   local out = {}
-  for decl in (body .. ";"):gmatch("(.-);") do
-    decl = vim.trim((decl:gsub("%s+", " ")))
+  for raw_decl in (body .. ";"):gmatch("(.-);") do
+    local decl = vim.trim(raw_decl:gsub("%s+", " "))
     if decl ~= "" then
       out[#out + 1] = decl
     end
@@ -96,7 +95,7 @@ local function split_decls(body)
   return out
 end
 
----@param names_part string  "clk, rst " or "signal en "
+---@param names_part string "clk, rst " or "signal en "
 ---@return string[]
 local function names_of(names_part)
   local names = {}
@@ -128,11 +127,11 @@ end
 ---@return string|nil name
 ---@return { name: string, dir: string, typ: string }[]|nil ports
 ---@return { name: string, typ: string, default: string|nil }[]|nil generics
----@return string|nil err  set when a clause is present but malformed; ports and generics are nil then
+---@return string|nil err set when a clause is present but malformed; ports and generics are nil then
 function M.parse_entity(lines)
   local clean = {}
-  for _, l in ipairs(lines) do
-    clean[#clean + 1] = M.strip_comment(l)
+  for _, line in ipairs(lines) do
+    clean[#clean + 1] = M.strip_comment(line)
   end
   local text = table.concat(clean, "\n")
   local low = text:lower()
@@ -145,7 +144,8 @@ function M.parse_entity(lines)
 
   -- An entity header contains no `end` keyword, so the first one closes the declaration.
   local end_pos = low:find("%f[%w_]end%f[^%w_]", e + 1) or (#text + 1)
-  local rtext, rlow = text:sub(e + 1, end_pos - 1), low:sub(e + 1, end_pos - 1)
+  local rtext = text:sub(e + 1, end_pos - 1)
+  local rlow = low:sub(e + 1, end_pos - 1)
 
   local generics, ports = {}, {}
 
@@ -200,8 +200,7 @@ function M.is_identifier(s)
   return type(s) == "string" and s:match("^%a[%w_]*$") ~= nil
 end
 
---- Testbench skeleton for `entity`. Returns the lines and the names of generics that could not be
---- given a value. A file with unresolved generics will not analyse until the <value> markers are filled in.
+--- Testbench skeleton for `entity`. Returns lines and names of generics that could not be given a value.
 ---@param entity string
 ---@param ports table[]?
 ---@param generics table[]?
@@ -240,8 +239,7 @@ function M.testbench(entity, ports, generics)
   end
   L[#L + 1] = "begin"
 
-  -- Generic and port maps are optional in VHDL when there is nothing to map. An empty
-  -- `port map ()` is a syntax error, so each map is emitted only when it has entries.
+  -- Generic and port maps are optional when there is nothing to map.
   L[#L + 1] = "  uut : entity work." .. entity
   if #generics > 0 then
     L[#L + 1] = "    generic map ("
@@ -287,8 +285,8 @@ local function ghdl_missing()
   return nil, "'ghdl' not found on PATH\n  install: " .. require("toolchain.platform").install_hint("ghdl")
 end
 
---- Analyse, elaborate and run the entity in `file`; gtkwave opens the waves when present. A file with no
---- entity gets a syntax check only.
+--- Analyse, elaborate and run the entity in `file`; gtkwave opens the waves when present.
+--- A file with no entity gets a syntax check only.
 ---@param file string
 ---@return string|nil cmd
 ---@return string|nil reason
@@ -298,12 +296,12 @@ function M.run_cmd(file)
     return ghdl_missing()
   end
   local q = vim.fn.shellescape
-  -- expected: the file may be missing or unreadable
   local ok, lines = pcall(vim.fn.readfile, file)
   local entity = ok and M.parse_entity(lines) or nil
   if not entity then
     return q(ghdl) .. " -s " .. q(file)
   end
+
   local wd = M.workdir()
   local vcd = wd .. "/" .. entity .. ".vcd"
   local cmd = ("%s -a --workdir=%s %s && %s -e --workdir=%s %s && %s -r --workdir=%s %s --vcd=%s"):format(
@@ -318,6 +316,7 @@ function M.run_cmd(file)
     q(entity),
     q(vcd)
   )
+
   local gtkwave = vim.fn.exepath("gtkwave")
   if gtkwave ~= "" then
     cmd = cmd .. " && " .. q(gtkwave) .. " " .. q(vcd)
