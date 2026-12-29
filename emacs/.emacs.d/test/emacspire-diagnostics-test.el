@@ -133,14 +133,6 @@
         (should-not (profiler-running-p)))
     (when (profiler-running-p) (profiler-stop))))
 
-;;;; Analytics: argument lists, never shell strings
-
-
-
-
-
-
-
 (ert-deftest emacspire-keys-declares-the-diagnostic-keys ()
   (emacspire-keys-declare-defaults)
   (should (eq 'emacspire-diagnose (lookup-key global-map (kbd "C-c i d"))))

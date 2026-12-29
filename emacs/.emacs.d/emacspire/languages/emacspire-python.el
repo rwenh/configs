@@ -12,6 +12,7 @@
 
 (declare-function run-python "python")
 (defvar python-indent-offset)
+(defvar dap-python-debugger)
 
 (defun emacspire-lang-python-setup ()
   "Python buffer settings: four-space indentation."
@@ -24,6 +25,11 @@
                          "python")))
     (run-python interpreter nil nil)
     (get-buffer "*Python*")))
+
+;; dap-mode defaults to ptvsd, which this configuration does not install.  Set
+;; the debugger when dap-python loads, so a debug session uses debugpy.
+(with-eval-after-load 'dap-python
+  (setq dap-python-debugger 'debugpy))
 
 (emacspire-lang-define "python"
   :files '("\\.pyw?\\'")

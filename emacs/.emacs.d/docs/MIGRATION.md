@@ -25,7 +25,7 @@ information, not a warning. |
 | `emacs-ide-profiler.el` | `lisp/diagnostics/emacspire-profiler.el` | Shipped | Cockpit | A thin layer over the built-in profiler: `C-c i p` starts it, and the same key stops it and shows the report. The old startup-profiling command is not carried over: the timeline (`C-c i t`) already shows where startup time goes. |
 | `emacs-ide-spot-check.el` | `lisp/diagnostics/emacspire-spot-check.el` | Shipped | Opus | Generated from the key registry. Every declared key must be bound to its command, so a package that takes a key over is found. Also checks the modules, the load path, the config, and that `docs/KEYS.md` is current. |
 | `emacs-ide-telemetry.el` | `lisp/kernel/emacspire-telemetry-record.el` (recorder) and `lisp/diagnostics/emacspire-telemetry.el` (viewer) | Shipped | Opus | Local only. One line per start: time, version, duration, mode, and the names of failures. Messages are never recorded, because they can hold paths. The recorder is in the kernel, because it must run at startup; this is the one exception to diagnostics staying off the boot path. The old usage tracking (which commands you ran) is not carried over. |
-| `emacs-ide-analytics.el` | `lisp/tools/emacspire-analytics.el` | Shipped | Opus | Runs tokei or cloc with an argument list, never a shell string. A built-in counter works where neither is installed. Adds commits per author over the last 30 days. |
+| `emacs-ide-analytics.el` | `lisp/tools/emacspire-analytics.el` | Removed | n/a | Runs tokei or cloc with an argument list, never a shell string. A built-in counter works where neither is installed. Adds commits per author over the last 30 days. |
 | `emacs-ide-test.el` | `test/` | Shipped | Opus Magnum | Replaced by ERT suites that run in CI, not at boot. |
 
 ## Library (`lib/`, 6 files)
@@ -54,7 +54,7 @@ information, not a warning. |
 | `completion-snippets.el` | `lisp/completion/emacspire-snippets.el` and `templates/tempel.eld` | Shipped | Opus | tempel replaces yasnippet, so templates are plain text in git. The starter set is small; the rest is yours to add. |
 | `editing-core.el` | `lisp/editing/emacspire-editing.el` | Shipped | Opus | Electric pairing is used only when smartparens is off, so the two never fight. undo-tree and smartparens start with their buffers. |
 | `tools-spelling.el` | `lisp/editing/emacspire-spelling.el` | Shipped | Opus | Flyspell starts only when a checker is installed. The dictionary comes from config. flyspell-correct is not carried over; Flyspell's built-in correction stays. |
-| `tools-lsp.el` | `lisp/tools/emacspire-lsp.el` | Shipped | Opus Magnum | Eglot by default. lsp-mode is one setting away, and both use the C-c e keys. A server starts only for a buffer below the size threshold. Consult-lsp and lsp-treemacs are not carried over. |
+| `tools-lsp.el` | `lisp/tools/emacspire-lsp.el` | Shipped | Opus Magnum | Eglot is the only client: lsp-mode was removed, and the C-c e keys call Eglot. A server starts only for a buffer below the size threshold. Consult-lsp and lsp-treemacs are not carried over. |
 | `tools-git.el` | `lisp/tools/emacspire-git.el` | Shipped | Opus Magnum | Magit loads on demand, through its commands. The gutter follows git.gutter. Forge is not carried over: it is heavy and was rarely used. |
 | `tools-format.el` | `lisp/tools/emacspire-format.el` | Shipped | Opus | One table maps languages to formatters, read from the `formatting` section. Formatters run asynchronously. |
 | `apheleia-langs-patch.el` | merged into `lisp/tools/emacspire-format.el` | Shipped | Opus | The second and third sources of formatter choices are gone. |
@@ -124,7 +124,7 @@ restart. |
 | `completion.backend: company` | removed; Corfu is the only front end |
 | `formatting.show-errors: none` | removed; `errors` or `all` |
 | `editing.meow` | removed; Meow was declared but never used |
-| (none) | `lsp.backend` (`eglot` or `lsp-mode`); `completion.snippets` |
+| (none) | `completion.snippets` (`lsp.backend` was removed: Eglot is the only client) |
 | (none) | `editing.smartparens`, `editing.trim-on-save`, `git.blame` |
 | (none) | `windows.split-width-threshold`, `search.long-line-length` |
 | (none) | `spelling.enable`, `spelling.language` |

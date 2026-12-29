@@ -72,6 +72,18 @@ A failure is recorded in the runtime errors, not raised."
       (unless (emacspire-lang--install-one package)
         (push package failed)))
     (nreverse failed)))
+(defun emacspire-lang-install-all ()
+  "Install the packages of every declared language, enabled or not.
+Return the packages that could not be installed.  `emacspire lock' uses this,
+so the lock holds what the configuration can use, not only what this session
+happened to open."
+  (let (failed)
+    (dolist (entry emacspire-lang--table)
+      (setq failed
+            (append failed
+                    (emacspire-lang--install (plist-get (cdr entry) :packages)))))
+    failed))
+
 (defun emacspire-lang-server-command (servers)
   "Return the first entry of SERVERS whose program is installed, or nil.
 Each entry is a list: the program, then its arguments."

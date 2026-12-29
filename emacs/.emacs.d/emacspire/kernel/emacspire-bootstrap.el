@@ -139,6 +139,24 @@ emacspire still starts, without packages."
              emacspire-bootstrap-branch (or tip "unknown") emacspire-bootstrap-commit
              (if (equal tip emacspire-bootstrap-commit) " (up to date)" ""))))
 
+(defconst emacspire-bootstrap-on-demand-packages
+  '(dap-mode restclient vterm org-roam)
+  "Packages that a tool installs the first time it is used.
+`emacspire lock' installs them too, so the lock covers every package the
+configuration can use.  test/emacspire-lock-test.el checks this list against
+the tools' sources.")
+
+(defun emacspire-bootstrap-install-on-demand ()
+  "Install the packages in `emacspire-bootstrap-on-demand-packages'.
+Return the ones that could not be installed.  A failure is returned, never
+raised, so the caller can report every one of them.  Never signals."
+  (let (failed)
+    (dolist (package emacspire-bootstrap-on-demand-packages)
+      (condition-case nil
+          (straight-use-package package)
+        (error (push package failed))))
+    (nreverse failed)))
+
 (defun emacspire-lock-freeze ()
   "Record the commit of every installed package in `emacspire-lock-file'."
   (interactive)

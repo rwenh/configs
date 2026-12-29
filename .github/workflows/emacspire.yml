@@ -72,14 +72,24 @@ jobs:
         with:
           version: "30.1"
 
-      # Record the commits the configuration actually installed, and fail when the
-      # committed lock differs or is missing.  The new lock is uploaded either way, so
-      # a missing or stale lock can be committed from the artifact.
-      - name: Record the lock and compare it with the committed one
+      # Keep the committed lock, then record it.  `lock' installs every package the
+      # configuration can use first, so the lock does not depend on what one boot saw.
+      - name: Record the lock
         run: |
           set -eu
           if [ -f emacspire.lock.el ]; then cp emacspire.lock.el "$RUNNER_TEMP/committed.lock.el"; fi
           EMACS=emacs ./bin/emacspire lock
+
+      # Refuse a lock with a malformed entry, a credential-like string, or packages
+      # that do not match straight/repos.
+      - name: Check the lock's format, secrets and coverage
+        run: emacs -Q --batch -l scripts/lock-check.el
+
+      # Fail when the committed lock differs or is missing.  The new lock is uploaded
+      # either way, so a missing or stale lock can be committed from the artifact.
+      - name: Compare with the committed lock
+        run: |
+          set -eu
           if [ ! -f "$RUNNER_TEMP/committed.lock.el" ]; then
             echo "emacspire.lock.el is not committed: commit the artifact emacspire-lock."
             exit 1

@@ -103,3 +103,14 @@ are written as they happened, including the failures.
 ### Terraform: still blocked
 
 - The official release host is not reachable from here. Nothing new was run.
+
+## Recalibration pass: lock, debugger and REST
+
+- **Lock covers every package.** The old `lock` recorded only the packages one boot had registered. Measured in a scratch copy with the same installed state: 73 entries. The new `lock` installs every language package and the on-demand packages (dap-mode, restclient, vterm, org-roam) first, then records 110 entries. `bin/emacspire sync` only boots the configuration and installs nothing, so the lock job runs `lock` directly.
+- **Lock check.** `scripts/lock-check.el` refuses a lock whose entries are not (name . 40-character commit) pairs, that repeats a name, that holds a credential-like string (the text is never printed), or whose names differ from the packages in `straight/repos`. Tested on a good lock and four bad ones.
+- **Not yet verified in CI.** Three repositories are on hosts this sandbox cannot reach: `zig-mode` and `git-timemachine` (codeberg.org) and `shrink-path` (gitlab.com). The sandbox run used local stand-in repositories for them, so the lock's contents for those three are not real. CI reaches those hosts, but if one is down the lock job fails by design.
+- **Debugger.** `dap-python` now sets `dap-python-debugger` to debugpy when it loads. Before that, dap-mode 0.8 defaulted to ptvsd, which this configuration never installs. A live session has not been run.
+- **Handshake order, checked against dap-mode 0.8 source.** A raw client against debugpy 1.8.23 reaches a breakpoint stop when it sends `initialize`, then `launch` from the initialize response, then `setBreakpoints` and `configurationDone` after `initialized`. Waiting for `initialized` before `launch` deadlocks, because debugpy sends `initialized` only after `launch`. dap-mode 0.8 sends its requests in the working order, so the order alone does not explain the hang. The remaining suspects are the ptvsd default and the session setup; the next check is dap-mode run in Emacs with the adapter's input and output logged.
+- **REST.** `test/emacspire-rest-test.el` covers the scratch buffer and the missing-package error, so REST is graded Opus.
+- **Gate.** `scripts/check.sh` passes on Emacs 29.3 with 284 tests, none unexpected.
+- **Still open:** a passing CI run and its `emacspire-lock` artifact, the live debug session, and Terraform verification from a machine that can reach the release host.

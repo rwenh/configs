@@ -43,7 +43,13 @@ case "${1:-help}" in
   check)
   exec "$root/scripts/check.sh" ;;
   lock)
-    boot '(emacspire-lock-freeze)' ;;
+    # Install every package first: a lock records only the packages it has seen.
+    boot '(let ((failed (append (emacspire-lang-install-all)
+                                (emacspire-bootstrap-install-on-demand))))
+            (if failed
+                (progn (message "emacspire: not installed, so not locked: %S" failed)
+                       (kill-emacs 1))
+              (emacspire-lock-freeze)))' ;;
   thaw)
     boot '(emacspire-lock-thaw)' ;;
   upgrade)

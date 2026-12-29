@@ -82,7 +82,7 @@ Formatters come from one table, the `formatting` section of `config.yml`. Set th
 - `bin/emacspire sync` installs the packages (it boots once).
 - `bin/emacspire doctor` prints every check, with a fix for each problem. It exits 1 when a check fails.
 - `bin/emacspire check` runs the repository gate.
-- `bin/emacspire lock` records the installed package commits in `emacspire.lock.el`.
+- `bin/emacspire lock` installs every package the configuration can use, then records their commits in `emacspire.lock.el`. `scripts/lock-check.el` checks the result before it is committed.
 - `bin/emacspire thaw` installs exactly the recorded commits.
 - `bin/emacspire upgrade` moves every package to its latest commit and records them. Review the lock diff before committing it.
 
