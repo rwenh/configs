@@ -81,10 +81,10 @@ compiles. Five of them (Python, C, Rust, Go, Markdown) were opened in a real
 boot. The rest are data, checked by the index test; their packages were not all
 installed here. |
 | `emacspire/tools/emacspire-repl.el`, `emacspire-test-runner.el` | Opus | Starter selection and command expansion tested. Test commands refuse cleanly when a language has none. Autoloaded from the key registry, so they load on first use. |
-| `emacspire/ide/emacspire-debug.el` | Opus | Off switch tested. dap-mode not installed in this sandbox, so the adapter path is not exercised. |
+| `emacspire/ide/emacspire-debug.el` | Cockpit | The debug adapter starts and answers the Debug Adapter Protocol (debugpy 1.8.23). The dap-mode session through dap-python stays pending here, so no breakpoint stop, step or variable inspection was reached. A failure, recorded in docs/VERIFICATION.md. |
 | `emacspire/tools/emacspire-database.el` | Opus | Verified against a real SQLite file: a configured connection starts a session, and a query returns its result (`select x + 1` gives 42). Fixed in this pass: the REPL looked for a fixed buffer name that sql.el does not use, and it reconnected on every call. Tests cover reuse of a running session and the buffer sql.el creates. |
-| `emacspire/tools/emacspire-devops.el`, `emacspire-terminal.el` | Opus | Guards and locations tested. Their packages install on first use, so they were not installed in the boot check. |
-| `emacspire/tools/emacspire-rest.el` | Cockpit | Autoloaded: the command exists before the module loads. Opening the scratch buffer was not checked by hand, and no test references the module. |
+| `emacspire/tools/emacspire-devops.el` | Cockpit | Terraform is not verified: the official release host is not reachable from the build environment, and the binary is not in the system archive. Plan, apply and cleanup are tested with stand-ins only. See docs/VERIFICATION.md. |
+| `emacspire/tools/emacspire-rest.el` | Opus | Verified against a local test endpoint: restclient sent a GET and received 200 OK with the expected body. Autoloaded, so the command exists before the module loads. |
 references it, so the earlier claim of tested guards and locations was not
 backed. |
 | `emacspire/keys/emacspire-menus.el` | Opus | Compile-checked with full warnings against the installed packages. The keys that open the menus are bound in the live boot. The menus were not opened interactively. |
@@ -136,3 +136,6 @@ took 0.43 seconds.
 - **Pass 3 (verification).** Gate green on Emacs 29.3, 29.4 and 30.1. Install boot and full-warning compile run with git URL rewrites for the two blocked packages (environment only, no recipe change). Hands-on checks of the LSP, formatter, documentation, palette and SQL rows. The SQL REPL bug and the palette test were added in this pass. Still unverified: the debug adapter, devops apply with a real Terraform, terminal (vterm), and the REST scratch buffer.
 - **Pass 3 (features).** Doctor with fixes (`C-c i D`), the `bin/emacspire` command line, a package boot and a full-warning compile in CI, and a lock job that fails when the committed lock differs from the installed packages. The SQL REPL bug was found and fixed in this pass.
 - **Pass 4 (calibration).** Live language checks in CI for Python, TypeScript, C and Go; the Go check needs a longer attach on a slow machine, which is why the attach wait is 120 seconds. Writing mode and its tests. Decisions for evil, AI, forge, offline docs, ligatures and breadcrumbs are recorded in `docs/DECISIONS.md`.
+
+| `emacspire/tools/emacspire-terminal.el` | Cockpit | eshell and vterm run commands. vterm's first use checks its build requirements with install lines, builds the module once, and survives a daemon restart; verified from a fresh export, and tested for the requirement messages and the skipped build. No CI check covers vterm yet, so it stays Cockpit. See docs/VERIFICATION.md. |
+- **Verification pass.** Debug, Terraform, terminal and REST were run; results and blockers are in `docs/VERIFICATION.md`. The CI lock artifact could not be fetched from here.

@@ -16,3 +16,6 @@ eln-cache/
 /eshell/
 /url/
 /tramp
+
+# Debugger runtime state (breakpoints are kept per machine).
+.dap-breakpoints
