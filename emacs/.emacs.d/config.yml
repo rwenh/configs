@@ -202,7 +202,6 @@ security:
   network-security-level: high
   auth-sources:
     - ~/.authinfo.gpg
-    - ~/.netrc
 
 telemetry:
   enabled: true

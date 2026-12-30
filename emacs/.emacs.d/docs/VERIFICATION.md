@@ -114,3 +114,11 @@ are written as they happened, including the failures.
 - **REST.** `test/emacspire-rest-test.el` covers the scratch buffer and the missing-package error, so REST is graded Opus.
 - **Gate.** `scripts/check.sh` passes on Emacs 29.3 with 284 tests, none unexpected.
 - **Still open:** a passing CI run and its `emacspire-lock` artifact, the live debug session, and Terraform verification from a machine that can reach the release host.
+
+## Audit pass, 2026-12-30
+
+- **Gate, Emacs 29.3 (Ubuntu 24.04 package).** `scripts/check.sh` passes: 308 tests, 305 as expected, 0 unexpected, 3 skipped, safe-mode boot and KEYS.md current.
+- **Degraded boot, git hidden from PATH.** No module errors, packages not ready, menus and terminal not loaded at startup, research and devops loaded, and keys such as `C-c t v` and `C-c f g` bound through autoloads.
+- **Package boot.** The first boot installs 66 repositories. The second reaches Lisp init in 0.48 seconds. Two modules did not load, because gitlab.com and codeberg.org do not resolve from this sandbox. CI can reach them.
+- **Not run here:** Emacs 29.4 and 30.1 (CI runs them), the language servers and formatters live (CI runs them), Terraform, debugpy and a breakpoint session, and any real `.envrc`.
+- **CI pins.** The language tools in the workflow are pinned to typescript-language-server 6.1.0, typescript 5.9.3, prettier 3.10.3, python-lsp-server 1.15.0 and black 26.12.0. Each was at least two weeks old on 2026-12-30.

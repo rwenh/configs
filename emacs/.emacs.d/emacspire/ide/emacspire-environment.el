@@ -6,6 +6,9 @@
 ;; read by direnv.  envrc loads them into each buffer of the project, so run and test
 ;; commands see the same tools a shell does.  It needs the direnv program; without it,
 ;; envrc does nothing and says so.  Turn it off with project.direnv.
+;;
+;; The package is loaded at startup, not on first use: envrc-global-mode must be on
+;; before the first file opens, including files named on the command line.
 
 ;;; Code:
 

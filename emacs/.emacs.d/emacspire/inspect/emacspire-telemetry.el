@@ -4,7 +4,7 @@
 
 ;; Shows what the local boot log holds: how many starts were recorded, how long
 ;; they took, and which failures came up most.  The log is written by
-;; lisp/kernel/emacspire-telemetry-record.el.  Nothing here reads the network.
+;; emacspire/kernel/emacspire-telemetry-record.el.  Nothing here reads the network.
 
 ;;; Code:
 

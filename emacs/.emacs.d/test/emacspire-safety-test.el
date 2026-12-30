@@ -67,6 +67,65 @@
       (emacspire-config-load (expand-file-name "config.yml" emacspire-test-root))
       (emacspire-safety-apply))))
 
+(defun emacspire-safety-test--line (regexp)
+  "Return the audit item whose text matches REGEXP."
+  (cl-find-if (lambda (r) (string-match-p regexp (cdr r))) (emacspire-safety-audit)))
+
+(ert-deftest emacspire-safety-tls-off-is-a-failure ()
+  (let ((gnutls-verify-error nil))
+    (should (eq 'fail (car (emacspire-safety-test--line "certificate verification is OFF"))))))
+
+(ert-deftest emacspire-safety-plaintext-source-is-a-warning-even-beside-an-encrypted-one ()
+  (let ((auth-sources '("~/.authinfo.gpg" "~/.netrc")))
+    (let ((item (emacspire-safety-test--line "plaintext credential source")))
+      (should (eq 'warn (car item)))
+      (should (string-match-p "\\.netrc" (cdr item))))))
+
+(ert-deftest emacspire-safety-encrypted-only-sources-are-ok ()
+  (let ((auth-sources '("~/.authinfo.gpg")))
+    (should (eq 'ok (car (emacspire-safety-test--line "no plaintext credential source"))))))
+
+(ert-deftest emacspire-safety-missing-lock-is-a-warning-and-a-present-lock-is-ok ()
+  (let* ((dir (file-name-as-directory (emacspire-test-temp-dir)))
+         (user-emacs-directory dir))
+    (should (eq 'warn (car (emacspire-safety-test--line "no emacspire.lock.el"))))
+    (with-temp-file (expand-file-name "emacspire.lock.el" dir)
+      (insert ";; lock\n"))
+    (should (eq 'ok (car (emacspire-safety-test--line "pinned by emacspire.lock.el"))))))
+
+(ert-deftest emacspire-safety-weak-prime-size-is-a-failure-and-2048-a-warning ()
+  (let ((gnutls-min-prime-bits 1024))
+    (should (eq 'fail (car (emacspire-safety-test--line "only 1024 bits")))))
+  (let ((gnutls-min-prime-bits 2048))
+    (should (eq 'warn (car (emacspire-safety-test--line "2048 bits; 3072")))))
+  (let ((gnutls-min-prime-bits 3072))
+    (should (eq 'ok (car (emacspire-safety-test--line "minimum prime size is 3072 bits"))))))
+
+(ert-deftest emacspire-safety-missing-git-is-a-failure ()
+  (cl-letf (((symbol-function 'executable-find)
+             (lambda (program &rest _) (unless (equal program "git") "/usr/bin/x"))))
+    (should (eq 'fail (car (emacspire-safety-test--line "git is missing"))))))
+
+(ert-deftest emacspire-safety-no-encrypted-source-and-no-gpg-are-warnings ()
+  (let ((auth-sources nil))
+    (should (eq 'warn (car (emacspire-safety-test--line "no encrypted credential file")))))
+  (cl-letf (((symbol-function 'executable-find)
+             (lambda (program &rest _) (unless (equal program "gpg") "/usr/bin/x"))))
+    (should (eq 'warn (car (emacspire-safety-test--line "gpg was not found"))))))
+
+(ert-deftest emacspire-safety-custom-settings-written-into-init-is-a-warning ()
+  (let ((custom-file user-init-file))
+    (should (eq 'warn (car (emacspire-safety-test--line "written into init.el"))))))
+
+(ert-deftest emacspire-safety-tls-state-unknown-without-gnutls-is-a-warning ()
+  "When gnutls is not loaded the audit says so, rather than claiming TLS is checked."
+  (let ((saved (and (boundp 'gnutls-verify-error) (symbol-value 'gnutls-verify-error))))
+    (unwind-protect
+        (progn
+          (makunbound 'gnutls-verify-error)
+          (should (eq 'warn (car (emacspire-safety-test--line "gnutls is not loaded")))))
+      (set 'gnutls-verify-error saved))))
+
 (ert-deftest emacspire-health-runs-registered-checks-in-order ()
   (let ((emacspire-health--checks nil))
     (emacspire-health-register "always-ok" (lambda () (cons 'ok "fine")))

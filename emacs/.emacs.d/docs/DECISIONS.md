@@ -45,5 +45,15 @@ left to a choice. A decision here is the default that stands until someone chang
 
 - Collapsing the five pair wrappers into one command. Changing it would change key
   bindings, so it waits for a decision on the key layout.
-- Moving the config schema out of `config.el`. Safe but large; it is the next refactor
+- Moving the config schema out of `emacspire-config.el`. Safe but large; it is the next refactor
   when the schema grows.
+
+## Decided in the 2026-12-30 audit
+
+- **Plaintext `~/.netrc` is no longer a default credential source.** It is read whenever it exists, so the shipped setting now lists only `~/.authinfo.gpg`. Add `~/.netrc` yourself if you rely on it; the security audit warns while it is listed.
+- **Saved Terraform plans live in `var/devops/`.** They are removed when the apply ends, when it is declined or quit, at exit, and by a sweep at the next start.
+
+## Open after the audit
+
+- **Native-comp job cap.** The default (`performance.native-comp-jobs: 0`) is capped at four. An explicit number in config.yml is used as given. Decide whether the cap should apply to explicit values too.
+- **Commit `emacspire.lock.el`** from the CI artifact. Until then packages follow git HEAD, and the bootstrap stays Opus.

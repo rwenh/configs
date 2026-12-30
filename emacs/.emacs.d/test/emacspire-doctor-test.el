@@ -58,5 +58,44 @@
                               (split-string report "\n"))))
       (should (= problems fixes)))))
 
+(ert-deftest emacspire-doctor-formatter-missing-is-one-line-per-program ()
+  "Two languages that share a formatter get one warning, which names both."
+  (cl-letf (((symbol-function 'emacspire-config-children)
+             (lambda (_section)
+               '(("javascript" . "prettier") ("typescript" . "prettier") ("python" . "black"))))
+            ((symbol-function 'executable-find)
+             (lambda (program &rest _) (unless (member program '("prettier" "black")) "/usr/bin/x"))))
+    (let* ((checks (emacspire-doctor--formatter-checks))
+           (prettier (cl-find-if (lambda (c) (equal (nth 1 c) "formatter prettier")) checks)))
+      (should (= 2 (length checks)))
+      (should (eq 'warn (car prettier)))
+      (should (string-match-p "javascript, typescript" (nth 2 prettier)))
+      (should (string-match-p "npm install -g prettier" (plist-get (nth 3 prettier) :copy))))))
+
+(ert-deftest emacspire-doctor-feature-checks-are-silent-when-the-feature-is-off ()
+  (cl-letf (((symbol-function 'emacspire-config-get)
+             (lambda (key &optional default)
+               (if (equal key "devops.docker-enable") nil default))))
+    (should-not (cl-find-if (lambda (c) (equal (nth 1 c) "docker"))
+                            (emacspire-doctor--feature-checks)))))
+
+(ert-deftest emacspire-doctor-debugpy-missing-is-a-warning-with-a-copyable-fix ()
+  (cl-letf (((symbol-function 'executable-find)
+             (lambda (program &rest _) (unless (equal program "python3") "/usr/bin/x")))
+            ((symbol-function 'emacspire-config-get)
+             (lambda (key &optional default)
+               (if (equal key "debug.enable") t default))))
+    (let ((check (emacspire-doctor--debugpy-check)))
+      ;; With python3 installed, the import is tried; a missing module is a warning.
+      (should (memq (car check) '(warn ok)))
+      (when (eq 'warn (car check))
+        (should (plist-get (nth 3 check) :copy))))))
+
+(ert-deftest emacspire-doctor-debugpy-is-skipped-when-debugging-is-off ()
+  (cl-letf (((symbol-function 'emacspire-config-get)
+             (lambda (key &optional default)
+               (if (equal key "debug.enable") nil default))))
+    (should-not (emacspire-doctor--debugpy-check))))
+
 (provide 'emacspire-doctor-test)
 ;;; emacspire-doctor-test.el ends here

@@ -211,6 +211,11 @@ the language-server module is not loaded.  A test keeps them equal.")
 (autoload 'emacspire-test-at-point "emacspire-test-runner" nil t)
 (autoload 'emacspire-test-file "emacspire-test-runner" nil t)
 (autoload 'emacspire-test-project "emacspire-test-runner" nil t)
+(autoload 'emacspire-terminal-vterm "emacspire-terminal" nil t)
+(autoload 'emacspire-terminal-eshell "emacspire-terminal" nil t)
+(autoload 'emacspire-menu-window "emacspire-menus" nil t)
+(autoload 'emacspire-menu-text-scale "emacspire-menus" nil t)
+(autoload 'emacspire-menu-inspect "emacspire-menus" nil t)
 
 (defun emacspire-keys--lsp (action)
   "Return the Eglot command for ACTION."

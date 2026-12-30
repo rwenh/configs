@@ -7,6 +7,9 @@
 ;; lines and TODO markers in a buffer.  Notes are org-roam notes in a roam folder
 ;; inside the active Org root, installed the first time a note command runs.
 ;; This file was the search and notes modules, merged.
+;;
+;; It loads at startup on purpose: it registers the notes health check, which has
+;; to appear in the first health report, not only after a note command runs.
 
 ;;; Code:
 
@@ -15,10 +18,6 @@
 (require 'emacspire-project)
 (require 'emacspire-org)
 (require 'emacspire-health)
-
-(require 'cl-lib)
-(require 'emacspire-config)
-(require 'emacspire-project)
 
 (defvar isearch-other-end)
 (declare-function consult-ripgrep "consult")
@@ -66,10 +65,6 @@
                     " ")
          'grep-mode)))
      (t (user-error "Install ripgrep (rg), or the consult package")))))
-
-(require 'emacspire-config)
-(require 'emacspire-org)
-(require 'emacspire-health)
 
 (defvar emacspire-packages-ready)
 (defvar org-roam-directory)

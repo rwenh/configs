@@ -24,7 +24,9 @@
       (with-temp-buffer
         (insert-file-contents file)
         (goto-char (point-min))
-        (while (re-search-forward "(straight-use-package '\\([^ ()\n]+\\))" nil t)
+        ;; Two ways a tool installs a package by name: a direct
+        ;; `straight-use-package' call, and the devops helper that wraps it.
+        (while (re-search-forward "(\\(?:straight-use-package\\|emacspire-devops--ensure\\) '\\([^ ()\n]+\\))" nil t)
           (push (intern (match-string 1)) names))))
     (delete-dups names)))
 
@@ -41,7 +43,9 @@
              (lambda (package)
                (when (memq package '(dap-mode restclient))
                  (error "clone failed")))))
-    (should (equal (emacspire-bootstrap-install-on-demand) '(dap-mode restclient)))))
+    (should (equal (cl-letf (((symbol-function 'message) #'ignore))
+                     (emacspire-bootstrap-install-on-demand))
+                   '(dap-mode restclient)))))
 
 (ert-deftest emacspire-lock-install-on-demand-returns-nil-when-all-install ()
   (cl-letf (((symbol-function 'straight-use-package) (lambda (_package) t)))

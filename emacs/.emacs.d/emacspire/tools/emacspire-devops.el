@@ -10,6 +10,10 @@
 ;; they are used.  Terraform runs through `compile', from the project root.
 ;; Anything that changes real infrastructure, or deletes Docker data, asks first.
 ;; Each feature is switched by a devops.* setting.
+;;
+;; A saved plan can hold secret values, so it is written under var/devops/, never
+;; into a project folder.  It is removed when the apply ends, when the apply is
+;; declined or quit, at exit, and at the next start if a crash left one behind.
 
 ;;; Code:
 
@@ -72,8 +76,29 @@
   (interactive)
   (emacspire-devops--terraform "terraform validate"))
 
-(defconst emacspire-devops--plan-file "emacspire.tfplan"
-  "Name of the saved Terraform plan, written in the project root.")
+(defconst emacspire-devops--plan-name "pending.tfplan"
+  "File name of the saved Terraform plan.")
+
+(defun emacspire-devops--plan-directory ()
+  "Return the folder under var/ that holds saved Terraform plans."
+  (expand-file-name "devops/" emacspire-var-directory))
+
+(defun emacspire-devops--new-plan-path ()
+  "Return the absolute path of the plan the next plan step writes."
+  (expand-file-name emacspire-devops--plan-name (emacspire-devops--plan-directory)))
+
+(defun emacspire-devops--sweep-stale-plans ()
+  "Delete plans left by an earlier session that did not finish cleanly.
+A plan is normally removed at exit, when declined, and after an apply, so a
+plan still here came from a crash.  A second Emacs that starts while one plan
+is pending removes it too; its apply then fails safely, because Terraform
+refuses a missing plan file.  Never signals."
+  (emacspire-guard "terraform plan sweep"
+    (let ((dir (emacspire-devops--plan-directory)))
+      (when (file-directory-p dir)
+        (dolist (file (directory-files dir t "\\.tfplan\\'" t))
+          (emacspire-guard "terraform plan sweep"
+            (delete-file file)))))))
 
 (defvar emacspire-devops--plan-path nil
   "Absolute path of the plan this module wrote and has not yet removed.")
@@ -95,13 +120,19 @@ Remember its buffer, so `emacspire-devops--on-finish' can tell the step."
     (setq emacspire-devops--plan-path nil)))
 
 (defun emacspire-devops--confirm-apply ()
-  "Ask whether to apply the plan that has just finished, and apply it when yes."
-  (if (yes-or-no-p "Apply the plan shown in the plan buffer?  This changes real infrastructure. ")
-      (emacspire-devops--start
-       'apply (format "terraform apply -input=false %s"
-                      (shell-quote-argument emacspire-devops--plan-file)))
-    (emacspire-devops--discard-plan)
-    (message "emacspire: apply cancelled; the plan was discarded")))
+  "Ask whether to apply the plan that has just finished, and apply it when yes.
+Declining, or quitting at the question, discards the plan.  The plan is kept
+only when the apply has started, because its step then removes the file."
+  (let ((started nil))
+    (unwind-protect
+        (when (yes-or-no-p "Apply the plan shown in the plan buffer?  This changes real infrastructure. ")
+          (emacspire-devops--start
+           'apply (format "terraform apply -input=false %s"
+                          (shell-quote-argument emacspire-devops--plan-path)))
+          (setq started t))
+      (unless started
+        (emacspire-devops--discard-plan)
+        (message "emacspire: apply cancelled; the plan was discarded")))))
 
 (defun emacspire-devops--on-finish (buffer status)
   "Carry on with a Terraform step this module started, once BUFFER has finished.
@@ -126,6 +157,7 @@ An apply always removes the plan file, whatever its outcome."
 
 (add-hook 'compilation-finish-functions #'emacspire-devops--on-finish)
 (add-hook 'kill-emacs-hook #'emacspire-devops--on-exit)
+(emacspire-devops--sweep-stale-plans)
 
 (defun emacspire-devops-terraform-apply ()
   "Plan into a file, show the plan, and apply that exact file on confirmation.
@@ -135,12 +167,12 @@ or is refused leaves no file behind; the saved plan is removed once the
 apply ends."
   (interactive)
   (emacspire-devops--require-setting "devops.terraform-enable")
-  (setq emacspire-devops--plan-path
-        (expand-file-name emacspire-devops--plan-file
-                          (or (emacspire-project-root) default-directory)))
-  (emacspire-devops--start
-   'plan (format "terraform plan -input=false -out=%s"
-                 (shell-quote-argument emacspire-devops--plan-file))))
+  (let ((path (emacspire-devops--new-plan-path)))
+    (make-directory (file-name-directory path) t)
+    (setq emacspire-devops--plan-path path)
+    (emacspire-devops--start
+     'plan (format "terraform plan -input=false -out=%s"
+                   (shell-quote-argument path)))))
 
 (provide 'emacspire-devops)
 ;;; emacspire-devops.el ends here

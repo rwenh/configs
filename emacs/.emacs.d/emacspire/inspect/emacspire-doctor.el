@@ -19,6 +19,7 @@
 (require 'emacspire-recovery)
 (require 'emacspire-treesit)
 (require 'emacspire-lang-registry)
+(require 'emacspire-format-table)
 
 (defconst emacspire-doctor--install-hints
   '(("git" :apt "sudo apt install git" :brew "brew install git"
@@ -38,7 +39,21 @@
     ("vscode-html-language-server" :npm "npm install -g vscode-langservers-extracted")
     ("sqls" :go "go install github.com/sqls-server/sqls@latest")
     ("aspell" :apt "sudo apt install aspell aspell-en" :brew "brew install aspell")
-    ("hunspell" :apt "sudo apt install hunspell hunspell-en-us" :brew "brew install hunspell"))
+    ("hunspell" :apt "sudo apt install hunspell hunspell-en-us" :brew "brew install hunspell")
+    ("python3" :apt "sudo apt install python3" :brew "brew install python")
+    ("debugpy" :apt "sudo apt install python3-debugpy" :pip "pip install debugpy")
+    ("ruff" :pipx "pipx install ruff" :brew "brew install ruff")
+    ("prettier" :npm "npm install -g prettier")
+    ("rustfmt" :rustup "rustup component add rustfmt")
+    ("gofmt" :apt "sudo apt install golang-go" :brew "brew install go")
+    ("clang-format" :apt "sudo apt install clang-format" :brew "brew install clang-format")
+    ("shfmt" :apt "sudo apt install shfmt" :brew "brew install shfmt")
+    ("stylua" :cargo "cargo install stylua" :brew "brew install stylua")
+    ("docker" :apt "sudo apt install docker.io" :brew "brew install --cask docker")
+    ("terraform" :brew "brew install terraform"
+     :apt "see https://developer.hashicorp.com/terraform/install")
+    ("kubectl" :apt "sudo snap install kubectl --classic" :brew "brew install kubectl")
+    ("direnv" :apt "sudo apt install direnv" :brew "brew install direnv"))
   "Install commands by tool name, keyed by the package manager that provides them.
 These are shown and copied, never run.")
 
@@ -78,16 +93,68 @@ gets a plain instruction."
                 (list status name message (emacspire-doctor--health-fix name)))))
           (emacspire-health-run)))
 
+(defun emacspire-doctor--program-check (program reason)
+  "Return the check for PROGRAM, which is needed for REASON."
+  (if (executable-find program)
+      (list 'ok program (format "found, for %s" reason) nil)
+    (list 'warn program (format "not found: needed for %s" reason)
+          (list :copy (emacspire-doctor--install-line program)))))
+
 (defun emacspire-doctor--tool-checks ()
   "Check the outside programs the configuration uses."
-  (mapcar (lambda (entry)
-            (pcase-let ((`(,tool ,reason) entry))
-              (if (executable-find tool)
-                  (list 'ok tool (format "found, for %s" reason) nil)
-                (list 'warn tool (format "not found: needed for %s" reason)
-                      (list :copy (emacspire-doctor--install-line tool))))))
+  (mapcar (lambda (entry) (apply #'emacspire-doctor--program-check entry))
           '(("rg" "project search")
-            ("sqlite3" "SQL connections to sqlite files"))))
+            ("sqlite3" "SQL connections, notes and offline docs"))))
+
+(defun emacspire-doctor--feature-checks ()
+  "Check the programs that the features switched on in config.yml need.
+A feature that is off needs nothing, so it gets no line."
+  (delq nil
+        (list
+         (and (emacspire-config-get "devops.docker-enable" t)
+              (emacspire-doctor--program-check "docker" "Docker commands"))
+         (and (emacspire-config-get "devops.terraform-enable" t)
+              (emacspire-doctor--program-check "terraform" "Terraform commands"))
+         (and (emacspire-config-get "devops.kubernetes-enable" nil)
+              (emacspire-doctor--program-check "kubectl" "Kubernetes commands"))
+         (and (emacspire-config-get "project.direnv" t)
+              (emacspire-doctor--program-check "direnv" "per-project environments")))))
+
+(defun emacspire-doctor--formatter-checks ()
+  "Check each formatter program that the formatting section names.
+A program shared by several languages gets one line that names them all."
+  (let (groups)
+    (dolist (pair (emacspire-format-configured (emacspire-config-children "formatting")))
+      (let* ((program (emacspire-format-program (cdr pair)))
+             (entry (assoc program groups)))
+        (if entry
+            (setcdr entry (append (cdr entry) (list (car pair))))
+          (push (list program (car pair)) groups))))
+    (mapcar (lambda (group)
+              (let ((program (car group))
+                    (languages (mapconcat #'identity (cdr group) ", ")))
+                (if (executable-find program)
+                    (list 'ok (format "formatter %s" program)
+                          (format "found, for %s" languages) nil)
+                  (list 'warn (format "formatter %s" program)
+                        (format "not found: %s formats %s" program languages)
+                        (list :copy (emacspire-doctor--install-line program))))))
+            (nreverse groups))))
+
+(defun emacspire-doctor--debugpy-check ()
+  "Check that python3 can import debugpy, the adapter Python debugging uses.
+Nothing is checked when debugging or Python is off."
+  (cond
+   ((not (and (emacspire-config-get "debug.enable" t)
+              (emacspire-lang-enabled-p "python")))
+    nil)
+   ((not (executable-find "python3"))
+    (list 'warn "debugpy" "python3 is not installed: Python debugging needs it"
+          (list :copy (emacspire-doctor--install-line "python3"))))
+   ((eql 0 (call-process "python3" nil nil nil "-c" "import debugpy"))
+    (list 'ok "debugpy" "importable by python3, for Python debugging" nil))
+   (t (list 'warn "debugpy" "not importable by python3: Python debugging needs it"
+            (list :copy (emacspire-doctor--install-line "debugpy"))))))
 
 (defun emacspire-doctor--server-checks ()
   "One warning for each active language whose language server is not installed."
@@ -135,6 +202,9 @@ gets a plain instruction."
   "Return every doctor check, in the order the report shows them."
   (append (emacspire-doctor--health-checks)
           (emacspire-doctor--tool-checks)
+          (emacspire-doctor--feature-checks)
+          (emacspire-doctor--formatter-checks)
+          (delq nil (list (emacspire-doctor--debugpy-check)))
           (emacspire-doctor--server-checks)
           (emacspire-doctor--grammar-checks)
           (emacspire-doctor--conflict-checks)

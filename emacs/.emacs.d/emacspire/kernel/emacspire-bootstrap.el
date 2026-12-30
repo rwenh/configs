@@ -140,7 +140,7 @@ emacspire still starts, without packages."
              (if (equal tip emacspire-bootstrap-commit) " (up to date)" ""))))
 
 (defconst emacspire-bootstrap-on-demand-packages
-  '(dap-mode restclient vterm org-roam)
+  '(dap-mode restclient vterm org-roam docker kubel)
   "Packages that a tool installs the first time it is used.
 `emacspire lock' installs them too, so the lock covers every package the
 configuration can use.  test/emacspire-lock-test.el checks this list against
@@ -152,9 +152,13 @@ Return the ones that could not be installed.  A failure is returned, never
 raised, so the caller can report every one of them.  Never signals."
   (let (failed)
     (dolist (package emacspire-bootstrap-on-demand-packages)
-      (condition-case nil
+      (condition-case err
           (straight-use-package package)
-        (error (push package failed))))
+        (error
+         ;; The reason is kept in the message, so a failed install is not silent.
+         (message "emacspire: could not install %s: %s"
+                  package (error-message-string err))
+         (push package failed))))
     (nreverse failed)))
 
 (defun emacspire-lock-freeze ()

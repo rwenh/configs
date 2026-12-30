@@ -7,7 +7,7 @@
 ;; for it, and run the command.  This file holds the table of declared languages
 ;; and their status, and the queries and command builders that read them.  It
 ;; needs no package, so it sits below the tools layer.  The registry in
-;; lisp/lang/ declares languages into this table and installs their packages.
+;; emacspire/languages/ declares languages into this table and installs their packages.
 
 ;;; Code:
 

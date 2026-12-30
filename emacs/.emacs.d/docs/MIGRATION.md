@@ -1,5 +1,7 @@
 # Migration from the previous configuration (v3.5)
 
+Paths in the `lisp/` columns are the layout of the previous configuration. The current layout is `emacspire/`, with one folder per area (see ARCHITECTURE.md). Rows marked as merged point to the file that now holds the code.
+
 Every file of the previous configuration appears below, with where it goes, its status, its target grade, and the decision that governs it. Status values: **Shipped** (in this tree, tested, and booted with its packages), Every batch is now shipped. A file is never deleted without a row here saying why.
 
 ## Top level
@@ -22,7 +24,7 @@ information, not a warning. |
 | `emacs-ide-package.el` | `lisp/kernel/emacspire-kernel.el` | Shipped | Opus | Load times recorded by the loader. Shown by `C-c i t`. |
 | `emacs-ide-recovery.el` | `lisp/kernel/emacspire-recovery.el` | Shipped | Opus Magnum | Crash counter and a last-known-good config. Restore is one command, and the health check reports crash loops. |
 | `emacs-ide-diagnose.el` | `lisp/diagnostics/emacspire-diagnose.el` | Shipped | Opus | One report: environment, start timeline, health, security, keys, languages, memory, problems and runtime errors. The home folder is shown as `~`, so a saved report can go into a bug report. The garbage-collection threshold is shown, not asserted. |
-| `emacs-ide-profiler.el` | `lisp/diagnostics/emacspire-profiler.el` | Shipped | Cockpit | A thin layer over the built-in profiler: `C-c i p` starts it, and the same key stops it and shows the report. The old startup-profiling command is not carried over: the timeline (`C-c i t`) already shows where startup time goes. |
+| `emacs-ide-profiler.el` | merged into `emacspire/inspect/emacspire-diagnose.el` | Shipped | Cockpit | A thin layer over the built-in profiler: `C-c i p` starts it, and the same key stops it and shows the report. The old startup-profiling command is not carried over: the timeline (`C-c i t`) already shows where startup time goes. |
 | `emacs-ide-spot-check.el` | `lisp/diagnostics/emacspire-spot-check.el` | Shipped | Opus | Generated from the key registry. Every declared key must be bound to its command, so a package that takes a key over is found. Also checks the modules, the load path, the config, and that `docs/KEYS.md` is current. |
 | `emacs-ide-telemetry.el` | `lisp/kernel/emacspire-telemetry-record.el` (recorder) and `lisp/diagnostics/emacspire-telemetry.el` (viewer) | Shipped | Opus | Local only. One line per start: time, version, duration, mode, and the names of failures. Messages are never recorded, because they can hold paths. The recorder is in the kernel, because it must run at startup; this is the one exception to diagnostics staying off the boot path. The old usage tracking (which commands you ran) is not carried over. |
 | `emacs-ide-analytics.el` | `lisp/tools/emacspire-analytics.el` | Removed | n/a | Runs tokei or cloc with an argument list, never a shell string. A built-in counter works where neither is installed. Adds commits per author over the last 30 days. |
@@ -213,4 +215,3 @@ Moves that did not change behaviour were made with `git mv`, so their history is
 - **Decided by you:** evil mode, the AI assistant and ligatures are not built. Breadcrumbs and offline documentation are built.
 - **Breadcrumbs.** The breadcrumb package shows the path to the symbol at point in the header line (`ui.breadcrumbs`). Verified on a Python file: the header reads the class and the method.
 - **Offline documentation.** dash-docs searches the docsets named in `docs.docsets` (`C-c H s`); `C-c H i` installs one, which needs the network once. The docset host is not reachable from the build environment, so the download itself is unverified here.
-

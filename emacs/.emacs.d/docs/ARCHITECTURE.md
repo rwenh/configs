@@ -11,7 +11,7 @@
 ├── emacspire/
 │   ├── kernel/            the spine: loader, config, security, recovery, health, bootstrap, boot log
 │   ├── core/              built-in helpers and defaults: project root, text, files, windows,
-│   │                      registers, the language table, the editing defaults
+│   │                      registers, the language table, the formatter table, the editing defaults
 │   ├── ui/                look and feel: font, theme, modeline, dashboard, workspace
 │   ├── editing/           editing packages (undo-tree, smartparens, avy and the rest), pairs, spelling
 │   ├── completion/        minibuffer and in-buffer completion, snippets (tempel)
@@ -82,7 +82,7 @@ Environments: `environment: auto` selects an environment by matching whole words
 
 ## Package model
 
-- **Pinned.** straight.el is cloned at a commit listed in `emacspire-bootstrap.el`. The checkout is verified to match before it is loaded. Nothing is evaluated from the network.
+- **Pinned.** straight.el is cloned at a commit listed in `emacspire-bootstrap.el`. The checkout is verified to match before it is loaded. Packages are not pinned until `emacspire.lock.el` is committed: until then they follow git HEAD, and the security audit warns about it.
 - **Lazy by default.** `use-package-always-defer` is on. A package that must run at startup says so with `:demand t`. Everything else starts on first use.
 - **Locked.** `M-x emacspire-lock-freeze` writes `emacspire.lock.el`.  No lock file is committed yet:
   generate it on a machine with network access, then commit it. `M-x
@@ -117,7 +117,7 @@ There are three layers, and each is visible.
 Each language is one `emacspire-lang-define` call. The registry gives every language the same behaviour: `C-c x` keys in its buffers, a run command, a REPL, test commands, a debug provider, a language server through Eglot, and tree-sitter modes wherever their grammar is installed. The language's classic mode is used when its grammar is missing, so a missing grammar never leaves a buffer without highlighting.
 11. Self-inspection (`inspect/`) stays off the boot path. Its commands load on first use, through `autoload` declarations in the key file. The one exception is the boot-log recorder, `emacspire/kernel/emacspire-telemetry-record.el`, which must run at startup, so it sits in the kernel as a small file. Nothing in `inspect/` writes outside `var/`.
 
-13. A tool that does no work at load time is autoloaded from the key registry, so it loads on first use. A module with load-time work stays on the boot path, and says why in its header. Two examples: `org` applies its settings whenever Org loads, so it cannot wait for an Org command; `devops` runs an exit hook that must run in every session.
+13. A tool that does no work at load time is autoloaded from the key registry, so it loads on first use. A module with load-time work stays on the boot path, and says why in its header. Three examples: `org` applies its settings whenever Org loads, so it cannot wait for an Org command; `devops` runs an exit hook that must run in every session; `research` registers its notes health check at load, so the first health report includes it.
 
 12. The layer rules in the table above are checked by `test/emacspire-architecture-test.el`, which reads every `require` line. The one exception is the language registry: every language file requires `emacspire-lang-registry`, because each language is declared through it. Languages do not require one another, and the read side of the registry (`emacspire-lang-core`, in `core/`) is what tools use, so tools never depend on `languages/`.
 

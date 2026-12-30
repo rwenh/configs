@@ -6,7 +6,8 @@
 ;; modes, rainbow delimiters and indent guides start in programming buffers,
 ;; and which-key shows key hints after a prefix.  Changing a key and reloading
 ;; Pulsar, beacon and which-key follow a config.yml reload.  Rainbow delimiters
-;; and indent guides are read at startup only.
+;; and indent guides are read at startup only.  The packages marked :demand here are
+;; global modes or the mode line: they must be on before the first buffer is shown.
 ;;
 ;; The Doom mode line is a package too, so it lives here.  When features.modeline
 ;; is `simple', the Doom section does nothing.  Doom has its own segments, so the

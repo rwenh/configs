@@ -23,7 +23,9 @@ A child is (\"NAME.SETTING\" . VALUE), as `emacspire-config-children' gives
 them.  SETTINGS is an alist keyed by setting name, such as host or product."
   (let (groups)
     (dolist (child children)
-      (let ((dot (string-search "." (car child))))
+      ;; The setting is the part after the last dot, so a connection name may
+      ;; contain dots: "prod.db.host" is the host of the connection "prod.db".
+      (let ((dot (string-match "\\.[^.]*\\'" (car child))))
         (when dot
           (let* ((name (substring (car child) 0 dot))
                  (key (intern (substring (car child) (1+ dot))))

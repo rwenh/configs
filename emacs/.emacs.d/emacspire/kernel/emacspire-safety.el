@@ -74,9 +74,28 @@ Return a list of (STATUS . TEXT), where STATUS is `ok', `warn' or `fail'."
               (cons 'ok "Secrets: an encrypted credential file is configured")
             (cons 'warn "Secrets: no encrypted credential file (.gpg or .age) is configured"))
           items)
+    ;; A plaintext source is read whenever it exists, so one listed next to an
+    ;; encrypted file is still a warning.  Symbols name built-in sources and are
+    ;; not files, so only strings are checked.
+    (let ((plain (cl-remove-if-not
+                  (lambda (source)
+                    (and (stringp source)
+                         (not (string-match-p "\\.\\(gpg\\|age\\)\\'" source))))
+                  (and (boundp 'auth-sources) auth-sources))))
+      (push (if plain
+                (cons 'warn (format "Secrets: plaintext credential source listed: %s"
+                                    (mapconcat #'identity plain ", ")))
+              (cons 'ok "Secrets: no plaintext credential source is listed"))
+            items))
     (push (if (executable-find "gpg")
               (cons 'ok "Secrets: gpg is available")
             (cons 'warn "Secrets: gpg was not found on PATH"))
+          items)
+    ;; The signature line above is information.  Whether packages are pinned is
+    ;; a real gap until the lock is committed, so it is a warning.
+    (push (if (file-exists-p (expand-file-name "emacspire.lock.el" user-emacs-directory))
+              (cons 'ok "Packages: pinned by emacspire.lock.el")
+            (cons 'warn "Packages: no emacspire.lock.el, so packages follow git HEAD; commit the lock"))
           items)
     (push (if (and (boundp 'custom-file) custom-file
                    (not (and (boundp 'user-init-file) user-init-file

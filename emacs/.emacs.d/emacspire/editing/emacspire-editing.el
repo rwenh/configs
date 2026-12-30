@@ -3,7 +3,8 @@
 ;;; Commentary:
 
 ;; The editing packages.  Each starts lazily: undo-tree and smartparens when a
-;; buffer of that kind opens, and the rest on first use of their command.  The
+;; buffer of that kind opens, and the rest on first use of their command.  editorconfig
+;; is the exception: it must see each file as it opens, so its mode starts at startup.  The
 ;; built-in editing defaults (indentation, trimming on save, electric pairs) live
 ;; in core/emacspire-defaults.el, so safe and degraded modes keep them.
 

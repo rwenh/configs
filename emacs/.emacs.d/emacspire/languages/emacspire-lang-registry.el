@@ -113,8 +113,10 @@ because the mode hooks have already run for that buffer."
     (dolist (mode modes)
       (add-hook (intern (format "%s-hook" mode)) #'emacspire-lang--on-mode))
     (when server
+      ;; Set the entry for these modes, rather than pushing another: evaluating a
+      ;; declaration again (a reload) must not grow the list.
       (with-eval-after-load 'eglot
-        (push (cons modes server) eglot-server-programs)))
+        (setf (alist-get modes eglot-server-programs nil nil #'equal) server)))
     nil))
 
 (defun emacspire-lang-define (name &rest plist)
@@ -258,7 +260,9 @@ It runs on every `find-file', so an error here is recorded by
     (when buffer-file-name
       (let ((spec (emacspire-lang-entry-for-file buffer-file-name)))
         (when spec
-          (emacspire-lang--offer-grammar spec)
+          ;; The question waits until the file is open: a prompt in the hook would
+          ;; hold up the file itself.
+          (run-at-time 0 nil #'emacspire-lang--offer-grammar spec)
           (emacspire-lang-prepare (plist-get spec :name))
           ;; Select the mode again when it is blank, or when a remap now applies
           ;; (for example tree-sitter to classic, because the grammar is missing).

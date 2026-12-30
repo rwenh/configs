@@ -74,13 +74,14 @@
   '(emacspire-defaults emacspire-files emacspire-project emacspire-text emacspire-windows
     emacspire-registers emacspire-lang-core
     emacspire-pairs emacspire-spelling emacspire-look emacspire-font emacspire-theme
-    emacspire-research emacspire-org emacspire-menus
-    emacspire-lang-registry emacspire-devops emacspire-terminal)
+    emacspire-research emacspire-org
+    emacspire-lang-registry emacspire-devops)
   "Modules that need nothing beyond Emacs.  They load in every mode.
 Languages are not here: their declarations load through `emacspire-lang-registry',
-and their packages install on first open.  The REST, REPL, test, debug and database
-commands are not here either: the key registry autoloads them, so they load on first use.
-devops stays here, because its exit hook must run in every session.")
+and their packages install on first open.  The REST, REPL, test, debug, database,
+terminal and menu commands are not here either: the key registry autoloads them, so
+they load on first use.  devops stays here, because its exit hook must run in every
+session, and research stays here because its health check must be in the first report.")
 
 (dolist (feature emacspire-builtin-modules)
   (emacspire-require feature))
